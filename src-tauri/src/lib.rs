@@ -1,5 +1,4 @@
 pub mod accounts;
-pub mod assistant;
 pub mod commands;
 pub mod cloud;
 pub mod bridge;
@@ -188,15 +187,12 @@ pub fn run() {
             commands::content::file_path,
             commands::content::export_mrpack,
             // Ashi asistanı + anahtarlar
-            commands::assistant::ashi_chat,
-            commands::assistant::secret_status,
-            commands::assistant::set_secret,
-            commands::assistant::lock_status,
-            commands::assistant::set_launcher_password,
-            commands::assistant::verify_launcher_password,
-            commands::assistant::reset_launcher_lock,
-            commands::assistant::ollama_status,
-            commands::assistant::ollama_setup,
+            commands::security::secret_status,
+            commands::security::set_secret,
+            commands::security::lock_status,
+            commands::security::set_launcher_password,
+            commands::security::verify_launcher_password,
+            commands::security::reset_launcher_lock,
             // Hesaplar + skin yöneticisi
             commands::accounts::list_accounts,
             commands::accounts::add_offline_account,

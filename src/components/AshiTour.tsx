@@ -50,13 +50,6 @@ const STEPS: Step[] = [
     more: tx("Düzenlemeler her zaman kopya olarak kaydedilir; orijinal dosyan hiç değişmez. Panoya kopyalayıp Discord'a yapıştırabilirsin."),
     mood: "celebrate",
   },
-  {
-    target: "ashi",
-    title: tx("Bana her zaman sorabilirsin"),
-    text: tx("\"Korku-aksiyon modpack öner\" gibi yaz; arayıp kurulabilir öneriler getiririm."),
-    more: tx("Varsayılan olarak bilgisayarında çalışan ücretsiz bir yapay zeka kullanırım. Ayarlardan değiştirebilirsin."),
-    mood: "wave",
-  },
 ];
 
 const AVATAR_W = 108;

@@ -29,8 +29,6 @@ import { ContextMenu } from "@/components/ContextMenu";
 import { AshiTour } from "@/components/AshiTour";
 import { ImportWizard } from "@/components/ImportWizard";
 import { useAccounts } from "@/stores/accounts";
-import { AshiChat } from "@/components/AshiChat";
-import { AiSetupModal } from "@/components/AiSetup";
 import { ImageCropperHost } from "@/components/ImageCropper";
 import { ConfirmHost } from "@/components/ConfirmDialog";
 import { CursorTrail } from "@/components/CursorTrail";
@@ -118,7 +116,6 @@ export default function App() {
               </motion.div>
             </AnimatePresence>
           </main>
-          <AshiChat />
         </div>
         <div className="dock">
           <AshiDock />
@@ -128,7 +125,6 @@ export default function App() {
         <AshiConfirmModal />
         <InviteHost />
         <AshiSolver />
-        <AiSetupModal />
         <ImageCropperHost />
         <ConfirmHost />
         <CursorTrail />

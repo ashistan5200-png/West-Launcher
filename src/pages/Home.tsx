@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Compass, FolderInput, Gauge, Loader2, Play, Plus, Server, Sparkles, Square } from "lucide-react";
+import { ArrowRight, Compass, FolderInput, Gauge, Globe2, Loader2, Play, Plus, Server, Square } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
 import { useSettings } from "@/stores/settings";
 import { useOnboarding } from "@/stores/onboarding";
-import { useChat } from "@/stores/chat";
 import { InstanceBanner } from "@/components/InstanceBanner";
 import { Logo } from "@/components/Logo";
 import { ServerPrepModal } from "@/components/features/ServerPrepModal";
@@ -17,7 +16,7 @@ import { tx } from "@/lib/i18n";
 
 /**
  * Ana sayfa. Üstte son oynanan paketin kapağı tüm genişlikte; adı ve Oyna düğmesi kapağın üstünde.
- * Altında tek tıklık işler (sunucuya göre paket, FPS paketi, Ashi ile modpack, keşfet, aktar),
+ * Altında tek tıklık işler (sunucuya göre paket, sunucu keşfet, FPS paketi, mod keşfet, aktar),
  * sonra diğer paketler ve Minecraft haberleri.
  */
 export function HomePage() {
@@ -42,15 +41,10 @@ export function HomePage() {
   }, [hero?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const play = (i: Instance) => (running[i.id] !== undefined ? kill(i.id) : launch(i.id, offlineName));
-  const askAshi = () => {
-    useChat.getState().setActiveInstance(null);
-    useChat.getState().setDraft(tx("Bana bir modpack kur: "));
-    useChat.getState().setOpen(true);
-  };
 
   const quick = [
     { icon: Server, title: tx("Sunucuya göre hazırla"), text: tx("Adresi yaz; sürüm ve gereken modlar kurulsun"), run: () => setModal("server") },
-    { icon: Sparkles, title: tx("Ashi ile modpack"), text: tx("Ne istediğini anlat, paketi Ashi kursun"), run: askAshi },
+    { icon: Globe2, title: tx("Sunucu keşfet"), text: tx("Popüler sunuculara canlı bak, tek tıkla katıl"), run: () => navigate("/servers") },
     { icon: Gauge, title: tx("FPS paketi"), text: hero ? tx("{0} için performans modları", hero.name) : tx("Performans modlarını tek tıkla kur"), run: () => (hero ? setModal("fps") : navigate("/library?new=1")) },
     { icon: Compass, title: tx("Mod keşfet"), text: tx("Modrinth'te ara, uyumlu olanı kur"), run: () => navigate(hero ? `/browse?instance=${encodeURIComponent(hero.id)}` : "/browse") },
     { icon: FolderInput, title: tx("Başka launcher'dan aktar"), text: tx("Prism, CurseForge, Modrinth App…"), run: () => useOnboarding.getState().openWizard() },

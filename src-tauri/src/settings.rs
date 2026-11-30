@@ -110,12 +110,6 @@ pub struct Settings {
     pub game: GameDefaults,
     /// Mojang onaylı Azure uygulama kimliği (Microsoft girişi için)
     pub microsoft_client_id: Option<String>,
-    /// Ashi'nin yapay zekası: "ollama" (ücretsiz, yerel) | "off" (anahtar kelime modu)
-    pub ai_provider: String,
-    pub ollama_url: String,
-    pub ollama_model: String,
-    /// Claude modunda kullanılan model
-    pub claude_model: String,
     /// İlk açılış turu (Ashi) ve aktarım sihirbazı tamamlandı mı
     pub onboarding_done: bool,
     /// Uyumlu instance'lara West Companion oyun içi modunu kur
@@ -158,10 +152,6 @@ impl Default for Settings {
             start_page: "/".into(),
             game: GameDefaults::default(),
             microsoft_client_id: None,
-            ai_provider: "ollama".into(),
-            ollama_url: crate::assistant::ollama::DEFAULT_URL.into(),
-            ollama_model: crate::assistant::ollama::DEFAULT_MODEL.into(),
-            claude_model: crate::assistant::claude::DEFAULT_MODEL.into(),
             onboarding_done: false,
             companion_enabled: true,
             discord_rpc: true,
@@ -182,13 +172,6 @@ impl Settings {
             .ok()
             .and_then(|b| serde_json::from_slice::<Self>(&b).ok())
             .map(|mut s| {
-                // Bilinmeyen sağlayıcı → yerel model (yoksa anahtar kelime moduna düşer)
-                if !["off", "ollama", "claude"].contains(&s.ai_provider.as_str()) {
-                    s.ai_provider = "ollama".into();
-                }
-                if s.claude_model.trim().is_empty() {
-                    s.claude_model = crate::assistant::claude::DEFAULT_MODEL.into();
-                }
                 // Eski "oyun açılınca küçült" anahtarı yeni davranış seçimine taşınır
                 if s.close_on_launch && (s.launch_behavior.is_empty() || s.launch_behavior == "keep") {
                     s.launch_behavior = "minimize".into();

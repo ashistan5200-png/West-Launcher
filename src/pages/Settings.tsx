@@ -4,8 +4,8 @@ import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
-  Accessibility as AccessIcon, ArrowUpCircle, Brain, Check, Coffee, Cpu, Download, FolderOpen, Gamepad2, HardDrive, Info, KeyRound, Loader2,
-  Palette, RefreshCw, RotateCcw, Search, Shield, SlidersHorizontal, Sparkles, Terminal, Trash2, Volume2, Wrench, X,
+  Accessibility as AccessIcon, ArrowUpCircle, Check, Coffee, Cpu, Download, FolderOpen, Gamepad2, HardDrive, Info, KeyRound, Loader2,
+  Palette, RefreshCw, RotateCcw, Search, Shield, SlidersHorizontal, Terminal, Trash2, Volume2, Wrench, X,
 } from "lucide-react";
 import type { GameDefaults, Hardware, JavaInstall } from "@/lib/types";
 import { api, isTauri } from "@/lib/ipc";
@@ -13,9 +13,7 @@ import { ACCENT_PRESETS } from "@/lib/theme";
 import { useSettings } from "@/stores/settings";
 import { useOnboarding } from "@/stores/onboarding";
 import { useUpdate } from "@/stores/update";
-import { aiReady, MODELS, useAi } from "@/stores/ai";
 import { PasswordField } from "@/components/SetupWizard";
-import { AiSetupBadge } from "@/components/AiSetup";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { setWestPhotoOn, westPhotoOn } from "@/lib/westphoto";
 import { getLang, LANGS, setLang, tx, type Lang } from "@/lib/i18n";
@@ -29,7 +27,6 @@ const TABS = [
   { id: "baslatma", label: tx("Başlatma"), icon: Terminal },
   { id: "performans", label: tx("Performans"), icon: AccessIcon },
   { id: "indirme", label: tx("İndirmeler ve depolama"), icon: HardDrive },
-  { id: "ai", label: tx("Ashi"), icon: Brain },
   { id: "gizlilik", label: tx("Gizlilik ve güvenlik"), icon: Shield },
   { id: "guncelleme", label: tx("Güncellemeler"), icon: ArrowUpCircle },
   { id: "gelismis", label: tx("Gelişmiş"), icon: Wrench },
@@ -49,7 +46,7 @@ const INDEX: [Tab, string, string?][] = [
   ["baslatma", tx("Başlatma öncesi komut"), "pre-launch hook"], ["baslatma", tx("Oyun sonrası komut"), "post-exit hook"], ["baslatma", tx("Sarmalayıcı komut"), "wrapper gamemode prime-run mangohud"],
   ["performans", tx("Performans modu")], ["performans", tx("Optimizasyon modlarını kur"), "sodium lithium"], ["performans", tx("Grafikleri hafiflet")],
   ["indirme", tx("Aynı anda indirme")], ["indirme", tx("İndirme önbelleği"), "cache"],
-  ["ai", tx("Akıllı mod (Ollama)"), "yapay zeka"], ["gizlilik", tx("Launcher kilidi"), "şifre password"],
+  ["gizlilik", tx("Launcher kilidi"), "şifre password"],
   ["guncelleme", tx("Otomatik indir"), "update"], ["gelismis", tx("Veri klasörü")], ["gelismis", tx("Discord uygulama kimliği")], ["gelismis", tx("Ayarları sıfırla"), "reset"],
 ];
 
@@ -122,7 +119,6 @@ export function SettingsPage() {
               {tab === "baslatma" && <LaunchTab />}
               {tab === "performans" && <AccessibilityTab />}
               {tab === "indirme" && <DownloadsTab />}
-              {tab === "ai" && <AiTab />}
               {tab === "gizlilik" && <SecurityTab />}
               {tab === "guncelleme" && <UpdatesTab />}
               {tab === "gelismis" && <AdvancedTab />}
@@ -597,80 +593,8 @@ function AccessibilityTab() {
   );
 }
 
-function AiTab() {
-  const { settings, update } = useSettings();
-  const { status, refresh, ask, install, progress } = useAi();
-  useEffect(() => void refresh(), [refresh]);
-  const ready = aiReady(status);
-  const smart = settings.aiProvider === "ollama" || settings.aiProvider === "claude";
-
-  return (
-    <>
-      <div className={clsx("ai-hero", ready && smart && "on")}>
-        <Brain size={26} />
-        <div className="grow">
-          <strong>{settings.aiProvider === "claude" ? tx("Ashi Claude ile çalışıyor") : ready && smart ? tx("Ashi akıllı modda") : tx("Ashi basit modda")}</strong>
-          <span className="muted small">
-            {ready && smart
-              ? tx("Yapay zeka bilgisayarında çalışıyor. Ücretsiz, anahtarsız; yazdıkların hiçbir yere gitmez.")
-              : tx("Mesajındaki anahtar kelimeleri yakalayıp en popüler sonuçları gösterir. Akıllı mod isteğini gerçekten anlar.")}
-          </span>
-        </div>
-        {!(ready && smart) && !progress && <button className="btn btn-primary" onClick={() => ask(true)}><Sparkles size={15} /> {tx("Akıllandır")}</button>}
-      </div>
-      <AiSetupBadge />
-
-      <Group title={tx("Mod")}>
-        <Row title={tx("Akıllı mod (Ollama)")} desc={status?.installed ? (status.running ? tx("Kurulu ve çalışıyor") : tx("Kurulu; gerektiğinde kendiliğinden açılır")) : tx("Kurulu değil. Açınca kurulum sorulur.")}>
-          <Toggle label={tx("Akıllı mod")} on={smart && ready} onChange={(v) => {
-            if (v && !ready) return ask(true);
-            void update({ aiProvider: v ? "ollama" : "off" });
-          }} />
-        </Row>
-      </Group>
-
-      <Group title={tx("Claude (en akıllı)")}>
-        <Row title={tx("Anthropic API anahtarı")} desc={tx("Claude ile Ashi isteğini anlayıp işi kendisi yapar: modpack kurar, mod ekler/kapatır, çökmeleri çözer. Anahtar yalnızca bu bilgisayarda saklanır; kullanım ücretini Anthropic hesabından ödersin.")}>
-          <SecretInput name="anthropic" onSaved={(has) => void update({ aiProvider: has ? "claude" : settings.aiProvider === "claude" ? "ollama" : settings.aiProvider })} />
-        </Row>
-        <Row title={tx("Claude kullan")} desc={settings.aiProvider === "claude" ? tx("Ashi şu an Claude ile çalışıyor.") : tx("Kapalıyken Ashi yerel modeli (ya da basit modu) kullanır.")}>
-          <ClaudeToggle />
-        </Row>
-      </Group>
-
-      {status?.installed && (
-        <Group title={tx("Ashi'nin beyni")}>
-          {MODELS.map((m) => {
-            const active = settings.ollamaModel === m.id;
-            return (
-              <Row key={m.id} title={<>{m.name} {status.recommended === m.id && <span className="chip chip-accent">{tx("Önerilen")}</span>}</>} desc={`${m.note} ≈${m.gb} GB`}>
-                {active && status.modelInstalled ? (
-                  <span className="set-ok"><Check size={14} /> {tx("Kullanılıyor")}</span>
-                ) : (
-                  <button className="btn btn-ghost btn-sm" disabled={!!progress && progress.stage !== "done"} onClick={() => void install(m.id)}>
-                    {active ? <><Download size={14} /> {tx("İndir")}</> : tx("Buna geç")}
-                  </button>
-                )}
-              </Row>
-            );
-          })}
-        </Group>
-      )}
-
-      <details className="set-advanced">
-        <summary>{tx("Gelişmiş")}</summary>
-        <Group>
-          <Row title={tx("Ollama adresi")} desc={tx("Ollama başka bir bilgisayarda çalışıyorsa değiştir.")}>
-            <input className="set-input" spellCheck={false} defaultValue={settings.ollamaUrl} onBlur={(e) => { void update({ ollamaUrl: e.target.value.trim() || "http://localhost:11434" }).then(refresh); }} />
-          </Row>
-        </Group>
-      </details>
-    </>
-  );
-}
-
 /** Gizli anahtar alanı: değer asla geri okunmaz; yalnızca kayıtlı olup olmadığı gösterilir */
-function SecretInput({ name, onSaved }: { name: "curseforge" | "anthropic"; onSaved?: (has: boolean) => void }) {
+function SecretInput({ name, onSaved }: { name: "curseforge"; onSaved?: (has: boolean) => void }) {
   const [has, setHas] = useState<boolean | null>(null);
   const [val, setVal] = useState("");
   const [busy, setBusy] = useState(false);
@@ -698,19 +622,10 @@ function SecretInput({ name, onSaved }: { name: "curseforge" | "anthropic"; onSa
   }
   return (
     <form className="row" style={{ gap: 6 }} onSubmit={(e) => { e.preventDefault(); if (val.trim()) void save(val.trim()); }}>
-      <input className="set-input" type="password" autoComplete="off" spellCheck={false} placeholder={name === "anthropic" ? "sk-ant-…" : tx("Anahtar")} value={val} onChange={(e) => setVal(e.target.value)} />
+      <input className="set-input" type="password" autoComplete="off" spellCheck={false} placeholder={tx("Anahtar")} value={val} onChange={(e) => setVal(e.target.value)} />
       <button className="btn btn-primary btn-sm" disabled={!val.trim() || busy}>{busy ? <Loader2 size={14} className="spin" /> : tx("Kaydet")}</button>
     </form>
   );
-}
-
-function ClaudeToggle() {
-  const { settings, update } = useSettings();
-  const [has, setHas] = useState(false);
-  useEffect(() => {
-    if (isTauri()) api.secretStatus().then((s) => setHas(s.anthropic)).catch(() => setHas(false));
-  }, [settings.aiProvider]);
-  return <Toggle label={tx("Claude kullan")} on={settings.aiProvider === "claude" && has} onChange={(v) => { if (!v || has) void update({ aiProvider: v ? "claude" : "ollama" }); }} />;
 }
 
 /** Launcher kilidi: açılışta şifre sorulur. Şifre yalnızca Argon2 özeti olarak saklanır. */

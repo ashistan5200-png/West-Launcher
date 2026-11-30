@@ -83,11 +83,6 @@ export interface Settings {
   startPage: string;
   game: GameDefaults;
   microsoftClientId: string | null;
-  /** Ashi'nin yapay zekası: ücretsiz yerel model (Ollama) veya anahtar kelime modu */
-  aiProvider: "ollama" | "claude" | "off";
-  claudeModel: string;
-  ollamaUrl: string;
-  ollamaModel: string;
   onboardingDone: boolean;
   companionEnabled: boolean;
   discordRpc: boolean;
@@ -303,38 +298,8 @@ export interface Pick {
   reason: string;
 }
 
-export interface ChatOutcome {
-  /** Ham API geçmişi — opak tutulur, aynen geri gönderilir */
-  history: unknown[];
-  reply: string;
-  picks: Pick[];
-  searches: string[];
-  /** Ashi'nin bu turda yaptığı değişiklikler */
-  actions: string[];
-  mode: "claude" | "ollama" | "keyword";
-}
-
-/** Ashi'nin yerel yapay zekası (Ollama) */
-export interface AiStatus {
-  installed: boolean;
-  running: boolean;
-  model: string;
-  modelInstalled: boolean;
-  recommended: string;
-  downloadGb: number;
-}
-
-export interface AiSetupProgress {
-  stage: "download" | "install" | "start" | "model" | "done" | "error";
-  label: string;
-  completed: number;
-  total: number;
-  error: string | null;
-}
-
 export interface SecretStatus {
   curseforge: boolean;
-  anthropic: boolean;
 }
 
 // ───────── Hesaplar + skinler ─────────

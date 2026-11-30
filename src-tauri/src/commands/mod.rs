@@ -3,7 +3,7 @@
 pub mod accounts;
 pub mod cloud;
 pub mod ashi;
-pub mod assistant;
+pub mod security;
 pub mod content;
 pub mod features;
 pub mod files;

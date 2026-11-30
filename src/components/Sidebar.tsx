@@ -1,9 +1,7 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { Home, Library, Settings, Plus, Compass, Shirt, Images, Newspaper, Server } from "lucide-react";
 import clsx from "clsx";
-import { useChat } from "@/stores/chat";
 import { useInstances } from "@/stores/instances";
-import { AshiHead } from "./AshiHead";
 import { InstanceIcon } from "./InstanceIcon";
 import { tx } from "@/lib/i18n";
 
@@ -17,7 +15,7 @@ const NAV = [
   { to: "/news", icon: Newspaper, label: tx("Haberler") },
 ];
 
-/** Sol gezinme: sayfalar, son instance'lar (adlarıyla), en altta Ashi ve Ayarlar. Dar pencerede simgelere iner. */
+/** Sol gezinme: sayfalar, son instance'lar (adlarıyla), en altta Ayarlar. Dar pencerede simgelere iner. */
 export function Sidebar() {
   const navigate = useNavigate();
   const { instances, running } = useInstances();
@@ -25,7 +23,6 @@ export function Sidebar() {
     .filter((i) => !i.isTemplate)
     .sort((a, b) => (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? ""))
     .slice(0, 6);
-  const { open: chatOpen, toggle: toggleChat } = useChat();
 
   return (
     <nav className="rota-side" aria-label={tx("Gezinme")}>
@@ -53,10 +50,6 @@ export function Sidebar() {
       </div>
 
       <div className="rota-side-group rota-side-bottom">
-        <button data-tour="ashi" className={clsx("rota-nav", chatOpen && "active")} title={tx("Ashi'ye sor")} onClick={toggleChat}>
-          <AshiHead size={18} />
-          <span className="rota-nav-label">{tx("Ashi'ye sor")}</span>
-        </button>
         <NavLink to="/settings" className={({ isActive }) => clsx("rota-nav", isActive && "active")} title={tx("Ayarlar")}>
           <Settings size={17} />
           <span className="rota-nav-label">{tx("Ayarlar")}</span>
