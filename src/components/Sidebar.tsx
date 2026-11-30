@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { Home, Library, Settings, Plus, Compass, Shirt, Images, Newspaper } from "lucide-react";
+import { Home, Library, Settings, Plus, Compass, Shirt, Images, Newspaper, Server } from "lucide-react";
 import clsx from "clsx";
 import { useChat } from "@/stores/chat";
 import { useInstances } from "@/stores/instances";
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/", icon: Home, label: tx("Ana sayfa") },
   { to: "/library", icon: Library, label: tx("Kütüphane") },
   { to: "/browse", icon: Compass, label: tx("Keşfet") },
+  { to: "/servers", icon: Server, label: tx("Sunucular") },
   { to: "/skins", icon: Shirt, label: tx("Skinler") },
   { to: "/gallery", icon: Images, label: tx("Galeri") },
   { to: "/news", icon: Newspaper, label: tx("Haberler") },

@@ -33,6 +33,8 @@ pub struct ServerProbe {
     /// Sunucunun bildirdiği mod kimlikleri (Forge/NeoForge)
     pub mods: Vec<String>,
     pub favicon: Option<String>,
+    /// Bağlantı kurulduktan sonra durum yanıtının gelme süresi (yaklaşık gecikme)
+    pub ping_ms: u64,
 }
 
 fn put_varint(buf: &mut Vec<u8>, mut v: i32) {
@@ -135,6 +137,7 @@ pub async fn probe(address: &str) -> Result<ServerProbe> {
         .await
         .map_err(|_| AppError::msg(crate::i18n::t("Sunucu yanıt vermedi")))?
         .map_err(|_| AppError::msg(crate::i18n::t("Sunucuya bağlanılamadı; adresi kontrol et")))?;
+    let t0 = std::time::Instant::now();
     let mut hs = Vec::new();
     put_varint(&mut hs, 0x00);
     put_varint(&mut hs, -1);
@@ -195,7 +198,58 @@ pub async fn probe(address: &str) -> Result<ServerProbe> {
         loader,
         mods,
         favicon: v["favicon"].as_str().map(String::from),
+        ping_ms: t0.elapsed().as_millis() as u64,
     })
+}
+
+// ───────────────────────── Sunucu keşfet ─────────────────────────
+
+/// Keşfet listesindeki bir sunucu (westclient.app/servers.json; yeni sürüm çıkarmadan güncellenir)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedServer {
+    pub name: String,
+    pub address: String,
+    /// "tr" ya da "global"
+    #[serde(default)]
+    pub region: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub desc: String,
+    /// Bedrock/kendi launcher'ı gerektiren sunucular listede gösterilmez
+    #[serde(default)]
+    pub java: Option<bool>,
+}
+
+const BUNDLED_SERVERS: &str = include_str!("../../site/servers.json");
+
+fn parse_servers(text: &str) -> Option<Vec<ListedServer>> {
+    let list: Vec<ListedServer> = serde_json::from_str(text).ok()?;
+    let list: Vec<ListedServer> = list
+        .into_iter()
+        .filter(|s| s.java != Some(false) && !s.name.trim().is_empty() && split_address(&s.address).is_ok())
+        .take(200)
+        .collect();
+    (!list.is_empty()).then_some(list)
+}
+
+/// Sunucu listesi: siteden güncel hâli, ulaşılamazsa launcher'la gelen
+pub async fn server_list(http: &crate::core::http::Http) -> Vec<ListedServer> {
+    let remote = http
+        .client
+        .get("https://westclient.app/servers.json")
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await
+        .ok()
+        .filter(|r| r.status().is_success());
+    if let Some(r) = remote {
+        if let Some(list) = r.text().await.ok().and_then(|t| parse_servers(&t)) {
+            return list;
+        }
+    }
+    parse_servers(BUNDLED_SERVERS).unwrap_or_default()
 }
 
 /// "1.21" gibi eksik sürümü Mojang listesindeki en yeni uygun sürüme çevirir
@@ -560,6 +614,15 @@ pub fn perf_report(state: &AppState, inst: &Instance) -> PerfReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_server_list_parses() {
+        let list = parse_servers(BUNDLED_SERVERS).expect("servers.json okunmalı");
+        assert!(list.len() >= 10);
+        assert!(list.iter().any(|s| s.region == "tr"));
+        assert!(parse_servers("[]").is_none());
+        assert!(parse_servers("bozuk").is_none());
+    }
 
     #[test]
     fn version_from_server_names() {

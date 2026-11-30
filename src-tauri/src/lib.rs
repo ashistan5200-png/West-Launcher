@@ -134,6 +134,7 @@ pub fn run() {
             commands::content::search_content,
             commands::content::install_content,
             commands::features::server_probe,
+            commands::features::server_list,
             commands::features::server_prep,
             commands::features::fps_plan,
             commands::features::fps_install,

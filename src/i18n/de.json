@@ -2102,5 +2102,18 @@
  "\"{0}\" yedeği buluttan silinsin mi? Bu bilgisayardaki dosyalara dokunulmaz.": "Sicherung „{0}“ aus der Cloud löschen? Dateien auf diesem Computer bleiben unberührt.",
  "Buluta otomatik yedekle": "Automatisch in der Cloud sichern",
  "Oyundan çıkınca paketin ve o oturumda değişen dünyalar West hesabına da yedeklenir (dünya başına en fazla 50 MB, toplam 250 MB). West hesabına giriş gerekir.": "Beim Beenden des Spiels werden dein Paket und die in der Sitzung geänderten Welten auch in deinem West-Konto gesichert (bis 50 MB pro Welt, 250 MB insgesamt). West-Konto erforderlich.",
- "West hesabındaki paket ve dünya yedeklerini bu bilgisayara al": "Paket- und Weltsicherungen aus deinem West-Konto auf diesen Computer holen"
+ "West hesabındaki paket ve dünya yedeklerini bu bilgisayara al": "Paket- und Weltsicherungen aus deinem West-Konto auf diesen Computer holen",
+ "Sunucular": "Server",
+ "Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.": "Beliebte Server mit Live-Spielerzahl, Version und Ping. „Einrichten und spielen“ installiert die passende Version und benötigte Mods.",
+ "Adresle bağlan": "Per Adresse verbinden",
+ "Sunucu, adres ya da tür ara": "Server, Adressen oder Genres suchen",
+ "Bölge": "Region",
+ "Türkiye": "Türkei",
+ "Türk sunucusu": "Türkischer Server",
+ "Şu an yanıt vermiyor": "Antwortet gerade nicht",
+ "Yoklanıyor…": "Wird geprüft…",
+ "Hazırla ve oyna": "Einrichten und spielen",
+ "Adresi kopyala": "Adresse kopieren",
+ "Aramana uyan sunucu yok.": "Keine Server passen zu deiner Suche.",
+ "Liste westclient.app üzerinden güncellenir. CraftRise gibi kendi launcher'ını isteyen sunucular burada yok.": "Die Liste wird über westclient.app aktualisiert. Server mit eigenem Launcher wie CraftRise sind nicht enthalten."
 }

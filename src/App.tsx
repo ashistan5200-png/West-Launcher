@@ -17,6 +17,7 @@ import { BrowsePage } from "@/pages/Browse";
 import { SkinsPage } from "@/pages/Skins";
 import { GalleryPage } from "@/pages/Gallery";
 import { NewsPage } from "@/pages/News";
+import { ServersPage } from "@/pages/Servers";
 import { Splash } from "@/components/Splash";
 import { api } from "@/lib/ipc";
 import { InviteHost } from "@/components/features/InviteModal";
@@ -107,6 +108,7 @@ export default function App() {
                   <Route path="/library" element={<LibraryPage />} />
                   <Route path="/instance/:id" element={<InstancePage />} />
                   <Route path="/browse" element={<BrowsePage />} />
+                  <Route path="/servers" element={<ServersPage />} />
                   <Route path="/skins" element={<SkinsPage />} />
                   <Route path="/gallery" element={<GalleryPage />} />
                   <Route path="/news" element={<NewsPage />} />

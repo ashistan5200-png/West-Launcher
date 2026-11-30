@@ -92,3 +92,9 @@ pub async fn pack_sync_pull(state: State<'_, AppState>, instance_id: String) -> 
 pub fn pack_sync_unlink(state: State<'_, AppState>, instance_id: String) -> Result<()> {
     crate::packsync::unlink(&state, &instance_id)
 }
+
+/// Sunucu keşfet listesi (westclient.app/servers.json; ulaşılamazsa launcher'la gelen)
+#[tauri::command]
+pub async fn server_list(state: State<'_, AppState>) -> Result<Vec<crate::features::ListedServer>> {
+    Ok(crate::features::server_list(&state.http).await)
+}

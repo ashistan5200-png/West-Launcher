@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Loader2, Server, Users, Wifi } from "lucide-react";
 import { Modal } from "@/components/Modal";
@@ -13,12 +13,12 @@ import { tx } from "@/lib/i18n";
  * Sunucuya göre hazırla: adresi sorgular (sürüm, oyuncu sayısı, Forge/NeoForge mod listesi), onayla
  * o sürümde bir instance kurar, bulabildiği modları indirir ve sunucuyu listeye ekler.
  */
-export function ServerPrepModal({ onClose }: { onClose: () => void }) {
+export function ServerPrepModal({ onClose, initialAddress }: { onClose: () => void; initialAddress?: string }) {
   const navigate = useNavigate();
   const refresh = useInstances((s) => s.refresh);
   const launch = useInstances((s) => s.launch);
   const offlineName = useSettings((s) => s.offlineName);
-  const [address, setAddress] = useState("");
+  const [address, setAddress] = useState(initialAddress ?? "");
   const [probe, setProbe] = useState<ServerProbe | null>(null);
   const [result, setResult] = useState<ServerPrepResult | null>(null);
   const [busy, setBusy] = useState<null | "probe" | "prep">(null);
@@ -36,6 +36,10 @@ export function ServerPrepModal({ onClose }: { onClose: () => void }) {
       setBusy(null);
     }
   };
+  // Sunucular sayfasından açıldıysa adresi hemen yokla
+  useEffect(() => {
+    if (initialAddress) void check();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const prep = async () => {
     setBusy("prep");
     setError(null);

@@ -557,7 +557,10 @@ export interface ServerProbe {
   loader: string | null;
   mods: string[];
   favicon: string | null;
+  pingMs: number;
 }
+/** Sunucu keşfet listesindeki sunucu */
+export interface ListedServer { name: string; address: string; region: string; tags: string[]; desc: string }
 export interface ServerPrepResult {
   instance: Instance;
   probe: ServerProbe;

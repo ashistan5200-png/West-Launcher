@@ -1,0 +1,13 @@
+[
+  { "name": "Hypixel", "address": "mc.hypixel.net", "region": "global", "tags": ["Mini oyun", "SkyBlock", "Bed Wars"], "desc": "Dünyanın en kalabalık sunucusu: SkyBlock, Bed Wars, SkyWars ve onlarca mini oyun." },
+  { "name": "CubeCraft", "address": "play.cubecraft.net", "region": "global", "tags": ["Mini oyun", "EggWars"], "desc": "2012'den beri açık; EggWars, SkyWars ve parkur." },
+  { "name": "Wynncraft", "address": "play.wynncraft.com", "region": "global", "tags": ["RPG", "MMO"], "desc": "Görevleri, sınıfları ve koca haritasıyla bir MMORPG." },
+  { "name": "DonutSMP", "address": "donutsmp.net", "region": "global", "tags": ["Survival", "SMP"], "desc": "Kalabalık bir hayatta kalma (SMP) sunucusu." },
+  { "name": "Complex Gaming", "address": "hub.mc-complex.com", "region": "global", "tags": ["Pixelmon", "Survival", "Skyblock"], "desc": "Pixelmon dahil birçok oyun modu tek ağda." },
+  { "name": "2b2t", "address": "2b2t.org", "region": "global", "tags": ["Anarşi"], "desc": "Kuralsız, 2010'dan beri sıfırlanmamış anarşi sunucusu." },
+  { "name": "Türk Minecraft", "address": "play.turkminecraft.com", "region": "tr", "tags": ["SMP", "Skyblock"], "desc": "Türkçe SMP ve Skyblock sunucusu." },
+  { "name": "TürkSkyblock", "address": "play.turkskyblock.com", "region": "tr", "tags": ["Skyblock"], "desc": "Türk oyuncular için Skyblock; Java ve Bedrock aynı yerde." },
+  { "name": "AtlantikMC", "address": "oyna.atlantikmc.com", "region": "tr", "tags": ["Towny", "Survival", "Skyblock"], "desc": "Towny, Survival ve SkyBlock modlarıyla Türk sunucusu." },
+  { "name": "Craftavia", "address": "play.craftavia.net", "region": "tr", "tags": ["Survival"], "desc": "Türkçe hayatta kalma sunucusu." },
+  { "name": "MC4FUN", "address": "mp.mc4fun.net", "region": "tr", "tags": ["Survival", "Mini oyun"], "desc": "Uzun süredir açık Türk sunucusu." }
+]
