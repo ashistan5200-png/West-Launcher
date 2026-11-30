@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>West Client — Minecraft'ı kendi rotanda oyna</title>
-<meta name="description" content="West Client: ücretsiz ve açık kaynak Minecraft launcher. Fabric, NeoForge, Forge ve Quilt; Modrinth'ten tek tıkla mod; modpack kuran, sunucuya göre paket hazırlayan ve kasmanın sebebini bulan Ashi; oyunu kapatmadan mod değiştiren Mod Merkezi.">
+<meta name="description" content="West Client: ücretsiz ve açık kaynak Minecraft launcher. Fabric, NeoForge, Forge ve Quilt; Modrinth'ten tek tıkla mod; sunucuya göre paket hazırlama, Discord'dan birlikte oyna ve bulut yedeği; oyunu kapatmadan mod değiştiren Mod Merkezi.">
 <meta property="og:title" content="West Client — Minecraft'ı kendi rotanda oyna">
 <meta property="og:description" content="Ücretsiz, açık kaynak, modern Minecraft launcher. Windows, macOS ve Linux.">
 <meta property="og:image" content="https://westclient.app/assets/shots/home.webp">
@@ -36,7 +36,7 @@
   <div class="wrap">
     <a class="brand" href="#top"><img src="assets/icon-256.png" alt=""> West <b>Client</b></a>
     <nav class="nav-links" id="navLinks">
-      <a href="#ashi">Ashi</a>
+      <a href="#birlikte">Birlikte</a>
       <a href="#kolaylik">Kolaylıklar</a>
       <a href="#oyun">Oyunun içi</a>
       <a href="#launcher">Launcher</a>
@@ -57,12 +57,12 @@
         <g opacity=".6"><path d="M5.2 6.4A9.25 9.25 0 1 1 5.2 17.6" stroke="#eef0f2" stroke-width="1.6" stroke-linecap="round"/><g fill="#eef0f2"><circle cx="12" cy="3.9" r=".9"/><circle cx="12" cy="20.1" r=".9"/><circle cx="20.1" cy="12" r=".9"/></g></g>
         <g class="needle"><path d="M1.6 12 12.4 8.7 11 12 12.4 15.3Z" fill="#e8a25c"/><path d="M12.4 8.7 17.6 12 12.4 15.3 13.8 12Z" fill="#eef0f2" fill-opacity=".5"/></g>
       </svg>
-      <a class="pill" href="#indir"><span class="tag" id="verTag">YENİ</span> <span id="verText">Yeni logo ve tek ekranlık kurulum</span> <svg width="14" height="14"><use href="#i-arrow"/></svg></a>
+      <a class="pill" href="#birlikte"><span class="tag" id="verTag">YENİ</span> <span id="verText">Discord'dan birlikte oyna, bulut yedeği, sunucular</span> <svg width="14" height="14"><use href="#i-arrow"/></svg></a>
       <h1>Minecraft'ı <span class="grad">kendi rotanda</span> oyna.</h1>
-      <p class="lead">Modlarını, paketlerini ve dünyalarını tek yerde toplayan ücretsiz launcher. Ne istediğini söyle; paketi Ashi kursun, sunucuya göre hazırlasın, kasmanın sebebini bulsun.</p>
+      <p class="lead">Modlarını, paketlerini ve dünyalarını tek yerde toplayan ücretsiz launcher. Sunucuya göre paketi hazırlar, eksik dosyaları onarır, arkadaşını Discord'dan tek tıkla yanına çağırır.</p>
       <div class="hero-cta">
         <a class="btn btn-primary" id="heroDl" href="#indir"><svg width="20" height="20"><use href="#i-dl"/></svg> <span id="heroDlText">Ücretsiz indir</span></a>
-        <a class="btn btn-ghost" href="#ashi">Neler yapabilir? <svg width="18" height="18"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-ghost" href="#kolaylik">Neler yapabilir? <svg width="18" height="18"><use href="#i-arrow"/></svg></a>
       </div>
       <div class="hero-meta"><span>Ücretsiz ve reklamsız</span><span>Açık kaynak</span><span>Windows · macOS · Linux</span><span>Türkçe · English · Deutsch</span></div>
     </div>
@@ -72,25 +72,33 @@
     <div class="window"><img src="assets/shots/home.webp" alt="West Client ana sayfası: son oynanan paket, hızlı işler ve paketler" fetchpriority="high"></div>
   </div>
 
-  <!-- ───────── Ashi: ajan ───────── -->
-  <section class="section" id="ashi">
+  <!-- ───────── Birlikte oyna ───────── -->
+  <section class="section" id="birlikte">
     <div class="wrap split">
       <div class="split-text reveal left">
-        <span class="eyebrow">Ashi</span>
-        <h2 class="title">Söyle, <span class="grad">o yapsın.</span></h2>
-        <p class="sub">Ashi yalnızca önermiyor, işi kendisi yapıyor. "Korku temalı bir paket kur" dediğinde uyumlu modları seçer, doğru sürümde yeni bir paket açar, hepsini kurar ve sana ne yaptığını söyler.</p>
+        <span class="eyebrow">Arkadaşlarla</span>
+        <h2 class="title">Discord'dan <span class="grad">tek tıkla katıl.</span></h2>
+        <p class="sub">Oynarken Discord profilinde "Birlikte oyna" düğmesi çıkar. Arkadaşın tıklayınca West Client açılır, aynı paketi aynı sürümde kurar ve seni oynadığın sunucuda bulur.</p>
         <ul class="ticks">
-          <li>Modpack kurar, mod ekler, açıp kapatır</li>
-          <li>FPS paketini kurar, sunucuya göre paket hazırlar</li>
-          <li>Çökme raporunu okuyup suçlu modu bulur</li>
-          <li>Büyük değişiklikten önce planı anlatır ve onay ister</li>
+          <li>Aynı modlar, aynı sürüm, aynı sunucu: kurulumla uğraşmak yok</li>
+          <li>Sunucular sayfasında popüler Türk ve dünya sunucuları; oyuncu sayısı ve gecikme canlı</li>
+          <li>Bulut yedeği: paketlerin ve dünyaların West hesabında, başka bilgisayarda geri gelir</li>
+          <li>Arkadaşının paket koduyla anında ekle; modlar arka planda iner</li>
         </ul>
-        <p class="note">Claude ile (kendi Anthropic anahtarınla) ya da bilgisayarında çalışan ücretsiz bir modelle çalışır.</p>
       </div>
       <div class="reveal right">
-        <div class="chat" id="chat" aria-label="Ashi ile örnek konuşma">
-          <div class="chat-head"><img src="assets/ashi.png" alt=""><div><strong>Ashi</strong><span>Claude ile</span></div></div>
-          <div class="chat-body" id="chatBody"></div>
+        <div class="rpc" aria-label="Discord'da West Client durumu örneği">
+          <div class="rpc-top"><span class="rpc-dot"></span> Oynuyor</div>
+          <div class="rpc-body">
+            <div class="rpc-art"><img src="assets/rpc/west.png" alt=""><img class="rpc-badge" src="assets/rpc/fabric.png" alt=""></div>
+            <div class="rpc-text">
+              <strong>West Client</strong>
+              <span>Hayatta Kalma 26.2</span>
+              <span>play.ornek.com sunucusunda</span>
+              <span class="rpc-time">42:17 geçti</span>
+            </div>
+          </div>
+          <div class="rpc-btns"><span class="rpc-btn">Birlikte oyna</span><span class="rpc-btn">West Client'ı indir</span></div>
         </div>
       </div>
     </div>
@@ -201,6 +209,8 @@
         <div><dt>Güvenli giriş</dt><dd>Microsoft şifren yalnızca Microsoft'un sayfasına girilir. İstersen launcher'ı şifreyle kilitle.</dd></div>
         <div><dt>Kendini günceller</dt><dd>Yeni sürümü haber verir, indirir, doğrular ve tek tıkla kurar.</dd></div>
         <div><dt>Tek ekranlık kurulum</dt><dd>Kurulum yerini seç, "Kur"a bas, bitti. Kaldırırken instance'ların ve dünyaların yerinde kalır.</dd></div>
+        <div><dt>Dosyaları onar</dt><dd>Oyun açılmıyorsa tek tıkla bütün dosyalar tek tek doğrulanır; eksik ya da bozuk olanlar ve kayıp modlar yeniden iner.</dd></div>
+        <div><dt>Sürükle, bırak</dt><dd>Bilgisayarındaki .mrpack modpack dosyasını Kütüphane'ye bırak; paket kendiliğinden kurulur.</dd></div>
         <div><dt>Discord durumu</dt><dd>Arkadaşların hangi paketi oynadığını, yükleyicini ve hangi sunucuda olduğunu görür; launcher'dayken ne yaptığın da yazar.</dd></div>
       </dl>
     </div>
@@ -248,7 +258,7 @@
       <details class="q reveal"><summary>Diğer launcher'lardaki paketlerimi taşıyabilir miyim?</summary><div class="a"><p>Evet. İlk açılışta West Client; Modrinth App, CurseForge, Prism Launcher, MultiMC ve resmi launcher'daki paketlerini bulur ve orijinallerine dokunmadan kopyalar.</p></div></details>
       <details class="q reveal"><summary>Hangi Minecraft sürümlerini destekliyor?</summary><div class="a"><p>Mojang'ın yayınladığı bütün Java Edition sürümlerini; Fabric, NeoForge, Forge ve Quilt yükleyicileriyle. Oyun içi West menüsü, HUD ve Mod Merkezi Fabric 26.2 ve 1.21.11'de çalışıyor.</p></div></details>
       <details class="q reveal"><summary>West hesabı ne işe yarıyor?</summary><div class="a"><p>Profilini (ad, fotoğraf, biyografi) ve ayarlarını her bilgisayarda aynı tutmak için. Oyunu oynamak için gerekmez; istersen hiç açmadan da West Client'ı kullanabilirsin.</p></div></details>
-      <details class="q reveal"><summary>Ashi'nin yapay zekâsı ücretli mi?</summary><div class="a"><p>İki seçenek var. Ücretsiz yol: Ashi bilgisayarında çalışan bir model (Ollama) kullanır; tek tıkla kurulur, hesap ya da anahtar istemez. En akıllı yol: Ayarlar → Ashi'ye kendi Anthropic API anahtarını girersin; Ashi Claude ile çalışır ve modpack kurmak gibi çok adımlı işleri kendi başına yapar. Kullanım ücretini kendi Anthropic hesabından ödersin; anahtar yalnızca senin bilgisayarında durur.</p></div></details>
+      <details class="q reveal"><summary>Arkadaşımın oynadığı sunucuya nasıl katılırım?</summary><div class="a"><p>Arkadaşın West Client'la oynarken Discord profilinde "Birlikte oyna" düğmesi çıkar. Tıkla; West Client açılır, aynı paketi kurar ve aynı sunucuya bağlanır. Arkadaşın düğmeyi Ayarlar → Oyuncu'dan kapatmadıysa çalışır.</p></div></details>
       <details class="q reveal"><summary>Arkadaşımla aynı modları nasıl kullanırım?</summary><div class="a"><p>Paketinin Paylaş sekmesinden bir senkron kodu oluştur ve arkadaşına ver. O, Kütüphane → Kodla ekle ile aynı paketi kurar. Sen mod ekleyip çıkardıkça onun launcher'ı "Güncelleme var" der; tek tıkla aynı hâle gelir.</p></div></details>
       <details class="q reveal"><summary>Bir hata buldum ya da önerim var.</summary><div class="a"><p>Harika! GitHub'daki <a class="amber" href="https://github.com/ashistan5200-png/West-Launcher/issues" target="_blank" rel="noopener">Issues</a> sayfasından bildirebilirsin.</p></div></details>
     </div>
@@ -257,7 +267,7 @@
   <div class="wrap">
     <div class="cta-final reveal zoom">
       <h2>Rotanı belirle. <span class="grad">Oynamaya başla.</span></h2>
-      <p>Bir dakikada kur, gerisini Ashi halleder.</p>
+      <p>Bir dakikada kur, hemen oyna.</p>
       <div class="hero-cta"><a class="btn btn-primary" href="#indir"><svg width="20" height="20"><use href="#i-dl"/></svg> West Client'ı indir</a><a class="btn btn-ghost" href="https://github.com/ashistan5200-png/West-Launcher" target="_blank" rel="noopener"><svg width="18" height="18"><use href="#i-gh"/></svg> GitHub</a></div>
     </div>
   </div>
@@ -267,7 +277,7 @@
   <div class="wrap">
     <div class="foot">
       <div><a class="brand" href="#top" style="margin-bottom:12px"><img src="assets/icon-256.png" alt=""> West <b>Client</b></a><p>Ücretsiz ve açık kaynak Minecraft launcher'ı. Rotanı belirle.</p></div>
-      <div><h4>Ürün</h4><a href="#ozellikler">Özellikler</a><a href="#ashi">Ashi</a><a href="#oyun">Mod Merkezi</a></div>
+      <div><h4>Ürün</h4><a href="#ozellikler">Özellikler</a><a href="#birlikte">Birlikte oyna</a><a href="#oyun">Mod Merkezi</a></div>
       <div><h4>İndir</h4><a href="https://github.com/ashistan5200-png/West-Launcher/releases/latest/download/West-Client-Setup.exe">Windows</a><a href="https://github.com/ashistan5200-png/West-Launcher/releases/latest/download/West-Client-macOS.dmg">macOS</a><a href="https://github.com/ashistan5200-png/West-Launcher/releases/latest/download/West-Client-Linux.AppImage">Linux</a></div>
       <div><h4>Topluluk</h4><a href="https://github.com/ashistan5200-png/West-Launcher" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/ashistan5200-png/West-Launcher/issues" target="_blank" rel="noopener">Hata bildir</a><a href="https://github.com/ashistan5200-png/West-Launcher/releases" target="_blank" rel="noopener">Tüm sürümler</a></div>
     </div>
