@@ -168,10 +168,8 @@ public final class ModHubScreen implements WestScreen {
         g.scissor(cx - 2, top, cx + cw + 4, top + viewH);
         g.push();
         g.translate(0, -Math.round(scroll));
-        int realMy = ui.my;
-        ui.my = my + Math.round(scroll);
-        boolean inside = ui.mx >= cx - 2 && ui.mx < cx + cw + 4 && realMy >= top && realMy < top + viewH;
-        if (!inside) ui.my = -9999;
+        // Fare ve tıklama içerik koordinatlarına (kaydırma dahil) çevrilir
+        ui.beginScroll(cx - 2, top, cx + cw + 4, top + viewH, Math.round(scroll));
         int end = switch (tab) {
             case INSTALLED -> installed(cx, top + 2, cw);
             case BROWSE -> browse(cx, top + 2, cw);
@@ -179,7 +177,7 @@ public final class ModHubScreen implements WestScreen {
             case PENDING -> pendingList(cx, top + 2, cw);
             case SETS -> setsTab(cx, top + 2, cw);
         };
-        ui.my = realMy;
+        ui.endScroll();
         g.pop();
         g.noScissor();
         int contentH = end - top;

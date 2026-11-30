@@ -37,9 +37,37 @@ public final class Ui {
         consumed = false;
     }
 
+    private int savedMy, savedClickY;
+    private boolean savedBlocked, clickBlocked;
+
+    /**
+     * Kaydırılan içerik bölgesine gir: fare ve tıklama konumu içerik koordinatlarına çevrilir
+     * (çizim {@code translate(0, -dy)} ile kaydırılıyor). Bölgenin dışındaki fare/tıklama içerikteki
+     * öğelere ulaşmaz. {@link #endScroll()} ile önceki hâline döner.
+     */
+    public void beginScroll(int x0, int y0, int x1, int y1, int dy) {
+        savedMy = my;
+        savedClickY = clickY;
+        savedBlocked = clickBlocked;
+        boolean mouseIn = mx >= x0 && mx < x1 && my >= y0 && my < y1;
+        my = mouseIn ? my + dy : -9999;
+        if (clickX >= 0) {
+            boolean clickIn = clickX >= x0 && clickX < x1 && clickY >= y0 && clickY < y1;
+            if (clickIn) clickY += dy;
+            else clickBlocked = true;
+        }
+    }
+
+    public void endScroll() {
+        my = savedMy;
+        if (clickX >= 0) clickY = savedClickY;
+        clickBlocked = savedBlocked;
+    }
+
     /** Kare sonunda tüketilmemiş tıklamayı bırak. */
     public void end() {
         clickX = clickY = -1;
+        clickBlocked = false;
     }
 
     public boolean hover(int x, int y, int w, int h) {
@@ -49,7 +77,7 @@ public final class Ui {
 
     /** Bu alana sol tıklandı mı (bir tıklama yalnızca bir kez sayılır). */
     public boolean clicked(int x, int y, int w, int h) {
-        if (suspended || consumed || clickX < 0 || clickButton != 0) return false;
+        if (suspended || consumed || clickBlocked || clickX < 0 || clickButton != 0) return false;
         if (clickX >= x && clickY >= y && clickX < x + w && clickY < y + h) {
             consumed = true;
             return true;
@@ -58,6 +86,7 @@ public final class Ui {
     }
 
     public boolean pressedAt(int x, int y, int w, int h) {
+        if (clickBlocked) return false;
         return clickX >= x && clickY >= y && clickX < x + w && clickY < y + h;
     }
 

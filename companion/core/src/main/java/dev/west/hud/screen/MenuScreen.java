@@ -98,9 +98,8 @@ public final class MenuScreen implements WestScreen {
         g.scissor(cx - 4, top, cx + cw + 4, top + viewH);
         g.push();
         g.translate(0, -Math.round(scroll));
-        int realMy = ui.my;
-        boolean inside = ui.mx >= cx - 4 && ui.mx < cx + cw + 4 && realMy >= top && realMy < top + viewH;
-        ui.my = inside ? my + Math.round(scroll) : -9999;
+        // Fare ve tıklama içerik koordinatlarına (kaydırma dahil) çevrilir
+        ui.beginScroll(cx - 4, top, cx + cw + 4, top + viewH, Math.round(scroll));
         int y0 = top + 2;
         int end;
         if (editing != null) end = elementPage(cx, y0, cw);
@@ -110,7 +109,7 @@ public final class MenuScreen implements WestScreen {
             case LOOK -> lookPage(cx, y0, cw);
             case GENERAL -> generalPage(cx, y0, cw);
         };
-        ui.my = realMy;
+        ui.endScroll();
         g.pop();
         g.noScissor();
         int contentH = end - top + 6;
