@@ -2116,5 +2116,16 @@
  "Adresi kopyala": "Adresse kopieren",
  "Aramana uyan sunucu yok.": "Keine Server passen zu deiner Suche.",
  "Liste westclient.app üzerinden güncellenir. CraftRise gibi kendi launcher'ını isteyen sunucular burada yok.": "Die Liste wird über westclient.app aktualisiert. Server mit eigenem Launcher wie CraftRise sind nicht enthalten.",
- "Arkadaşının verdiği 7 harfli senkron kodunu yaz. Paket hemen kütüphanene eklenir, modlar arka planda iner; o değiştirdikçe sen de tek tıkla güncellersin.": "Gib den 7-stelligen Sync-Code deines Freundes ein. Das Paket landet sofort in deiner Bibliothek, die Mods laden im Hintergrund; ändert er es, aktualisierst du mit einem Klick."
+ "Arkadaşının verdiği 7 harfli senkron kodunu yaz. Paket hemen kütüphanene eklenir, modlar arka planda iner; o değiştirdikçe sen de tek tıkla güncellersin.": "Gib den 7-stelligen Sync-Code deines Freundes ein. Das Paket landet sofort in deiner Bibliothek, die Mods laden im Hintergrund; ändert er es, aktualisierst du mit einem Klick.",
+ "Sunucu keşfet": "Server entdecken",
+ "Popüler sunuculara canlı bak, tek tıkla katıl": "Beliebte Server live ansehen, mit einem Klick beitreten",
+ "Kütüphaneye yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları bırakılabilir.": "In die Bibliothek können nur .mrpack- (oder CurseForge-.zip-)Modpacks gezogen werden.",
+ "{0} kuruluyor; ilerleme sağ altta.": "{0} wird installiert; Fortschritt unten rechts.",
+ "{0} kütüphaneye eklendi.": "{0} wurde zur Bibliothek hinzugefügt.",
+ "Bırak, modpack olarak ekleyelim": "Loslassen, um es als Modpack hinzuzufügen",
+ ".mrpack · CurseForge .zip": ".mrpack · CurseForge .zip",
+ "Dosyaları onar": "Dateien reparieren",
+ "Dosyalar tek tek kontrol ediliyor; eksik ya da bozuk olanlar yeniden iniyor…": "Alle Dateien werden geprüft; fehlende oder beschädigte werden neu geladen…",
+ "Her şey yerinde; eksik ya da bozuk dosya yok.": "Alles in Ordnung; keine fehlenden oder beschädigten Dateien.",
+ "Onarıldı: {0} oyun dosyası ve {1} mod yeniden indirildi.": "Repariert: {0} Spieldateien und {1} Mods wurden neu geladen."
 }

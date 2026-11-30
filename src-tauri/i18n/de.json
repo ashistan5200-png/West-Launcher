@@ -330,5 +330,7 @@
  "Dünya bulunamadı.": "Welt nicht gefunden.",
  "\"{0}\" sıkıştırılınca {1} MB; bulut yedeğinde dünya başına sınır 50 MB.": "„{0}“ ist komprimiert {1} MB; das Limit für Cloud-Backups liegt bei 50 MB pro Welt.",
  "Yedek bulunamadı.": "Sicherung nicht gefunden.",
- "Yedek okunamadı.": "Sicherung konnte nicht gelesen werden."
+ "Yedek okunamadı.": "Sicherung konnte nicht gelesen werden.",
+ "Yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları eklenebilir.": "Nur .mrpack- (oder CurseForge-.zip-)Modpacks können hinzugefügt werden.",
+ "Oyun açıkken onarılamaz; önce oyunu kapat.": "Während das Spiel läuft, kann nicht repariert werden; schließe es zuerst."
 }
