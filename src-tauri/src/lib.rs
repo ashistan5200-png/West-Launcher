@@ -146,6 +146,7 @@ pub fn run() {
             commands::features::pack_sync_unlink,
             commands::content::install_modpack,
             commands::content::import_modpack_file,
+            commands::launch::repair_instance,
             commands::content::installed_content,
             commands::content::content_tags,
             commands::instance::set_instance_image,

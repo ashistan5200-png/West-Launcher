@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Paintbrush, Pencil, Boxes, Clock, Copy, FileText, FolderOpen, Globe2, LayoutTemplate, Loader2, MoreVertical, Play, Settings2, Share2, Square, Tag, Timer, Trash2, Folder, Truck } from "lucide-react";
+import { Paintbrush, Pencil, Boxes, Clock, Copy, FileText, FolderOpen, Globe2, LayoutTemplate, Loader2, MoreVertical, Play, Settings2, Share2, Square, Tag, Timer, Trash2, Folder, Truck, Wrench } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
 import { useSettings } from "@/stores/settings";
@@ -49,6 +49,17 @@ export function InstancePage() {
   const isLaunching = !!launching[id];
   const exit = lastExit[id];
   const locked = isRunning || isLaunching || hunting;
+  // "Dosyaları onar": oyun dosyaları SHA1 ile doğrulanır, eksik/bozuk olanlar ve kayıp modlar yeniden iner
+  const [repair, setRepair] = useState<{ busy: boolean; error?: boolean; text: string } | null>(null);
+  const runRepair = async () => {
+    setRepair({ busy: true, text: tx("Dosyalar tek tek kontrol ediliyor; eksik ya da bozuk olanlar yeniden iniyor…") });
+    try {
+      const r = await api.repairInstance(id);
+      setRepair({ busy: false, text: r.gameFiles + r.content === 0 ? tx("Her şey yerinde; eksik ya da bozuk dosya yok.") : tx("Onarıldı: {0} oyun dosyası ve {1} mod yeniden indirildi.", r.gameFiles, r.content) });
+    } catch (e) {
+      setRepair({ busy: false, error: true, text: errorText(e) });
+    }
+  };
   const del = async () => {
     if (await askConfirm(tx("\"{0}\" ve tüm dünyaları silinsin mi?", inst.name))) {
       await remove(id);
@@ -93,6 +104,7 @@ export function InstancePage() {
             items={[
               { label: tx("Görünümü düzenle"), icon: <Paintbrush size={14} />, onClick: () => setAppearOpen(true) },
               { label: tx("Klasörü aç"), icon: <FolderOpen size={14} />, onClick: async () => api.openPath(await api.instancePath(id)) },
+              { label: tx("Dosyaları onar"), icon: <Wrench size={14} />, disabled: locked || repair?.busy, onClick: () => void runRepair() },
               { label: tx("Ashi Taşıyıcı: başka sürüme taşı"), icon: <Truck size={14} />, disabled: locked, onClick: () => setPortOpen(true) },
               { label: tx("Klonla"), icon: <Copy size={14} />, onClick: () => setCloneOpen(true) },
               { label: tx("Şablon oluştur"), icon: <LayoutTemplate size={14} />, onClick: async () => { await api.makeTemplate(id, `${inst.name} şablonu`); await refresh(); } },
@@ -106,11 +118,20 @@ export function InstancePage() {
         <div className="banner banner-error row">
           <span className="grow">{tx("Oyun")} {exit.code} {tx("çıkış koduyla çöktü.")}</span>
           <button className="btn btn-sm btn-ghost" onClick={() => setTab("logs")}>{tx("Logları gör")}</button>
+          <button className="btn btn-sm btn-ghost" disabled={repair?.busy} onClick={() => void runRepair()}>{tx("Dosyaları onar")}</button>
           {exit.modCount >= 2 && (
             <button className="btn btn-sm btn-ghost" onClick={() => openAshi(id, inst.name)}>
               {tx("Ashi'den suçluyu bulmasını iste")}
             </button>
           )}
+        </div>
+      )}
+
+      {repair && (
+        <div className={clsx("banner row", repair.error ? "banner-error" : "banner-info")}>
+          {repair.busy && <Loader2 size={15} className="spin" />}
+          <span className="grow">{repair.text}</span>
+          {!repair.busy && <button className="btn btn-sm btn-ghost" onClick={() => setRepair(null)}>{tx("Kapat")}</button>}
         </div>
       )}
 

@@ -130,6 +130,15 @@ impl Http {
     where
         F: Fn(u64, u64) + Send + Sync + 'static,
     {
+        self.download_all_ex(tasks, concurrency, false, on_progress).await.map(|_| ())
+    }
+
+    /// `deep`: var olan dosyaların SHA1'i de doğrulanır (onarım). Yeniden indirilen dosya sayısını döner.
+    pub async fn download_all_ex<F>(&self, tasks: Vec<DownloadTask>, concurrency: usize, deep: bool, on_progress: F) -> Result<u64>
+    where
+        F: Fn(u64, u64) + Send + Sync + 'static,
+    {
+        let fetched = Arc::new(AtomicU64::new(0));
         let total = tasks.len() as u64;
         let done = Arc::new(AtomicU64::new(0));
         let on_progress = Arc::new(on_progress);
@@ -139,16 +148,18 @@ impl Http {
             .map(|task| {
                 let this = self.clone();
                 let done = done.clone();
+                let fetched = fetched.clone();
                 let on_progress = on_progress.clone();
                 async move {
                     let valid = {
                         let t = task.clone();
-                        tokio::task::spawn_blocking(move || Http::is_valid(&t, false))
+                        tokio::task::spawn_blocking(move || Http::is_valid(&t, deep))
                             .await
                             .unwrap_or(false)
                     };
                     if !valid {
                         this.download(&task).await?;
+                        fetched.fetch_add(1, Ordering::Relaxed);
                     }
                     let n = done.fetch_add(1, Ordering::Relaxed) + 1;
                     on_progress(n, total);
@@ -163,7 +174,7 @@ impl Http {
         if let Some(first) = errors.into_iter().next() {
             return Err(first);
         }
-        Ok(())
+        Ok(fetched.load(Ordering::Relaxed))
     }
 }
 

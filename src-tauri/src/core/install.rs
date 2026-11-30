@@ -149,6 +149,20 @@ pub async fn install_version(
     task: &str,
     progress: ProgressFn,
 ) -> Result<ResolvedLibraries> {
+    install_version_ex(http, paths, version, concurrency, task, progress, false).await.map(|(l, _)| l)
+}
+
+/// `deep`: tüm dosyaların SHA1'i doğrulanır, bozuk/eksik olanlar yeniden iner (onarım).
+/// İkinci değer: yeniden indirilen dosya sayısı.
+pub async fn install_version_ex(
+    http: &Http,
+    paths: &Paths,
+    version: &VersionJson,
+    concurrency: usize,
+    task: &str,
+    progress: ProgressFn,
+    deep: bool,
+) -> Result<(ResolvedLibraries, u64)> {
     report(&progress, task, "manifest", 0, 1);
     let mut downloads = Vec::new();
 
@@ -191,7 +205,7 @@ pub async fn install_version(
 
     let p = progress.clone();
     let t = task.to_string();
-    http.download_all(downloads, concurrency, move |done, total| report(&p, &t, "files", done, total))
+    let fetched = http.download_all_ex(downloads, concurrency, deep, move |done, total| report(&p, &t, "files", done, total))
         .await?;
 
     // Eski sürümler (<1.7.3) için sanal asset ağacı
@@ -213,5 +227,5 @@ pub async fn install_version(
     }
 
     report(&progress, task, "done", 1, 1);
-    Ok(libs)
+    Ok((libs, fetched))
 }

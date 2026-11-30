@@ -114,6 +114,7 @@ export const api = {
     invoke<InstallReport>("install_content", { instanceId, source, projectId, kind }),
   installModpack: (hit: ContentHit) => invoke<Instance>("install_modpack", { source: hit.source, projectId: hit.id }),
   importModpackFile: (path: string) => invoke<Instance>("import_modpack_file", { path }),
+  repairInstance: (id: string) => invoke<{ gameFiles: number; content: number }>("repair_instance", { id }),
   installedContent: (instanceId: string) => invoke<InstalledContent[]>("installed_content", { instanceId }),
   serverProbe: (address: string) => invoke<ServerProbe>("server_probe", { address }),
   serverList: () => invoke<ListedServer[]>("server_list"),

@@ -98,6 +98,13 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         }
     }
     let libs = install_version(&state.http, &state.paths, &version, concurrency, id, progress.clone()).await?;
+    // Kayıtlı ama diskte olmayan modlar (yarım kalmış kurulum, silinmiş dosya) yeniden kurulur
+    if mode == LaunchMode::Play {
+        let n = restore_missing_content(&state, app, &inst).await;
+        if n > 0 {
+            tracing::info!("{n} eksik içerik yeniden kuruldu");
+        }
+    }
 
     // West Companion: normal oyunda kur/güncelle; Ashi'nin test turlarında devre dışı
     if mode == LaunchMode::Play {
@@ -249,6 +256,79 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         }
     }
     Ok(pid)
+}
+
+/// İçerik dizininde kayıtlı olup diskte (açık ya da kapalı) bulunmayan mod/paket dosyalarını yeniden kurar.
+/// Kurulanların sayısını döner.
+pub(crate) async fn restore_missing_content(state: &AppState, app: &AppHandle, inst: &crate::instance::Instance) -> usize {
+    use crate::content::{load_index, Kind};
+    let dir = state.paths.instance_dir(&inst.id);
+    let game = state.paths.instance_game_dir(&inst.id);
+    let missing: Vec<_> = load_index(&dir)
+        .into_iter()
+        .filter(|c| c.kind != Kind::Modpack && !c.file.is_empty() && !c.file.contains("..") && !c.file.contains('/') && !c.file.contains('\\'))
+        .filter(|c| {
+            let p = game.join(c.kind.folder()).join(&c.file);
+            !p.exists() && !PathBuf::from(format!("{}.disabled", p.display())).exists()
+        })
+        .collect();
+    if missing.is_empty() {
+        return 0;
+    }
+    let cf = crate::secrets::Secrets::load(&state.paths.root).curseforge_api_key;
+    let ctx = crate::content::install::InstallCtx {
+        http: &state.http,
+        cf_key: cf.as_deref(),
+        instance_id: &inst.id,
+        instance_dir: dir.clone(),
+        game_dir: game.clone(),
+        mc_version: inst.mc_version.clone(),
+        loader: super::content::loader_slug(inst.loader.kind),
+        progress: progress_emitter(app),
+    };
+    let mut n = 0;
+    for c in missing {
+        match crate::content::install::install(&ctx, c.source, &c.project_id, c.kind).await {
+            Ok(_) => n += 1,
+            Err(e) => tracing::warn!("eksik içerik kurulamadı ({}): {e}", c.title),
+        }
+    }
+    n
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairReport {
+    /// Yeniden indirilen oyun dosyası (bozuk ya da eksik)
+    pub game_files: u64,
+    /// Yeniden kurulan mod/paket
+    pub content: usize,
+}
+
+/// "Dosyaları onar": oyunun tüm dosyaları SHA1 ile doğrulanır, bozuk/eksik olanlar yeniden iner;
+/// mod yükleyici kaydı eksikse yeniden kurulur; kayıtlı ama kayıp modlar geri gelir.
+#[tauri::command]
+pub async fn repair_instance(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<RepairReport> {
+    if state.running.lock().contains_key(&id) {
+        return Err(AppError::msg(crate::i18n::t("Oyun açıkken onarılamaz; önce oyunu kapat.")));
+    }
+    let mgr = InstanceManager::new(&state.paths);
+    let mut inst = mgr.get(&id)?;
+    let progress = progress_emitter(&app);
+    let concurrency = state.settings.read().max_concurrent_downloads;
+    let vanilla = ensure_vanilla_json(&state.http, &state.paths, &inst.mc_version).await?;
+    let vanilla_major = vanilla.java_version.as_ref().map(|j| j.major_version).unwrap_or(8);
+    let missing_loader = inst.version_id.as_ref().map(|v| !state.paths.version_json(v).exists()).unwrap_or(true);
+    if missing_loader {
+        let java = resolve_java(&state, &app, inst.java_path.as_deref(), vanilla_major).await?;
+        let vid = install_loader(&state.http, &state.paths, &inst, Some(&java.path), progress.clone()).await?;
+        inst.version_id = Some(vid);
+        mgr.save(&inst)?;
+    }
+    let version = resolve_version(&state.http, &state.paths, inst.version_id.as_deref().unwrap_or_default()).await?;
+    let (_, game_files) = crate::core::install::install_version_ex(&state.http, &state.paths, &version, concurrency, &id, progress.clone(), true).await?;
+    let content = restore_missing_content(&state, &app, &inst).await;
+    Ok(RepairReport { game_files, content })
 }
 
 /// Bir oyunu yeniden çalıştırmak için gereken her şey. İlk başlatmada hazırlanır; oyun içi mod merkezinin
