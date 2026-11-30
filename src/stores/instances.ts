@@ -99,6 +99,10 @@ export const useInstances = create<InstancesState>((set, get) => ({
     };
 
     const un = await Promise.all([
+      // Kodla eklenen paketin modları arka planda indi: kartlar ve mod sayıları güncellensin
+      listen<{ instanceId: string; error: string | null }>("pack-ready", () => {
+        void get().refresh();
+      }),
       // Oyun içi mod merkezi: "Uygula ve yeniden başlat" → değişiklikler uygulandı, aynı dünyaya/sunucuya geri aç
       listen<{ instanceId: string; join: string | null }>("live-relaunch", (e) => {
         const { instanceId, join } = e.payload;

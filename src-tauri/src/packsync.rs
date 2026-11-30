@@ -118,8 +118,20 @@ pub async fn join(state: &AppState, code: &str) -> Result<Instance> {
         icon: None,
         group: Some(crate::i18n::t("Arkadaş paketleri")),
     })?;
-    crate::livemods::import_set(state, &inst.id, &crate::setshare::pack(&set)?, false).await?;
     save_link(state, &inst.id, &SyncLink { code, role: "member".into(), updated_at: row["updated_at"].as_str().unwrap_or_default().to_string() })?;
+    // Modlar arka planda iner (ilerleme sağ altta); pencere beklemez
+    let packed = crate::setshare::pack(&set)?;
+    if let Some(app) = crate::livemods::app_handle() {
+        let id = inst.id.clone();
+        tauri::async_runtime::spawn(async move {
+            use tauri::{Emitter, Manager};
+            let st = app.state::<AppState>();
+            let res = crate::livemods::import_set(&st, &id, &packed, false).await;
+            let _ = app.emit("pack-ready", serde_json::json!({ "instanceId": id, "error": res.err().map(|e| e.to_string()) }));
+        });
+    } else {
+        crate::livemods::import_set(state, &inst.id, &packed, false).await?;
+    }
     Ok(inst)
 }
 

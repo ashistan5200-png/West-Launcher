@@ -2107,5 +2107,6 @@
  "Hazırla ve oyna": "Set up and play",
  "Adresi kopyala": "Copy address",
  "Aramana uyan sunucu yok.": "No servers match your search.",
- "Liste westclient.app üzerinden güncellenir. CraftRise gibi kendi launcher'ını isteyen sunucular burada yok.": "The list is updated via westclient.app. Servers that need their own launcher, like CraftRise, aren't listed."
+ "Liste westclient.app üzerinden güncellenir. CraftRise gibi kendi launcher'ını isteyen sunucular burada yok.": "The list is updated via westclient.app. Servers that need their own launcher, like CraftRise, aren't listed.",
+ "Arkadaşının verdiği 7 harfli senkron kodunu yaz. Paket hemen kütüphanene eklenir, modlar arka planda iner; o değiştirdikçe sen de tek tıkla güncellersin.": "Enter the 7-letter sync code from your friend. The pack is added to your library right away and the mods download in the background; when they change it, you update with one click."
 }

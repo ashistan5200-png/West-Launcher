@@ -31,7 +31,7 @@ export function JoinPackModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal open title={tx("Arkadaşının paketini ekle")} onClose={onClose} width={440}>
       <div className="feat">
-        <p className="feat-lead">{tx("Arkadaşının verdiği 7 harfli senkron kodunu yaz. Paket kurulur; o değiştirdikçe sen de tek tıkla güncellersin.")}</p>
+        <p className="feat-lead">{tx("Arkadaşının verdiği 7 harfli senkron kodunu yaz. Paket hemen kütüphanene eklenir, modlar arka planda iner; o değiştirdikçe sen de tek tıkla güncellersin.")}</p>
         <form className="feat-row" onSubmit={(e) => { e.preventDefault(); if (code.trim()) void join(); }}>
           <input autoFocus placeholder="ABCD234" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={10} style={{ fontFamily: "var(--font-mono, monospace)", letterSpacing: ".12em" }} />
           <button className="btn btn-primary" disabled={!code.trim() || busy}>{busy ? <Loader2 size={15} className="spin" /> : <Link2 size={15} />} {tx("Kur")}</button>

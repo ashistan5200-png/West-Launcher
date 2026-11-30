@@ -44,6 +44,11 @@ pub fn set_app(app: &AppHandle) {
     let _ = APP.set(app.clone());
 }
 
+/// Arka plan işleri için uygulama tutamacı
+pub fn app_handle() -> Option<AppHandle> {
+    APP.get().cloned()
+}
+
 fn restarts() -> &'static Mutex<HashMap<String, Option<String>>> {
     RESTART.get_or_init(Default::default)
 }
@@ -492,28 +497,61 @@ pub(crate) async fn import_set(state: &AppState, inst_id: &str, code: &str, in_g
     };
     let mut wanted: Vec<String> = vec![];
     let (mut installed, mut new_mods, mut missing) = (0, vec![], vec![]);
+    // Kurulu olanlar atlanır; kalanlar 6'şar paralel iner (dosyalar .part + sha1 ile yazıldığı için güvenli)
+    let current = manage::list(&dir, &game);
+    let mut jobs: Vec<(String, Kind, &'static str)> = vec![];
     for (pids, kind, folder) in [(&set.m, Kind::Mod, "mods"), (&set.r, Kind::Resourcepack, "resourcepacks"), (&set.s, Kind::Shader, "shaderpacks")] {
         for pid in pids {
-            let have: Vec<String> = manage::list(&dir, &game).into_iter().filter(|c| c.project_id.as_deref() == Some(pid.as_str())).map(|c| c.id).collect();
-            if !have.is_empty() {
+            let have: Vec<String> = current.iter().filter(|c| c.project_id.as_deref() == Some(pid.as_str())).map(|c| c.id.clone()).collect();
+            if have.is_empty() {
+                jobs.push((pid.clone(), kind, folder));
+            } else {
                 wanted.extend(have);
-                continue;
             }
-            match install(&ctx, Source::Modrinth, pid, kind).await {
-                Ok(rep) => {
-                    for i in rep.installed {
-                        let id = format!("{folder}/{}", i.file);
-                        installed += 1;
-                        if kind == Kind::Mod {
-                            new_mods.push(id.clone());
-                        }
-                        wanted.push(id);
+        }
+    }
+    let total = jobs.len() as u64;
+    let emit = APP.get().map(crate::commands::progress_emitter);
+    let done = std::sync::atomic::AtomicU64::new(0);
+    let report = |n: u64| {
+        if let Some(e) = &emit {
+            e(crate::core::Progress { task: inst_id.to_string(), stage: if n >= total { "done".into() } else { "files".into() }, current: n, total, message: None });
+        }
+    };
+    if total > 0 {
+        report(0);
+    }
+    use futures::StreamExt;
+    // Kapanış yerine döngü: derleyicinin Send çıkarımı (HRTB) sorunu yaşamaması için
+    let ctx_ref = &ctx;
+    let mut futs = Vec::with_capacity(jobs.len());
+    for (pid, kind, folder) in jobs {
+        futs.push(Box::pin(async move {
+            let r = install(ctx_ref, Source::Modrinth, &pid, kind).await;
+            (pid, kind, folder, r)
+        }));
+    }
+    let mut stream = futures::stream::iter(futs).buffer_unordered(6);
+    let mut results = Vec::new();
+    while let Some(x) = stream.next().await {
+        results.push(x);
+        report(done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1);
+    }
+    for (pid, kind, folder, r) in results {
+        match r {
+            Ok(rep) => {
+                for i in rep.installed {
+                    let id = format!("{folder}/{}", i.file);
+                    installed += 1;
+                    if kind == Kind::Mod {
+                        new_mods.push(id.clone());
                     }
+                    wanted.push(id);
                 }
-                Err(e) => {
-                    tracing::info!("paylaşılan setten kurulamadı ({pid}): {e}");
-                    missing.push(pid.clone());
-                }
+            }
+            Err(e) => {
+                tracing::info!("paylaşılan setten kurulamadı ({pid}): {e}");
+                missing.push(pid);
             }
         }
     }

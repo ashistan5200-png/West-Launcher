@@ -2115,5 +2115,6 @@
  "Hazırla ve oyna": "Einrichten und spielen",
  "Adresi kopyala": "Adresse kopieren",
  "Aramana uyan sunucu yok.": "Keine Server passen zu deiner Suche.",
- "Liste westclient.app üzerinden güncellenir. CraftRise gibi kendi launcher'ını isteyen sunucular burada yok.": "Die Liste wird über westclient.app aktualisiert. Server mit eigenem Launcher wie CraftRise sind nicht enthalten."
+ "Liste westclient.app üzerinden güncellenir. CraftRise gibi kendi launcher'ını isteyen sunucular burada yok.": "Die Liste wird über westclient.app aktualisiert. Server mit eigenem Launcher wie CraftRise sind nicht enthalten.",
+ "Arkadaşının verdiği 7 harfli senkron kodunu yaz. Paket hemen kütüphanene eklenir, modlar arka planda iner; o değiştirdikçe sen de tek tıkla güncellersin.": "Gib den 7-stelligen Sync-Code deines Freundes ein. Das Paket landet sofort in deiner Bibliothek, die Mods laden im Hintergrund; ändert er es, aktualisierst du mit einem Klick."
 }
