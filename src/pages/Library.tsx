@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Clock, CloudDownload, Import, LayoutGrid, Link2, List, Loader2, Play, Plus, Search, Square, } from "lucide-react";
+import { ChevronDown, Clock, CloudDownload, Import, PackageOpen, LayoutGrid, Link2, List, Loader2, Play, Plus, Search, Square, } from "lucide-react";
 import { useOnboarding } from "@/stores/onboarding";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
@@ -11,7 +12,8 @@ import { CreateInstanceModal } from "@/components/CreateInstanceModal";
 import type { Instance, LoaderKind } from "@/lib/types";
 import { LOADER_LABEL, formatDuration, formatRelative } from "@/lib/format";
 import { tx } from "@/lib/i18n";
-import { api } from "@/lib/ipc";
+import { api, isTauri } from "@/lib/ipc";
+import { errorText } from "@/lib/format";
 import { JoinPackModal } from "@/components/features/JoinPackModal";
 import { CloudRestoreModal } from "@/components/features/CloudBackup";
 
@@ -40,6 +42,36 @@ export function LibraryPage() {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [join, setJoin] = useState(false);
   const [cloud, setCloud] = useState(false);
+  // .mrpack / CurseForge .zip dosyasını pencereye bırak → modpack olarak kütüphaneye
+  const [dragging, setDragging] = useState(false);
+  const [dropMsg, setDropMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const refreshList = useInstances((s) => s.refresh);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let wv;
+    try { wv = getCurrentWebview(); } catch { return; }
+    const un = wv.onDragDropEvent((e) => {
+      const t = e.payload.type;
+      if (t === "enter" || t === "over") setDragging(true);
+      else if (t === "leave") setDragging(false);
+      else if (t === "drop") {
+        setDragging(false);
+        const packs = e.payload.paths.filter((p) => /\.(mrpack|zip)$/i.test(p));
+        if (!packs.length) {
+          setDropMsg({ ok: false, text: tx("Kütüphaneye yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları bırakılabilir.") });
+          return;
+        }
+        for (const path of packs) {
+          const name = path.split(/[\\/]/).pop() ?? path;
+          setDropMsg({ ok: true, text: tx("{0} kuruluyor; ilerleme sağ altta.", name) });
+          void api.importModpackFile(path)
+            .then(async (inst) => { await refreshList(); setDropMsg({ ok: true, text: tx("{0} kütüphaneye eklendi.", inst.name) }); })
+            .catch((err) => setDropMsg({ ok: false, text: errorText(err) }));
+        }
+      }
+    });
+    return () => void un.then((f) => f());
+  }, [refreshList]);
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
@@ -144,6 +176,8 @@ export function LibraryPage() {
       <CreateInstanceModal open={params.get("new") === "1"} onClose={() => setParams({})} onCreated={(id) => navigate(`/instance/${id}`)} />
       {join && <JoinPackModal onClose={() => setJoin(false)} />}
       {cloud && <CloudRestoreModal onClose={() => setCloud(false)} />}
+      {dragging && <div className="drop-overlay"><PackageOpen size={34} /><strong>{tx("Bırak, modpack olarak ekleyelim")}</strong><span className="muted small">{tx(".mrpack · CurseForge .zip")}</span></div>}
+      {dropMsg && <div className={clsx("lib-drop-msg", !dropMsg.ok && "bad")} onClick={() => setDropMsg(null)}>{dropMsg.text}</div>}
     </div>
   );
 }

@@ -71,6 +71,33 @@ pub async fn install_modpack(app: AppHandle, state: State<'_, AppState>, source:
     modpack::install(&ctx, source, &project_id).await
 }
 
+/// Bilgisayardaki bir .mrpack (ya da CurseForge .zip) dosyasından yeni instance kur.
+/// Paket kurulumu arşivi siler; kullanıcının dosyasına dokunmamak için geçici kopyası kullanılır.
+#[tauri::command]
+pub async fn import_modpack_file(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<Instance> {
+    let src = std::path::PathBuf::from(&path);
+    let ext = src.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if !src.is_file() || !["mrpack", "zip"].contains(&ext.as_str()) {
+        return Err(crate::error::AppError::msg(crate::i18n::t("Yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları eklenebilir.")));
+    }
+    let tmp_dir = state.paths.root.join("tmp");
+    std::fs::create_dir_all(&tmp_dir)?;
+    let tmp = tmp_dir.join(format!("import-{}.{ext}", uuid::Uuid::new_v4()));
+    std::fs::copy(&src, &tmp)?;
+    let title = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Modpack".into());
+    let cf = Secrets::load(&state.paths.root).curseforge_api_key;
+    let ctx = modpack::PackCtx {
+        http: &state.http,
+        paths: &state.paths,
+        cf_key: cf.as_deref(),
+        concurrency: state.settings.read().max_concurrent_downloads,
+        progress: progress_emitter(&app),
+    };
+    let res = modpack::install_archive(&ctx, &tmp, &title, "import").await;
+    let _ = std::fs::remove_file(&tmp);
+    res
+}
+
 #[tauri::command]
 pub fn installed_content(state: State<'_, AppState>, instance_id: String) -> Vec<InstalledContent> {
     load_index(&state.paths.instance_dir(&instance_id))
