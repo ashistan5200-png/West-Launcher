@@ -28,6 +28,7 @@ pub mod livemods;
 pub mod restorepoints;
 pub mod setshare;
 pub mod invite;
+pub mod cloudbackup;
 
 use paths::Paths;
 use state::AppState;
@@ -81,6 +82,12 @@ pub fn run() {
             commands::invite::invite_info,
             commands::invite::invite_install,
             commands::invite::take_pending_invite,
+            commands::cloudbackup::cloud_backup_list,
+            commands::cloudbackup::cloud_backup_instance,
+            commands::cloudbackup::cloud_backup_world,
+            commands::cloudbackup::cloud_restore_instance,
+            commands::cloudbackup::cloud_restore_world,
+            commands::cloudbackup::cloud_backup_delete,
             commands::settings::get_data_dir,
             commands::settings::cache_size,
             commands::settings::clear_cache,

@@ -321,5 +321,14 @@
  "Davet oluşturulamadı.": "Couldn't create the invite.",
  "Bu davetin süresi dolmuş ya da hiç yok. Arkadaşından oyunu yeniden açmasını iste.": "This invite has expired or doesn't exist. Ask your friend to restart the game.",
  "Davet okunamadı.": "Couldn't read the invite.",
- "Birlikte oyna": "Play together"
+ "Birlikte oyna": "Play together",
+ "Bulut yedeği için Supabase'te supabase/cloud_backup.sql dosyası henüz çalıştırılmamış.": "For cloud backup, supabase/cloud_backup.sql hasn't been run in Supabase yet.",
+ "Dosya bulut yedeği için çok büyük (en fazla 50 MB).": "The file is too big for cloud backup (50 MB max).",
+ "Yedek dosyası bulunamadı.": "Backup file not found.",
+ "Bulut yedeği alanın doldu (250 MB). Eski yedekleri silip tekrar dene.": "Your cloud backup space is full (250 MB). Delete old backups and try again.",
+ "Paketin ayar dosyaları bulut yedeği için çok büyük.": "The pack's settings files are too big for cloud backup.",
+ "Dünya bulunamadı.": "World not found.",
+ "\"{0}\" sıkıştırılınca {1} MB; bulut yedeğinde dünya başına sınır 50 MB.": "\"{0}\" is {1} MB compressed; the cloud backup limit is 50 MB per world.",
+ "Yedek bulunamadı.": "Backup not found.",
+ "Yedek okunamadı.": "Couldn't read the backup."
 }

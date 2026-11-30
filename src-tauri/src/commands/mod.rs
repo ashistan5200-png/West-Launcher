@@ -10,6 +10,7 @@ pub mod files;
 pub mod importer;
 pub mod instance;
 pub mod invite;
+pub mod cloudbackup;
 pub mod java;
 pub mod launch;
 pub mod news;

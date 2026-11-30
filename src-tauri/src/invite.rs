@@ -52,7 +52,7 @@ fn from_path(state: &AppState, id: &str) -> std::path::PathBuf {
 
 /// Instance'ın paylaşılabilir içeriği. Modrinth'te olmayan dosyalar girmez; içerik yoksa
 /// (vanilla) yalnızca sürüm ve yükleyici paylaşılır.
-fn manifest(state: &AppState, inst: &Instance) -> SharedSet {
+pub(crate) fn manifest(state: &AppState, inst: &Instance) -> SharedSet {
     let files = manage::list(&state.paths.instance_dir(&inst.id), &state.paths.instance_game_dir(&inst.id));
     let enabled: Vec<String> = files.iter().filter(|f| f.enabled && !f.managed).map(|f| f.id.clone()).collect();
     let loader = crate::packsync::loader_name(inst.loader.kind);

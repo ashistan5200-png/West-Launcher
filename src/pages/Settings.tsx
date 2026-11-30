@@ -293,6 +293,9 @@ function GameTab() {
         <Row title={tx("Dünyaları yedekle")} desc={tx("Oyundan çıkınca dünyaların otomatik yedeklenir.")}>
           <Toggle label={tx("Dünyaları yedekle")} on={settings.backupOnExit} onChange={(v) => void update({ backupOnExit: v })} />
         </Row>
+        <Row title={tx("Buluta otomatik yedekle")} desc={tx("Oyundan çıkınca paketin ve o oturumda değişen dünyalar West hesabına da yedeklenir (dünya başına en fazla 50 MB, toplam 250 MB). West hesabına giriş gerekir.")}>
+          <Toggle label={tx("Buluta otomatik yedekle")} on={settings.cloudBackupAuto} onChange={(v) => void update({ cloudBackupAuto: v })} />
+        </Row>
         <Row title={tx("Saklanacak yedek")} desc={tx("Her dünya için en son {0} yedek tutulur; eskiler silinir.", settings.backupKeep)}>
           <input className="set-range" type="range" min={1} max={50} value={settings.backupKeep} onChange={(e) => void update({ backupKeep: Number(e.target.value) })} />
         </Row>

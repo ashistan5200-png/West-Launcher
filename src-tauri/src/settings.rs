@@ -100,6 +100,8 @@ pub struct Settings {
     pub backup_on_exit: bool,
     pub backup_dir: Option<String>,
     pub backup_keep: usize,
+    /// Oyun kapanınca paketi ve değişen dünyaları West hesabına (buluta) yedekle
+    pub cloud_backup_auto: bool,
     pub close_on_launch: bool,
     /// Oyun açılınca launcher: "keep" (açık kalsın) | "minimize" (küçült) | "hide" (gizle, oyun kapanınca geri gelsin)
     pub launch_behavior: String,
@@ -148,6 +150,7 @@ impl Default for Settings {
             auto_java: true,
             max_concurrent_downloads: 24,
             backup_on_exit: true,
+            cloud_backup_auto: false,
             backup_dir: None,
             backup_keep: 10,
             close_on_launch: false,

@@ -321,5 +321,14 @@
  "Davet oluşturulamadı.": "Einladung konnte nicht erstellt werden.",
  "Bu davetin süresi dolmuş ya da hiç yok. Arkadaşından oyunu yeniden açmasını iste.": "Diese Einladung ist abgelaufen oder existiert nicht. Bitte deinen Freund, das Spiel neu zu starten.",
  "Davet okunamadı.": "Einladung konnte nicht gelesen werden.",
- "Birlikte oyna": "Zusammen spielen"
+ "Birlikte oyna": "Zusammen spielen",
+ "Bulut yedeği için Supabase'te supabase/cloud_backup.sql dosyası henüz çalıştırılmamış.": "Für Cloud-Backups wurde supabase/cloud_backup.sql in Supabase noch nicht ausgeführt.",
+ "Dosya bulut yedeği için çok büyük (en fazla 50 MB).": "Die Datei ist zu groß für das Cloud-Backup (max. 50 MB).",
+ "Yedek dosyası bulunamadı.": "Sicherungsdatei nicht gefunden.",
+ "Bulut yedeği alanın doldu (250 MB). Eski yedekleri silip tekrar dene.": "Dein Cloud-Speicher ist voll (250 MB). Lösche alte Sicherungen und versuche es erneut.",
+ "Paketin ayar dosyaları bulut yedeği için çok büyük.": "Die Einstellungsdateien des Pakets sind zu groß für das Cloud-Backup.",
+ "Dünya bulunamadı.": "Welt nicht gefunden.",
+ "\"{0}\" sıkıştırılınca {1} MB; bulut yedeğinde dünya başına sınır 50 MB.": "„{0}“ ist komprimiert {1} MB; das Limit für Cloud-Backups liegt bei 50 MB pro Welt.",
+ "Yedek bulunamadı.": "Sicherung nicht gefunden.",
+ "Yedek okunamadı.": "Sicherung konnte nicht gelesen werden."
 }

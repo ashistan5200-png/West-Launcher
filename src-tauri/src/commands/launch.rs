@@ -341,6 +341,13 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
         // Ayarlar → "Dünyaları yedekle": bu oturumda değişen dünyalar arka planda yedeklenir
         if mode == LaunchMode::Play {
             crate::features::backup_changed_worlds(&st, &exit_id, secs);
+            // Ayarlar → "Buluta otomatik yedekle": paket ve değişen dünyalar West hesabına
+            let app2 = exit_app.clone();
+            let id2 = exit_id.clone();
+            tauri::async_runtime::spawn(async move {
+                let st = app2.state::<AppState>();
+                crate::cloudbackup::auto_after_session(&st, &id2, secs).await;
+            });
         }
         if let Some(w) = st.watchers.lock().get(&exit_id) {
             let _ = w.send(GameSignal::Exit(code));

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Clock, Import, LayoutGrid, Link2, List, Loader2, Play, Plus, Search, Square, } from "lucide-react";
+import { ChevronDown, Clock, CloudDownload, Import, LayoutGrid, Link2, List, Loader2, Play, Plus, Search, Square, } from "lucide-react";
 import { useOnboarding } from "@/stores/onboarding";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
@@ -13,6 +13,7 @@ import { LOADER_LABEL, formatDuration, formatRelative } from "@/lib/format";
 import { tx } from "@/lib/i18n";
 import { api } from "@/lib/ipc";
 import { JoinPackModal } from "@/components/features/JoinPackModal";
+import { CloudRestoreModal } from "@/components/features/CloudBackup";
 
 type Filter = "all" | "templates" | LoaderKind;
 type Sort = "recent" | "name" | "played" | "created" | "version";
@@ -38,6 +39,7 @@ export function LibraryPage() {
   const [sort, setSort] = useState<Sort>(get(SORT_KEY, "recent") as Sort);
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [join, setJoin] = useState(false);
+  const [cloud, setCloud] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
@@ -86,6 +88,7 @@ export function LibraryPage() {
             <Import size={15} /> {tx("Aktar")}
           </button>
           <button className="btn btn-ghost btn-sm" onClick={() => setJoin(true)} title={tx("Arkadaşının senkron kodundan paket kur")}><Link2 size={15} /> {tx("Kodla ekle")}</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setCloud(true)} title={tx("West hesabındaki paket ve dünya yedeklerini bu bilgisayara al")}><CloudDownload size={15} /> {tx("Buluttan geri yükle")}</button>
           <button className="btn btn-primary btn-sm" onClick={() => setParams({ new: "1" })}><Plus size={15} /> {tx("Yeni instance")}</button>
         </div>
       </header>
@@ -140,6 +143,7 @@ export function LibraryPage() {
 
       <CreateInstanceModal open={params.get("new") === "1"} onClose={() => setParams({})} onCreated={(id) => navigate(`/instance/${id}`)} />
       {join && <JoinPackModal onClose={() => setJoin(false)} />}
+      {cloud && <CloudRestoreModal onClose={() => setCloud(false)} />}
     </div>
   );
 }

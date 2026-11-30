@@ -93,6 +93,8 @@ export interface Settings {
   discordRpc: boolean;
   /** Discord durumunda "Birlikte oyna" düğmesi */
   discordJoin: boolean;
+  /** Oyun kapanınca paketi ve değişen dünyaları buluta yedekle */
+  cloudBackupAuto: boolean;
   discordClientId: string | null;
   autoUpdate: boolean;
   /** West arka plan müziği (launcher ve oyun menüleri) */
@@ -603,6 +605,21 @@ export interface SyncLink {
   role: "owner" | "member";
   updatedAt: string;
 }
+/** Bulut yedeği: West hesabındaki paket ve dünya yedekleri */
+export interface CloudItem {
+  id: string;
+  kind: "instance" | "world";
+  instanceKey: string;
+  instanceName: string;
+  world: string | null;
+  mc: string;
+  loader: string;
+  size: number;
+  updatedAt: string;
+  local: boolean;
+}
+export interface CloudList { items: CloudItem[]; used: number; limit: number }
+
 /** "Birlikte oyna" daveti (Discord'dan) */
 export interface InviteInfo {
   code: string;

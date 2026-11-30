@@ -26,6 +26,7 @@ const DEFAULT: Settings = {
   companionEnabled: true,
   discordRpc: true,
   discordJoin: true,
+  cloudBackupAuto: false,
   discordClientId: null,
   autoUpdate: true,
   music: true,

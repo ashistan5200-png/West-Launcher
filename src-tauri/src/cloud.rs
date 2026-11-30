@@ -413,6 +413,89 @@ pub async fn upload(http: &Http, root: &Path, local: &Path, folder: &str) -> Res
     Ok(format!("{}/storage/v1/object/public/media/{name}", c.supabase_url))
 }
 
+/// Bulut yedeği deposu ("backups", yalnızca sahibine açık). `rel` kullanıcı klasörüne göredir.
+fn backup_path(uid: &str, rel: &str) -> Result<String> {
+    if rel.is_empty() || rel.contains("..") || rel.starts_with('/') || rel.contains('\\') {
+        return Err(AppError::msg(crate::i18n::t("Geçersiz istek")));
+    }
+    Ok(format!("{uid}/{rel}"))
+}
+
+/// Giriş yapmış hesabın kimliği ve oturumu; giriş yoksa anlaşılır hata
+pub async fn require_user(http: &Http, root: &Path) -> Result<(String, String)> {
+    token(http, root).await.ok_or_else(|| AppError::msg(crate::i18n::t("Bunun için West hesabına giriş yapmalısın.")))
+}
+
+/// Yedek dosyasını yükle (varsa üstüne yazar). Depodaki tam yolu döner.
+pub async fn backup_put(http: &Http, root: &Path, rel: &str, bytes: Vec<u8>) -> Result<String> {
+    let c = cfg()?;
+    let (tok, uid) = require_user(http, root).await?;
+    let name = backup_path(&uid, rel)?;
+    let resp = http
+        .client
+        .post(format!("{}/storage/v1/object/backups/{name}", c.supabase_url))
+        .timeout(std::time::Duration::from_secs(600))
+        .header("apikey", &c.supabase_anon_key)
+        .bearer_auth(&tok)
+        .header("Content-Type", "application/zip")
+        .header("x-upsert", "true")
+        .body(bytes)
+        .send()
+        .await
+        .map_err(|e| AppError::msg(crate::i18n::tf("Yükleme başarısız: {0}", &[&e])))?;
+    if !resp.status().is_success() {
+        let t = resp.text().await.unwrap_or_default();
+        if t.contains("Bucket not found") {
+            return Err(AppError::msg(crate::i18n::t("Bulut yedeği için Supabase'te supabase/cloud_backup.sql dosyası henüz çalıştırılmamış.")));
+        }
+        if t.contains("exceeded the maximum allowed size") || t.contains("Payload too large") {
+            return Err(AppError::msg(crate::i18n::t("Dosya bulut yedeği için çok büyük (en fazla 50 MB).")));
+        }
+        return Err(AppError::msg(crate::i18n::tf("Yükleme başarısız: {0}", &[&t.chars().take(200).collect::<String>()])));
+    }
+    Ok(name)
+}
+
+/// Yedek dosyasını indir (`full` depodaki tam yol, kullanıcının kendi klasöründe olmalı)
+pub async fn backup_get(http: &Http, root: &Path, full: &str) -> Result<Vec<u8>> {
+    let c = cfg()?;
+    let (tok, uid) = require_user(http, root).await?;
+    if !full.starts_with(&format!("{uid}/")) || full.contains("..") {
+        return Err(AppError::msg(crate::i18n::t("Geçersiz istek")));
+    }
+    let resp = http
+        .client
+        .get(format!("{}/storage/v1/object/authenticated/backups/{full}", c.supabase_url))
+        .timeout(std::time::Duration::from_secs(600))
+        .header("apikey", &c.supabase_anon_key)
+        .bearer_auth(&tok)
+        .send()
+        .await
+        .map_err(|e| AppError::msg(crate::i18n::tf("West sunucusuna ulaşılamadı: {0}", &[&e])))?;
+    if !resp.status().is_success() {
+        return Err(AppError::msg(crate::i18n::t("Yedek dosyası bulunamadı.")));
+    }
+    Ok(resp.bytes().await.map_err(|e| AppError::msg(e.to_string()))?.to_vec())
+}
+
+/// Yedek dosyasını sil
+pub async fn backup_delete(http: &Http, root: &Path, full: &str) -> Result<()> {
+    let c = cfg()?;
+    let (tok, uid) = require_user(http, root).await?;
+    if !full.starts_with(&format!("{uid}/")) || full.contains("..") {
+        return Err(AppError::msg(crate::i18n::t("Geçersiz istek")));
+    }
+    let _ = http
+        .client
+        .delete(format!("{}/storage/v1/object/backups/{full}", c.supabase_url))
+        .timeout(std::time::Duration::from_secs(60))
+        .header("apikey", &c.supabase_anon_key)
+        .bearer_auth(&tok)
+        .send()
+        .await;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

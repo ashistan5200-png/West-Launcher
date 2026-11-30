@@ -9,6 +9,7 @@ import { EDITABLE, FileEditor } from "./FileEditor";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
 import { PackSyncCard } from "@/components/features/PackSyncCard";
+import { CloudBackupCard } from "@/components/features/CloudBackup";
 import { useSolver } from "@/stores/solver";
 import { AshiHead } from "@/components/AshiHead";
 import { useInstances } from "@/stores/instances";
@@ -232,6 +233,7 @@ export function ShareTab({ instance }: { instance: Instance }) {
   return (
     <div className="settings-grid">
       <PackSyncCard instance={instance} />
+      <CloudBackupCard instance={instance} />
       <section className="card stack">
         <h3><Share2 size={17} /> {tx("Modpack olarak paylaş")}</h3>
         <p className="small">
