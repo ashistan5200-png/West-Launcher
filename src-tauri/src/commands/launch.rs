@@ -121,6 +121,14 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
                 tracing::warn!("companion ayarları yazılamadı: {e}");
             }
         }
+        if prefs.accessibility.smart_boost {
+            let tier = crate::java::jvm::Tier::of(&crate::java::jvm::hardware());
+            match crate::companion::apply_boost(&gd, tier, prefs.accessibility.boost_rev) {
+                Ok(true) => tracing::info!("akıllı hızlandırma: oyun ayarları {} sınıfına göre ayarlandı", tier.slug()),
+                Ok(false) => {}
+                Err(e) => tracing::warn!("akıllı hızlandırma uygulanamadı: {e}"),
+            }
+        }
         if prefs.accessibility.low_graphics {
             if let Err(e) = crate::companion::apply_low_graphics(&gd) {
                 tracing::warn!("grafik ayarları hafifletilemedi: {e}");
@@ -186,7 +194,11 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         .memory_mb
         .or(state.settings.read().default_memory_mb)
         .unwrap_or_else(|| recommend_memory(&hw, mod_count));
-    let profile = optimize(java.major, &hw, memory);
+    let mut profile = optimize(java.major, &hw, memory);
+    let boost = state.settings.read().accessibility.smart_boost;
+    if boost {
+        profile.flags.extend(crate::java::jvm::boost_flags(java.major));
+    }
 
     let token = auth.access_token.clone();
     let game_dir = state.paths.instance_game_dir(id);
@@ -240,6 +252,7 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         inst_name: inst.name.clone(),
         game: crate::discord::GameInfo { loader, mc: inst.mc_version.clone(), mods: mod_count },
         memory_mb: profile.memory_mb as u64,
+        boost: boost && mode == LaunchMode::Play,
     };
     if mode == LaunchMode::Play {
         crate::livemods::remember(id, prepared.clone());
@@ -348,6 +361,8 @@ pub struct Prepared {
     /// Discord'da gösterilen özet
     pub game: crate::discord::GameInfo,
     pub memory_mb: u64,
+    /// Akıllı hızlandırma: oyun işlemi yüksek öncelikle başlar
+    pub boost: bool,
 }
 
 /// Çalıştırılan sürecin rolü
@@ -475,7 +490,7 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
             RunningGame { pid: 0, started: std::time::Instant::now(), kill: None, log_tail: Default::default() },
         );
     }
-    let handle = match spawn(&p.java, args, &p.game_dir, &p.wrapper, on_log, on_exit).await {
+    let handle = match spawn(&p.java, args, &p.game_dir, &p.wrapper, p.boost, on_log, on_exit).await {
         Ok(h) => h,
         Err(e) => {
             if normal {

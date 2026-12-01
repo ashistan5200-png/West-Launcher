@@ -332,5 +332,6 @@
  "Yedek bulunamadı.": "Backup not found.",
  "Yedek okunamadı.": "Couldn't read the backup.",
  "Yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları eklenebilir.": "Only .mrpack (or CurseForge .zip) modpack files can be added.",
- "Oyun açıkken onarılamaz; önce oyunu kapat.": "Can't repair while the game is running; close it first."
+ "Oyun açıkken onarılamaz; önce oyunu kapat.": "Can't repair while the game is running; close it first.",
+ "{0}: bu dosya türü eklenemez (mod .jar, paket/dünya .zip, şema .litematic/.schem/.nbt)": "{0}: this file type can't be added (mod .jar, pack/world .zip, schematic .litematic/.schem/.nbt)"
 }

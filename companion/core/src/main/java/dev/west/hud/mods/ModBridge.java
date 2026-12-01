@@ -100,6 +100,7 @@ public final class ModBridge {
     /** Arama önbelleğini unut (tür/sıralama değişince ya da yenile'de) */
     public void resetSearch() {
         lastSearchKey = "";
+        lastSearchBase = null;
         hits = List.of();
         total = 0;
     }
@@ -375,9 +376,16 @@ public final class ModBridge {
 
     // ───── Mağaza ─────
 
+    /** Son aramanın offset'siz anahtarı: sayfa her karede ilk sayfayı ister, "Daha fazla" ile gelenler silinmesin */
+    private String lastSearchBase;
+
     public void search(String q, String kind, String sort, String cat, int offset) {
-        String k = q + "|" + kind + "|" + sort + "|" + cat + "|" + offset;
+        String base = q + "|" + kind + "|" + sort + "|" + cat;
+        String k = base + "|" + offset;
         if (k.equals(lastSearchKey)) return;
+        // Aynı arama: ilk sayfa isteği, devamı yüklenmiş listeyi sıfırlamaz
+        if (offset == 0 && base.equals(lastSearchBase)) return;
+        lastSearchBase = base;
         lastSearchKey = k;
         searching = true;
         String path = "/mods/search?q=" + enc(q) + "&kind=" + enc(kind) + "&sort=" + enc(sort) + "&offset=" + offset + (cat == null || cat.isEmpty() ? "" : "&cat=" + enc(cat));

@@ -137,7 +137,7 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
   };
 
   const upload = async () => {
-    const picked = await openDialog({ multiple: true, filters: [{ name: "Mod veya paket", extensions: ["jar", "zip"] }] });
+    const picked = await openDialog({ multiple: true, filters: [{ name: tx("Mod, paket, dünya veya şema"), extensions: ["jar", "zip", "litematic", "schem", "schematic", "nbt", "blueprint"] }] });
     const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
     if (!paths.length) return;
     await addPaths(paths);
@@ -146,7 +146,9 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
   const addPaths = async (paths: string[]) => {
     try {
       const added = await api.addContentFiles(instanceId, paths);
-      setNotice({ ok: true, text: tx("{0} dosya eklendi.", added.length) });
+      const mods = added.filter((a) => a.startsWith("mods/")).length;
+      // Mod dışındaki her şey oyun açıkken de hemen kullanılabilir; modlar sonraki açılışta yüklenir
+      setNotice({ ok: true, text: lockedRef.current && mods > 0 ? tx("{0} dosya eklendi. Modlar oyunu bir sonraki açışında yüklenir; diğerleri şimdiden oyunda.", added.length) : lockedRef.current ? tx("{0} dosya eklendi; oyunu kapatmadan kullanabilirsin.", added.length) : tx("{0} dosya eklendi.", added.length) });
       await refresh();
     } catch (e) {
       fail(e);
@@ -168,9 +170,8 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
       else if (t === "leave") setDragging(false);
       else if (t === "drop") {
         setDragging(false);
-        const paths = e.payload.paths.filter((p) => /\.(jar|zip)$/i.test(p));
-        if (lockedRef.current) setNotice({ ok: false, text: tx("Oyun açıkken içerik eklenemez.") });
-        else if (!paths.length) setNotice({ ok: false, text: tx("Yalnızca .jar (mod) veya .zip (resource pack / shader) dosyaları eklenebilir.") });
+        const paths = e.payload.paths.filter((p) => /\.(jar|zip|litematic|schem|schematic|nbt|blueprint)$/i.test(p));
+        if (!paths.length) setNotice({ ok: false, text: tx("Eklenebilenler: .jar (mod), .zip (doku paketi, shader, dünya), .litematic / .schem / .nbt (şema).") });
         else setDropped(paths);
       }
     });
@@ -187,7 +188,7 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("{0} proje içinde ara…", counts.all)} />
           {q && <button className="icon-btn sm" onClick={() => setQ("")} aria-label={tx("Temizle")}><X size={14} /></button>}
         </label>
-        <button className="btn btn-ghost lg" disabled={locked} onClick={() => void upload()}><FolderUp size={16} /> {tx("Dosya yükle")}</button>
+        <button className="btn btn-ghost lg" onClick={() => void upload()}><FolderUp size={16} /> {tx("Dosya yükle")}</button>
         <button className="btn btn-ghost lg" onClick={() => navigate(`/browse?instance=${encodeURIComponent(instanceId)}`)}><Compass size={16} /> {tx("İçerik keşfet")}</button>
       </div>
 
@@ -240,7 +241,7 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
           <button className="icon-btn sm" onClick={() => setNotice(null)} aria-label={tx("Kapat")}><X size={14} /></button>
         </div>
       )}
-      {locked && <div className="banner row"><span className="grow muted small">{tx("Oyun açıkken içerik değiştirilemez.")}</span></div>}
+      {locked && <div className="banner row"><span className="grow muted small">{tx("Oyun açıkken içerik açılıp kapatılamaz. Yeni doku paketi, shader, dünya ve şema ekleyebilirsin; oyunu kapatmadan kullanılır.")}</span></div>}
 
       <div className="ctable">
         <div className="ctable-head">
@@ -330,7 +331,7 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
       </div>
       {instance && <VersionPicker instance={instance} item={picking} onClose={() => setPicking(null)} onChanged={(text) => { setNotice({ ok: true, text }); void refresh(); }} />}
       {dragging && !locked && (
-        <div className="drop-overlay"><FolderUp size={34} /><strong>{tx("Bırak, bu instance'a ekleyelim")}</strong><span className="muted small">{tx(".jar modlar · .zip resource pack ve shader'lar")}</span></div>
+        <div className="drop-overlay"><FolderUp size={34} /><strong>{tx("Bırak, bu instance'a ekleyelim")}</strong><span className="muted small">{tx(".jar modlar · .zip doku paketi, shader ve dünyalar · şemalar")}</span></div>
       )}
       <Modal open={!!dropped} onClose={() => setDropped(null)} title={tx("Dosyalar eklensin mi?")} width={460}
         footer={<><button className="btn btn-ghost" onClick={() => setDropped(null)}>{tx("Vazgeç")}</button><button className="btn btn-primary" onClick={() => { const p = dropped ?? []; setDropped(null); void addPaths(p); }}><Download size={15} /> {dropped?.length ?? 0} {tx("dosyayı ekle")}</button></>}>

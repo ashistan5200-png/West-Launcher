@@ -541,9 +541,38 @@ function AppearanceTab() {
   );
 }
 
+type Tier = "low" | "mid" | "high";
+/** Rust'taki jvm::Tier::of ile aynı eşikler */
+const tierOf = (hw: Hardware): Tier =>
+  hw.totalMemoryMb < 7000 || hw.logicalCores <= 4 ? "low" : hw.totalMemoryMb >= 15000 && hw.logicalCores >= 12 ? "high" : "mid";
+
+function BoostDetails({ hw, tier }: { hw: Hardware; tier: Tier }) {
+  const rows: [string, string][] = [
+    [tx("Görüş / simülasyon"), tier === "low" ? tx("en fazla 8 / 5 parça") : tier === "mid" ? tx("en fazla 12 / 8 parça") : tx("görüş serbest, simülasyon en fazla 10")],
+    [tx("Takılma"), tx("Dikey eşitleme kapalı, parça yükleme arka planda, dünya kaydı beklemeden")],
+    [tx("Görüntü"), tier === "low" ? tx("Hızlı yapraklar, gölge ve yumuşak ışık kapalı, parçacık en az") : tier === "mid" ? tx("Varlık gölgeleri kapalı, hızlı bulut, az parçacık") : tx("Görüntüye dokunulmaz")],
+    [tx("Java"), tx("Geniş JIT önbelleği; uzun oturumda takılma olmaz")],
+    [tx("Windows"), tx("Oyun yüksek öncelikte ve güçlü ekran kartında çalışır")],
+  ];
+  return (
+    <div className="boost-box">
+      <div className="boost-hw">
+        <strong>{tier === "low" ? tx("Giriş seviyesi bilgisayar") : tier === "mid" ? tx("Orta seviye bilgisayar") : tx("Güçlü bilgisayar")}</strong>
+        <span>{tx("{0} GB bellek · {1} çekirdek", Math.round(hw.totalMemoryMb / 1024), hw.logicalCores)}</span>
+      </div>
+      <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    </div>
+  );
+}
+
 function AccessibilityTab() {
   const { settings, update, updateTheme } = useSettings();
   const a = settings.accessibility;
+  const [hw, setHw] = useState<Hardware | null>(null);
+  const [redone, setRedone] = useState(false);
+  useEffect(() => {
+    if (isTauri()) void api.getHardware().then(setHw).catch(() => {});
+  }, []);
   const set = (patch: Partial<typeof a>) => void update({ accessibility: { ...a, ...patch } });
   const setPerf = (on: boolean) => {
     // Ana anahtar: tüm hafifletmeleri birlikte açar/kapatır; sonra tek tek değiştirilebilir
@@ -551,6 +580,7 @@ function AccessibilityTab() {
       accessibility: {
         ...a,
         performanceMode: on,
+        smartBoost: on || a.smartBoost,
         gameAnimations: !on,
         perfMods: on,
         lowGraphics: on,
@@ -570,6 +600,20 @@ function AccessibilityTab() {
   ];
   return (
     <>
+      <Group title={tx("Hızlandırma")}>
+        <Row
+          title={<>{tx("Akıllı hızlandırma")} {a.smartBoost && <span className="accent">{tx("· açık")}</span>}</>}
+          desc={tx("Mod kurmadan daha yüksek ve daha düzgün FPS. Bilgisayarını tanır, oyun ayarlarını ona göre bir kez yapar; sonra oyunda değiştirdiklerine dokunmaz.")}
+        >
+          <Toggle label={tx("Akıllı hızlandırma")} on={a.smartBoost} onChange={(smartBoost) => set({ smartBoost })} />
+        </Row>
+        {a.smartBoost && hw && <BoostDetails hw={hw} tier={tierOf(hw)} />}
+        {a.smartBoost && (
+          <Row title={tx("Yeniden ayarla")} desc={redone ? tx("Tamam. Her paketin ayarları bir sonraki \"Oyna\"da yeniden yapılır.") : tx("Oyunda ayarları değiştirdiysen ve baştan hızlandırmak istersen.")}>
+            <button className="btn btn-ghost btn-sm" disabled={redone} onClick={() => { set({ boostRev: (a.boostRev ?? 1) + 1 }); setRedone(true); }}>{tx("Yeniden ayarla")}</button>
+          </Row>
+        )}
+      </Group>
       <Group>
         <Row
           title={<>{tx("Performans modu")} {a.performanceMode && <span className="accent">{tx("· açık")}</span>}</>}

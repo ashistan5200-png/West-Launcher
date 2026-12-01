@@ -535,6 +535,9 @@ pub async fn set_version(http: &Http, instance_dir: &Path, game_dir: &Path, back
 }
 
 /// Kullanıcının seçtiği dosyaları doğru klasöre kopyalar.
+/// Sürüklenen / seçilen dosyaları doğru klasöre koyar. Mod dışındaki her şey (doku paketi, shader,
+/// dünya, şema, blueprint) oyun açıkken de hemen kullanılabilir; modlar bir sonraki açılışta yüklenir.
+/// Dönen kimlikler "klasör/ad" biçimindedir (dünyalar "saves/<klasör>").
 pub fn add_files(game_dir: &Path, paths: &[String]) -> Result<Vec<String>> {
     let mut added = vec![];
     for p in paths {
@@ -543,11 +546,20 @@ pub fn add_files(game_dir: &Path, paths: &[String]) -> Result<Vec<String>> {
         let lower = name.to_lowercase();
         let folder = if lower.ends_with(".jar") {
             "mods"
+        } else if lower.ends_with(".litematic") || lower.ends_with(".schem") || lower.ends_with(".schematic") || lower.ends_with(".nbt") {
+            // Litematica, WorldEdit, Create ve benzerlerinin şema klasörü
+            "schematics"
+        } else if lower.ends_with(".blueprint") {
+            "blueprints"
         } else if lower.ends_with(".zip") {
-            let is_shader = std::fs::File::open(&src).ok().and_then(|f| zip::ZipArchive::new(f).ok()).map(|z| z.file_names().any(|n| n.starts_with("shaders/"))).unwrap_or(false);
-            if is_shader { "shaderpacks" } else { "resourcepacks" }
+            let names: Vec<String> = std::fs::File::open(&src).ok().and_then(|f| zip::ZipArchive::new(f).ok()).map(|z| z.file_names().map(str::to_string).collect()).unwrap_or_default();
+            if let Some(world) = world_root_in(&names) {
+                added.push(import_world_zip(game_dir, &src, &world, &name)?);
+                continue;
+            }
+            if names.iter().any(|n| n.starts_with("shaders/")) { "shaderpacks" } else { "resourcepacks" }
         } else {
-            return Err(AppError::msg(crate::i18n::tf("{0}: yalnızca .jar (mod) veya .zip (paket) eklenebilir", &[&name])));
+            return Err(AppError::msg(crate::i18n::tf("{0}: bu dosya türü eklenemez (mod .jar, paket/dünya .zip, şema .litematic/.schem/.nbt)", &[&name])));
         };
         let dir = game_dir.join(folder);
         std::fs::create_dir_all(&dir)?;
@@ -555,6 +567,50 @@ pub fn add_files(game_dir: &Path, paths: &[String]) -> Result<Vec<String>> {
         added.push(format!("{folder}/{name}"));
     }
     Ok(added)
+}
+
+/// Zip içinde level.dat bulunan klasör (dünya kökü). Kökte ise "" döner.
+fn world_root_in(names: &[String]) -> Option<String> {
+    names
+        .iter()
+        .filter(|n| n.ends_with("level.dat") && n.matches('/').count() <= 1)
+        .map(|n| n.trim_end_matches("level.dat").trim_end_matches('/').to_string())
+        .min_by_key(|r| r.len())
+}
+
+/// Dünya zip'ini saves/ altına aç; aynı adda dünya varsa "(2)" eklenir. "saves/<klasör>" döner.
+fn import_world_zip(game_dir: &Path, src: &Path, root: &str, file_name: &str) -> Result<String> {
+    let saves = game_dir.join("saves");
+    std::fs::create_dir_all(&saves)?;
+    let base = if root.is_empty() { file_name.trim_end_matches(".zip").trim_end_matches(".ZIP").to_string() } else { root.to_string() };
+    let base = base.replace(['/', '\\', ':'], "_");
+    let mut target = base.clone();
+    let mut n = 2;
+    while saves.join(&target).exists() {
+        target = format!("{base} ({n})");
+        n += 1;
+    }
+    let dest = saves.join(&target);
+    let mut za = zip::ZipArchive::new(std::fs::File::open(src)?)?;
+    for i in 0..za.len() {
+        let mut f = za.by_index(i)?;
+        let Some(rel) = f.enclosed_name() else { continue };
+        let rel = if root.is_empty() { rel.to_path_buf() } else { match rel.strip_prefix(root) { Ok(r) => r.to_path_buf(), Err(_) => continue } };
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let out = dest.join(&rel);
+        if f.is_dir() {
+            std::fs::create_dir_all(&out)?;
+            continue;
+        }
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut w = std::fs::File::create(&out)?;
+        std::io::copy(&mut f, &mut w)?;
+    }
+    Ok(format!("saves/{target}"))
 }
 
 // ───────── Dünyalar ─────────
@@ -791,6 +847,43 @@ pub fn export_mrpack(instance_dir: &Path, game_dir: &Path, dest: &Path, o: &Expo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn add_files_sorts_worlds_schematics_and_packs() {
+        use std::io::Write;
+        let tmp = std::env::temp_dir().join(format!("west-add-{}", std::process::id()));
+        let game = tmp.join("game");
+        std::fs::create_dir_all(&game).unwrap();
+        // Klasörlü dünya zip'i
+        let wz = tmp.join("Kale Dünyası.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&wz).unwrap());
+            let o = zip::write::SimpleFileOptions::default();
+            z.start_file("Kale/level.dat", o).unwrap();
+            z.write_all(b"lvl").unwrap();
+            z.start_file("Kale/region/r.0.0.mca", o).unwrap();
+            z.write_all(b"r").unwrap();
+            z.finish().unwrap();
+        }
+        let sch = tmp.join("ev.litematic");
+        std::fs::write(&sch, b"s").unwrap();
+        let rp = tmp.join("paket.zip");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&rp).unwrap());
+            z.start_file("pack.mcmeta", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"{}").unwrap();
+            z.finish().unwrap();
+        }
+        let p = |x: &std::path::Path| x.display().to_string();
+        let added = add_files(&game, &[p(&wz), p(&sch), p(&rp)]).unwrap();
+        assert_eq!(added, vec!["saves/Kale".to_string(), "schematics/ev.litematic".into(), "resourcepacks/paket.zip".into()]);
+        assert_eq!(std::fs::read(game.join("saves/Kale/level.dat")).unwrap(), b"lvl");
+        assert!(game.join("saves/Kale/region/r.0.0.mca").exists());
+        // Aynı dünya ikinci kez → "(2)"
+        assert_eq!(add_files(&game, &[p(&wz)]).unwrap(), vec!["saves/Kale (2)".to_string()]);
+        assert!(add_files(&game, &[p(&tmp.join("x.exe"))]).is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 
     #[test]
     fn toggle_delete_and_list() {

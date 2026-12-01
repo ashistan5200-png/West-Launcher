@@ -57,6 +57,10 @@ export interface Accessibility {
   perfMods: boolean;
   lowGraphics: boolean;
   launcherEffects: boolean;
+  /** Modsuz hızlandırma: donanıma göre oyun ayarları, JVM ve işlem önceliği */
+  smartBoost: boolean;
+  /** Artınca oyun ayarları her pakette bir kez daha ayarlanır */
+  boostRev: number;
 }
 
 export interface GameDefaults {

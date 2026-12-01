@@ -94,14 +94,10 @@ public final class WestMod implements ClientModInitializer {
                 net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(label);
             });
         });
-        // Vanilla başlık ekranında West ana menüsüne dönüş düğmesi (sağ üst)
+        // Vanilla başlık ekranında sol üstte West Client logosu (tıklanınca West ana menüsü)
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof net.minecraft.client.gui.screens.TitleScreen) || WestHud.customTitle()) return;
-            net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(net.minecraft.client.gui.components.Button.builder(net.minecraft.network.chat.Component.literal("◆ West"), b -> {
-                WestHud.config.data.customTitle = true;
-                WestHud.save();
-                client.gui.setScreen(new WestHost(WestHud.home()));
-            }).bounds(w - 66, 6, 60, 20).build());
+            net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(new BrandLayer(w, h));
         });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("west_companion", "hud"),
                 (g, delta) -> { frame(); WestHud.renderHud(new Gfx26(g)); });

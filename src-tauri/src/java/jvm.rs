@@ -105,6 +105,48 @@ pub fn optimize(java_major: u32, hw: &Hardware, memory_mb: u32) -> JvmProfile {
     }
 }
 
+/// Akıllı hızlandırma için bilgisayar sınıfı
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tier {
+    Low,
+    Mid,
+    High,
+}
+
+impl Tier {
+    pub fn of(hw: &Hardware) -> Tier {
+        if hw.total_memory_mb < 7000 || hw.logical_cores <= 4 {
+            Tier::Low
+        } else if hw.total_memory_mb >= 15000 && hw.logical_cores >= 12 {
+            Tier::High
+        } else {
+            Tier::Mid
+        }
+    }
+    pub fn slug(self) -> &'static str {
+        match self {
+            Tier::Low => "low",
+            Tier::Mid => "mid",
+            Tier::High => "high",
+        }
+    }
+}
+
+/// Akıllı hızlandırmanın ek JVM bayrakları: JIT'e geniş kod önbelleği (uzun oturumlarda derlenmiş kodun
+/// atılıp yeniden derlenmesiyle gelen takılmaları önler), Linux'ta şeffaf büyük sayfalar.
+pub fn boost_flags(java_major: u32) -> Vec<String> {
+    let mut f = vec!["-XX:ReservedCodeCacheSize=400M".to_string(), "-XX:+UseCodeCacheFlushing".into()];
+    if java_major >= 17 {
+        f.push("-XX:NonNMethodCodeHeapSize=12M".into());
+        f.push("-XX:ProfiledCodeHeapSize=194M".into());
+        f.push("-XX:NonProfiledCodeHeapSize=194M".into());
+    }
+    if cfg!(target_os = "linux") {
+        f.push("-XX:+UseTransparentHugePages".into());
+    }
+    f
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +160,13 @@ mod tests {
         assert!(!p.flags.iter().any(|f| f.contains("ZGC")));
         assert!(p.flags.iter().any(|f| f == "-XX:MaxGCPauseMillis=37"));
         assert_eq!(optimize(17, &hw(8192, 4), 4096).gc, Gc::G1);
+    }
+    #[test]
+    fn tiers() {
+        assert_eq!(Tier::of(&hw(4096, 8)), Tier::Low);
+        assert_eq!(Tier::of(&hw(16384, 4)), Tier::Low);
+        assert_eq!(Tier::of(&hw(16384, 8)), Tier::Mid);
+        assert_eq!(Tier::of(&hw(32768, 16)), Tier::High);
     }
     #[test]
     fn memory_respects_ceiling() {

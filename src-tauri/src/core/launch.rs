@@ -248,7 +248,7 @@ pub fn prefer_dedicated_gpu(java: &Path) {
 #[cfg(not(windows))]
 pub fn prefer_dedicated_gpu(_java: &Path) {}
 
-pub async fn spawn(java: &Path, args: Vec<String>, cwd: &Path, wrapper: &str, on_log: LogFn, on_exit: ExitFn) -> Result<GameHandle> {
+pub async fn spawn(java: &Path, args: Vec<String>, cwd: &Path, wrapper: &str, boost: bool, on_log: LogFn, on_exit: ExitFn) -> Result<GameHandle> {
     prefer_dedicated_gpu(java);
     std::fs::create_dir_all(cwd)?;
     let wrap = split_command(wrapper);
@@ -269,8 +269,12 @@ pub async fn spawn(java: &Path, args: Vec<String>, cwd: &Path, wrapper: &str, on
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        // Akıllı hızlandırma: Windows oyunu arka plandaki tarayıcı, Discord vb. önünde çalıştırır
+        const ABOVE_NORMAL_PRIORITY_CLASS: u32 = 0x0000_8000;
+        cmd.creation_flags(CREATE_NO_WINDOW | if boost { ABOVE_NORMAL_PRIORITY_CLASS } else { 0 });
     }
+    #[cfg(not(windows))]
+    let _ = boost;
     let shown = if wrap.is_empty() { java.display().to_string() } else { format!("{} {}", wrap.join(" "), java.display()) };
     let mut child = cmd.spawn().map_err(|e| AppError::msg(crate::i18n::tf("Java başlatılamadı ({0}): {1}", &[&shown, &e])))?;
     let pid = child.id().unwrap_or(0);

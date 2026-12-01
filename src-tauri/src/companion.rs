@@ -224,6 +224,114 @@ pub fn apply_low_graphics(game_dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// options.txt satırları üzerinde küçük düzenleyici
+struct Options {
+    lines: Vec<String>,
+    changed_visual: bool,
+}
+
+impl Options {
+    fn get(&self, key: &str) -> Option<String> {
+        let prefix = format!("{key}:");
+        self.lines.iter().find(|l| l.starts_with(&prefix)).map(|l| l[prefix.len()..].trim().to_string())
+    }
+    fn put(&mut self, key: &str, val: &str, visual: bool) {
+        let prefix = format!("{key}:");
+        match self.lines.iter_mut().find(|l| l.starts_with(&prefix)) {
+            Some(l) if l[prefix.len()..].trim() == val => return,
+            Some(l) => *l = format!("{prefix}{val}"),
+            None => self.lines.push(format!("{prefix}{val}")),
+        }
+        self.changed_visual |= visual;
+    }
+    /// Sayısal ayarı en fazla `max` yapar (daha düşükse dokunmaz). Dosyada yoksa oyunun varsayılanı
+    /// `default` kabul edilir.
+    fn cap(&mut self, key: &str, max: f64, default: f64) {
+        let cur = self.get(key).and_then(|v| v.parse::<f64>().ok()).unwrap_or(default);
+        if cur > max {
+            let v = if max.fract() == 0.0 && !key.ends_with("Scaling") { format!("{}", max as i64) } else { format!("{max}") };
+            self.put(key, &v, true);
+        }
+    }
+    /// Sayısal ayarı en az `min` yapar (parçacıklarda büyük sayı = daha az)
+    fn floor(&mut self, key: &str, min: i64, default: i64) {
+        let cur = self.get(key).and_then(|v| v.parse::<i64>().ok()).unwrap_or(default);
+        if cur < min {
+            self.put(key, &min.to_string(), true);
+        }
+    }
+}
+
+/// Modsuz hızlandırma: oyun ayarlarını bilgisayarın sınıfına göre ayarlar. Değerler yalnızca daha ağırsa
+/// düşürülür. Her pakette `rev` başına bir kez çalışır; sonra oyunda yapılan değişikliklere dokunulmaz.
+/// Dönüş: bu çağrıda ayar yapıldıysa true.
+pub fn apply_boost(game_dir: &Path, tier: crate::java::jvm::Tier, rev: u32) -> Result<bool> {
+    use crate::java::jvm::Tier;
+    let marker = game_dir.join("config").join("west-boost.json");
+    let done: Option<serde_json::Value> = std::fs::read(&marker).ok().and_then(|b| serde_json::from_slice(&b).ok());
+    if done.as_ref().and_then(|v| v["rev"].as_u64()) == Some(rev as u64) && done.as_ref().and_then(|v| v["tier"].as_str()) == Some(tier.slug()) {
+        return Ok(false);
+    }
+    let p = game_dir.join("options.txt");
+    let text = std::fs::read_to_string(&p).unwrap_or_default();
+    let mut o = Options { lines: text.lines().map(String::from).collect(), changed_visual: false };
+    let low = tier == Tier::Low;
+    let mid = tier == Tier::Mid;
+
+    // Her bilgisayarda: görüntüyü değiştirmeden takılmayı azaltanlar
+    o.put("enableVsync", "false", false); // dikey eşitleme kare süresini ekran yenilemesine kilitler
+    o.put("prioritizeChunkUpdates", "0", false); // parça güncellemeleri ana iş parçacığını bekletmesin
+    o.put("syncChunkWrites", "false", false); // Windows'ta dünya kaydında kare donmalarının başlıca nedeni
+    o.put("inactivityFpsLimit", "\"afk\"", false); // oyun arka plandayken kartı boşuna yormasın
+    o.cap("menuBackgroundBlurriness", if low { 0.0 } else { 2.0 }, 5.0);
+
+    // Mesafeler: işlemciyi en çok simülasyon mesafesi yorar
+    let (render, sim) = match tier {
+        Tier::Low => (8.0, 5.0),
+        Tier::Mid => (12.0, 8.0),
+        Tier::High => (32.0, 10.0),
+    };
+    o.cap("renderDistance", render, 12.0);
+    o.cap("simulationDistance", sim, 12.0);
+    o.cap("biomeBlendRadius", if low { 0.0 } else if mid { 1.0 } else { 2.0 }, 2.0);
+    o.cap("mipmapLevels", if low { 1.0 } else { 3.0 }, 4.0);
+    if low || mid {
+        o.put("entityShadows", "false", true);
+        o.cap("weatherRadius", if low { 5.0 } else { 8.0 }, 10.0);
+        o.cap("cloudRange", if low { 32.0 } else { 48.0 }, 64.0);
+        o.put("improvedTransparency", "false", true);
+        // Eski sürümler: muhteşem → süslü, zayıfta hızlı
+        let gm = o.get("graphicsMode").and_then(|v| v.parse::<i64>().ok()).unwrap_or(1);
+        if low && gm > 0 {
+            o.put("graphicsMode", "0", true);
+        } else if gm > 1 {
+            o.put("graphicsMode", "1", true);
+        }
+        if o.get("renderClouds").as_deref() == Some("\"true\"") {
+            o.put("renderClouds", if low { "\"false\"" } else { "\"fast\"" }, true);
+        }
+    }
+    if low {
+        o.floor("particles", 2, 0);
+        o.put("cutoutLeaves", "false", true);
+        o.put("chunkSectionFadeInTime", "0.0", true);
+        o.cap("entityDistanceScaling", 0.75, 1.0);
+        o.put("ao", "false", true);
+    } else if mid {
+        o.floor("particles", 1, 0);
+    }
+    // Ayarlar tek tek değiştiyse grafik ön ayarı "özel" olur (26.x); yoksa oyun açılışta ön ayara döner
+    if o.changed_visual && o.get("graphicsPreset").is_some() {
+        o.put("graphicsPreset", "\"custom\"", false);
+    }
+    std::fs::write(&p, o.lines.join("\n") + "\n")?;
+    if let Some(dir) = marker.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(&marker, serde_json::json!({ "rev": rev, "tier": tier.slug() }).to_string())?;
+    Ok(true)
+}
+
 /// Performans modunda kurulan optimizasyon modları (Modrinth). Sürüme uymayanlar sessizce atlanır.
 pub const PERF_MODS: &[&str] = &["sodium", "lithium", "ferrite-core", "entityculling", "immediatelyfast", "modernfix"];
 
@@ -279,6 +387,32 @@ mod tests {
         assert!(o.contains("particles:2"));
         assert!(o.contains("fov:0.0"));
         assert!(o.contains("simulationDistance:6"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn boost_once_and_lowers_only() {
+        use crate::java::jvm::Tier;
+        let dir = std::env::temp_dir().join(format!("west-boost-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("options.txt"), "renderDistance:6\nsimulationDistance:12\nenableVsync:true\ngraphicsPreset:\"fancy\"\nrenderClouds:\"true\"\nparticles:0\nfov:0.0\n").unwrap();
+        assert!(apply_boost(&dir, Tier::Mid, 1).unwrap());
+        let o = std::fs::read_to_string(dir.join("options.txt")).unwrap();
+        assert!(o.contains("renderDistance:6"), "düşük değer korunmalı");
+        assert!(o.contains("simulationDistance:8"));
+        assert!(o.contains("enableVsync:false"));
+        assert!(o.contains("syncChunkWrites:false"));
+        assert!(o.contains("renderClouds:\"fast\""));
+        assert!(o.contains("particles:1"));
+        assert!(o.contains("graphicsPreset:\"custom\""));
+        assert!(o.contains("fov:0.0"));
+        // Oyuncu sonra değiştirirse bir daha dokunulmaz
+        std::fs::write(dir.join("options.txt"), "simulationDistance:16\n").unwrap();
+        assert!(!apply_boost(&dir, Tier::Mid, 1).unwrap());
+        assert!(std::fs::read_to_string(dir.join("options.txt")).unwrap().contains("simulationDistance:16"));
+        // "Yeniden ayarla"
+        assert!(apply_boost(&dir, Tier::Mid, 2).unwrap());
+        assert!(std::fs::read_to_string(dir.join("options.txt")).unwrap().contains("simulationDistance:8"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

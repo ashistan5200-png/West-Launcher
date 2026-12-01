@@ -332,5 +332,6 @@
  "Yedek bulunamadı.": "Sicherung nicht gefunden.",
  "Yedek okunamadı.": "Sicherung konnte nicht gelesen werden.",
  "Yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları eklenebilir.": "Nur .mrpack- (oder CurseForge-.zip-)Modpacks können hinzugefügt werden.",
- "Oyun açıkken onarılamaz; önce oyunu kapat.": "Während das Spiel läuft, kann nicht repariert werden; schließe es zuerst."
+ "Oyun açıkken onarılamaz; önce oyunu kapat.": "Während das Spiel läuft, kann nicht repariert werden; schließe es zuerst.",
+ "{0}: bu dosya türü eklenemez (mod .jar, paket/dünya .zip, şema .litematic/.schem/.nbt)": "{0}: dieser Dateityp kann nicht hinzugefügt werden (Mod .jar, Paket/Welt .zip, Schematic .litematic/.schem/.nbt)"
 }

@@ -54,6 +54,10 @@ pub struct Accessibility {
     pub low_graphics: bool,
     /// Launcher'da bulanıklık, saydamlık ve geçiş animasyonları
     pub launcher_effects: bool,
+    /// Modsuz hızlandırma: donanıma göre oyun ayarları (bir kez), JVM bayrakları ve işlem önceliği
+    pub smart_boost: bool,
+    /// Artınca oyun ayarları her pakette bir kez daha ayarlanır ("Yeniden ayarla")
+    pub boost_rev: u32,
 }
 
 impl Default for Accessibility {
@@ -67,6 +71,8 @@ impl Default for Accessibility {
             perf_mods: false,
             low_graphics: false,
             launcher_effects: true,
+            smart_boost: true,
+            boost_rev: 1,
         }
     }
 }
