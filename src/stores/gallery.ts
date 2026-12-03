@@ -18,6 +18,8 @@ interface GalleryState {
   view: (path: string | null) => void;
   edit: (path: string | null) => void;
   copy: (s: Screenshot) => Promise<void>;
+  share: (s: Screenshot) => Promise<void>;
+  sharing: string | null;
   exportTo: (s: Screenshot) => Promise<void>;
   remove: (s: Screenshot) => Promise<void>;
   added: (s: Screenshot) => void;
@@ -69,6 +71,22 @@ export const useGallery = create<GalleryState>((set, get) => ({
       get().flash(tx("Panoya kopyalandı — Discord'a veya herhangi bir yere yapıştırabilirsin"));
     } catch (e) {
       get().flash(errorText(e), "error");
+    }
+  },
+
+  sharing: null,
+  share: async (s) => {
+    if (get().sharing) return;
+    set({ sharing: s.path });
+    get().flash(tx("Yükleniyor…"));
+    try {
+      const link = await api.shareScreenshot(s.path);
+      await navigator.clipboard.writeText(link).catch(() => {});
+      get().flash(tx("Bağlantı panoya kopyalandı: {0}", link));
+    } catch (e) {
+      get().flash(errorText(e), "error");
+    } finally {
+      set({ sharing: null });
     }
   },
 

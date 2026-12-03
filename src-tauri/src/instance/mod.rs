@@ -57,6 +57,9 @@ pub struct Instance {
     pub total_play_secs: u64,
     /// İçe aktarıldıysa kaynak launcher ("prism", "curseforge" …)
     pub imported_from: Option<String>,
+    /// Bu paket hep bu hesapla açılır (yoksa etkin hesap). İki paketi farklı hesaplarla aynı anda oynamak için.
+    #[serde(default)]
+    pub account: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -89,7 +92,12 @@ impl<'a> InstanceManager<'a> {
         let mut out = Vec::new();
         let Ok(rd) = std::fs::read_dir(self.paths.instances()) else { return Ok(out) };
         for entry in rd.flatten() {
-            let f = entry.path().join("instance.json");
+            if entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            // Yeni düzen (.west/instance.json) önce, sonra eski düzen
+            let new = entry.path().join(crate::paths::META_DIR).join("instance.json");
+            let f = if new.is_file() { new } else { entry.path().join("instance.json") };
             if let Ok(bytes) = std::fs::read(&f) {
                 match serde_json::from_slice::<Instance>(&bytes) {
                     Ok(i) => out.push(i),
@@ -114,15 +122,22 @@ impl<'a> InstanceManager<'a> {
         let base = slugify(name);
         let mut id = base.clone();
         let mut n = 2;
-        while self.paths.instance_dir(&id).exists() {
+        while self.paths.instance_id_taken(&id) {
             id = format!("{base}-{n}");
             n += 1;
         }
         id
     }
 
+    /// Yeni paket için kimlik + paketin adını taşıyan klasör
+    fn allocate(&self, name: &str) -> String {
+        let id = self.unique_id(name);
+        self.paths.register_folder(&id, self.paths.free_folder(name));
+        id
+    }
+
     pub fn create(&self, req: NewInstance) -> Result<Instance> {
-        let id = self.unique_id(&req.name);
+        let id = self.allocate(&req.name);
         let game = self.paths.instance_game_dir(&id);
         for sub in ["mods", "config", "resourcepacks", "shaderpacks", "saves", "screenshots"] {
             std::fs::create_dir_all(game.join(sub))?;
@@ -146,6 +161,7 @@ impl<'a> InstanceManager<'a> {
             last_played: None,
             total_play_secs: 0,
             imported_from: None,
+            account: None,
         };
         self.save(&inst)?;
         Ok(inst)
@@ -154,11 +170,12 @@ impl<'a> InstanceManager<'a> {
     /// Tam kopya. `include_worlds=false` ise dünyalar hariç tutulur.
     pub fn clone_instance(&self, id: &str, new_name: &str, include_worlds: bool) -> Result<Instance> {
         let src = self.get(id)?;
-        let new_id = self.unique_id(new_name);
+        let new_id = self.allocate(new_name);
         let mut skip: Vec<&str> = VOLATILE.to_vec();
         if !include_worlds {
             skip.push("saves");
         }
+        skip.push(crate::paths::META_DIR);
         copy_dir_filtered(&self.paths.instance_game_dir(id), &self.paths.instance_game_dir(&new_id), &skip)?;
         let inst = Instance {
             id: new_id,
@@ -187,12 +204,36 @@ impl<'a> InstanceManager<'a> {
     }
 
     pub fn delete(&self, id: &str) -> Result<()> {
-        let dir = self.paths.instance_dir(id);
-        if !dir.starts_with(self.paths.instances()) || id.is_empty() || id.contains("..") {
+        let dir = self.paths.instance_root(id);
+        if !dir.starts_with(self.paths.instances()) || dir == self.paths.instances() || id.is_empty() || id.contains("..") {
             return Err(AppError::msg(crate::i18n::t("Geçersiz instance kimliği")));
         }
         std::fs::remove_dir_all(dir)?;
+        self.paths.unregister_folder(id);
         Ok(())
+    }
+
+    /// Paketin adı değişince klasörünü de yeniden adlandırır (yalnızca yeni düzende; oyun kapalıyken çağrılır).
+    /// Başarısız olursa eski klasör adı kalır; paket çalışmaya devam eder.
+    pub fn rename_folder(&self, id: &str, new_name: &str) {
+        let cur = self.paths.instance_root(id);
+        if !cur.join(crate::paths::META_DIR).is_dir() {
+            return;
+        }
+        let want = crate::paths::folder_name(new_name);
+        if cur.file_name().map(|n| n.to_string_lossy() == want).unwrap_or(false) {
+            return;
+        }
+        // Yalnızca büyük/küçük harf farkı varsa (Windows'ta aynı klasör sayılır) doğrudan yeniden adlandır
+        let target = if cur.file_name().map(|n| n.to_string_lossy().to_lowercase() == want.to_lowercase()).unwrap_or(false) {
+            self.paths.instances().join(&want)
+        } else {
+            self.paths.free_folder(new_name)
+        };
+        match std::fs::rename(&cur, &target) {
+            Ok(()) => self.paths.register_folder(id, target),
+            Err(e) => tracing::warn!("paket klasörü yeniden adlandırılamadı: {e}"),
+        }
     }
 
     pub fn mod_count(&self, id: &str) -> usize {

@@ -10,6 +10,26 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 pub const EV_THUMB: &str = "screenshot-thumb";
 pub const EV_TAKEN: &str = "screenshot-taken";
 
+/// Ekran görüntüsünü bağlantıyla paylaş (West hesabı gerekir). 8 MB'ı aşan PNG, JPEG olarak küçültülür.
+#[tauri::command]
+pub async fn share_screenshot(state: State<'_, AppState>, path: String) -> Result<String> {
+    let p = guard(&state.paths, &path)?;
+    let (bytes, ext) = tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, &'static str)> {
+        let raw = std::fs::read(&p)?;
+        let is_png = raw.starts_with(b"\x89PNG");
+        if is_png && raw.len() <= 7 * 1024 * 1024 {
+            return Ok((raw, "png"));
+        }
+        let img = image::load_from_memory(&raw).map_err(|e| AppError::msg(e.to_string()))?.to_rgb8();
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90).encode_image(&img).map_err(|e| AppError::msg(e.to_string()))?;
+        Ok((out, "jpg"))
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))??;
+    crate::cloud::share_shot(&state.http, &state.paths.root, bytes, ext).await
+}
+
 #[tauri::command]
 pub fn list_screenshots(state: State<'_, AppState>, instance_id: Option<String>) -> Result<Vec<Screenshot>> {
     screenshots::list(&state.paths, instance_id.as_deref())

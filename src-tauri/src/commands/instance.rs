@@ -31,6 +31,10 @@ pub fn update_instance(state: State<'_, AppState>, instance: Instance) -> Result
         next.version_id = None;
     }
     mgr.save(&next)?;
+    // Ad değiştiyse klasör de yeni adı alsın (oyun açıkken dosyalar kilitli olabilir; o zaman sonra)
+    if current.name != next.name && !state.running.lock().contains_key(&next.id) {
+        mgr.rename_folder(&next.id, &next.name);
+    }
     Ok(next)
 }
 

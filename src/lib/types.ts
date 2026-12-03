@@ -26,6 +26,8 @@ export interface Instance {
   lastPlayed: string | null;
   totalPlaySecs: number;
   importedFrom: string | null;
+  /** Paket hep bu hesapla açılır (yoksa etkin hesap) */
+  account?: string | null;
 }
 
 export interface NewInstance {
@@ -622,3 +624,6 @@ export interface RecentWorld { instanceId: string; instanceName: string; folder:
 export interface SavedServer { instanceId: string; instanceName: string; name: string; address: string; icon: string | null }
 export interface WeekPlay { days: number[]; total: number; topInstance: string | null }
 export interface HomeSummary { worlds: RecentWorld[]; servers: SavedServer[]; week: WeekPlay }
+
+/** Modpack'in yeni sürümü */
+export interface PackUpdate { current: string; latest: string; available: boolean }

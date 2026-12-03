@@ -7,20 +7,12 @@ import { useInstances } from "@/stores/instances";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
 import { errorText } from "@/lib/format";
+import { humanize, parseConfig } from "@/lib/configForm";
 
 /** Uygulama içinde düzenlenebilen metin dosyaları */
 export const EDITABLE = /\.(txt|json|json5|toml|cfg|conf|properties|ini|ya?ml|snbt|md|js|mcmeta)$/i;
 
 const err = (e: unknown) => errorText(e);
-
-/** options.txt satırları "anahtar:değer" biçimindedir. Değerde de ":" olabilir, ilkinden bölünür. */
-type Line = { key: string; value: string } | { raw: string };
-const parseOptions = (text: string): Line[] =>
-  text.split(/\r?\n/).map((raw) => {
-    const i = raw.indexOf(":");
-    return i > 0 ? { key: raw.slice(0, i), value: raw.slice(i + 1) } : { raw };
-  });
-const joinOptions = (lines: Line[]) => lines.map((l) => ("raw" in l ? l.raw : `${l.key}:${l.value}`)).join("\n");
 
 /** Tuş atamalarını okunur yapar: "key.keyboard.left.shift" → "Sol Shift", "key.mouse.left" → "Sol tık" */
 const MOUSE: Record<string, string> = { "key.mouse.left": tx("Sol tık"), "key.mouse.right": tx("Sağ tık"), "key.mouse.middle": tx("Orta tık") };
@@ -51,21 +43,17 @@ export function FileEditor({ instanceId, path, onClose }: { instanceId: string; 
     api.readInstanceText(instanceId, path).then((t) => { setOrig(t); setText(t); }).catch((e) => setError(err(e)));
   }, [instanceId, path]);
 
-  const lines = useMemo(() => (isOptions ? parseOptions(text) : []), [isOptions, text]);
+  // Mod ayarları formu: options.txt, .toml, .json, .properties, .cfg, .ini
+  const form = useMemo(() => (path && orig !== null ? parseConfig(path, text) : null), [path, text, orig]);
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return lines
-      .map((l, i) => ({ l, i }))
-      .filter(({ l }) => !("raw" in l) && (!needle || l.key.toLowerCase().includes(needle) || l.value.toLowerCase().includes(needle)));
-  }, [lines, q]);
+    return (form?.fields ?? []).filter((f) => !needle || f.key.toLowerCase().includes(needle) || humanize(f.key).toLowerCase().includes(needle) || f.section.toLowerCase().includes(needle) || f.value.toLowerCase().includes(needle));
+  }, [form, q]);
   const dirty = orig !== null && text !== orig;
 
-  const setValue = (index: number, value: string) => {
-    const next = [...lines];
-    const l = next[index];
-    if ("raw" in l) return;
-    next[index] = { ...l, value };
-    setText(joinOptions(next));
+  const setValue = (id: number, value: string) => {
+    if (!form) return;
+    setText(form.set(id, value));
     setSaved(false);
   };
 
@@ -93,7 +81,7 @@ export function FileEditor({ instanceId, path, onClose }: { instanceId: string; 
             <header className="fedit-head">
               <FileText size={17} className="accent-fg" />
               <strong className="grow truncate">{path}</strong>
-              {isOptions && (
+              {form && (
                 <div className="segmented mini">
                   <button className={clsx(table && "active")} onClick={() => setTable(true)}><Table2 size={13} /> {tx("Ayarlar")}</button>
                   <button className={clsx(!table && "active")} onClick={() => setTable(false)}><FileText size={13} /> {tx("Metin")}</button>
@@ -107,19 +95,29 @@ export function FileEditor({ instanceId, path, onClose }: { instanceId: string; 
 
             {orig === null && !error ? (
               <div className="center pad"><Loader2 className="spin" size={18} /></div>
-            ) : isOptions && table ? (
+            ) : form && table ? (
               <div className="fedit-table">
-                <label className="ctab-search"><Search size={15} /><input value={q} autoFocus placeholder={tx("Ayar ara: fov, key_, guiScale…")} onChange={(e) => setQ(e.target.value)} /></label>
+                <label className="ctab-search"><Search size={15} /><input value={q} autoFocus placeholder={isOptions ? tx("Ayar ara: fov, key_, guiScale…") : tx("Ayar ara")} onChange={(e) => setQ(e.target.value)} /></label>
                 <div className="fedit-rows">
-                  {shown.map(({ l, i }) => {
-                    if ("raw" in l) return null;
-                    const isKey = l.key.startsWith("key_");
+                  {shown.map((f, n) => {
+                    const isKey = isOptions && f.key.startsWith("key_");
+                    const head = f.section && f.section !== shown[n - 1]?.section;
                     return (
-                      <label key={i} className="fedit-row">
-                        <span className="truncate" title={l.key}>{isKey ? <><kbd>⌨</kbd> {l.key.replace(/^key_key\./, "").replace(/^key_/, "")}</> : l.key}</span>
-                        <input value={l.value} spellCheck={false} onChange={(e) => setValue(i, e.target.value)} />
-                        {isKey && <span className="muted tiny truncate">{prettyKey(l.value)}</span>}
-                      </label>
+                      <div key={f.id}>
+                        {head && <div className="fedit-sec">{f.section}</div>}
+                        <label className="fedit-row">
+                          <span className="fedit-label">
+                            <span className="truncate" title={f.key}>{isOptions ? f.key.replace(/^key_key\./, "").replace(/^key_/, "") : humanize(f.key)}</span>
+                            {f.hint && <span className="muted tiny fedit-hint" title={f.hint}>{f.hint}</span>}
+                          </span>
+                          {f.type === "bool" ? (
+                            <button type="button" className={clsx("switch", f.value === "true" && "on")} role="switch" aria-checked={f.value === "true"} onClick={() => setValue(f.id, f.value === "true" ? "false" : "true")}><span /></button>
+                          ) : (
+                            <input value={f.value} spellCheck={false} inputMode={f.type === "number" ? "decimal" : undefined} onChange={(e) => setValue(f.id, e.target.value)} />
+                          )}
+                          <span className="muted tiny truncate">{isKey ? prettyKey(f.value) : isOptions ? "" : f.key}</span>
+                        </label>
+                      </div>
                     );
                   })}
                   {!shown.length && <p className="muted small pad">{tx("Eşleşen ayar yok.")}</p>}

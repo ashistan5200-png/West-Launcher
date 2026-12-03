@@ -5,18 +5,20 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { open as openUrl } from "@tauri-apps/plugin-shell";
 import {
   ArrowDownAZ, ArrowUpCircle, Box, Check, ChevronDown, Compass, Download, ExternalLink, Filter, FolderOpen, History, FolderUp, Loader2,
-  MoreVertical, Paintbrush, Plus, RefreshCw, Search, Sparkles, Trash2, X,
+  MoreVertical, Paintbrush, Plus, RefreshCw, Search, Sparkles, Trash2, X, SlidersHorizontal, Eye, Columns2,
 } from "lucide-react";
 import clsx from "clsx";
 import { ContentIcon } from "@/components/ContentIcon";
 import { Menu, Switch } from "./Menu";
 import { VersionPicker } from "./VersionPicker";
+import { EDITABLE, FileEditor } from "./FileEditor";
+import { PackPreview } from "./PackPreview";
 import { useInstances } from "@/stores/instances";
 import { api, isTauri } from "@/lib/ipc";
 import { Modal } from "@/components/Modal";
 import { ModesBar } from "./ModesBar";
 import { PendingChanges, RestorePoints } from "./PendingChanges";
-import type { ContentFile } from "@/lib/types";
+import type { ContentFile, FileEntry } from "@/lib/types";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
 import { errorText } from "@/lib/format";
@@ -46,6 +48,27 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const instance = useInstances((s) => s.instances.find((i) => i.id === instanceId) ?? null);
   const [picking, setPicking] = useState<ContentFile | null>(null);
+  // Modun ayar dosyası (config/ altında adına göre bulunur) → form düzenleyici
+  const [configs, setConfigs] = useState<FileEntry[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState<ContentFile[]>([]);
+  const previewable = (c: ContentFile) => c.kind !== "mod" && c.source === "modrinth" && !!c.projectId;
+  useEffect(() => {
+    api.listFiles(instanceId, "config").then(setConfigs).catch(() => setConfigs([]));
+  }, [instanceId]);
+  const configOf = (c: ContentFile) => {
+    if (c.kind !== "mod") return null;
+    const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const keys = [norm(c.title), norm(c.file.split(/[-_ .+]/)[0] ?? "")].filter((k) => k.length >= 3);
+    return configs.find((e) => (e.dir || EDITABLE.test(e.name)) && keys.some((k) => norm(e.name).startsWith(k))) ?? null;
+  };
+  const openConfig = async (e: FileEntry) => {
+    if (!e.dir) return setEditing(`config/${e.name}`);
+    const inner = await api.listFiles(instanceId, `config/${e.name}`).catch(() => []);
+    const f = inner.find((x) => !x.dir && EDITABLE.test(x.name));
+    if (f) setEditing(`config/${e.name}/${f.name}`);
+    else setNotice({ ok: false, text: tx("Bu modun düzenlenebilir ayar dosyası yok.") });
+  };
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -251,6 +274,7 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
               <strong>{selectedItems.length} {tx("seçili")}</strong>
               <button className="btn btn-sm btn-ghost" disabled={locked} onClick={() => void toggle(selectedItems.map((i) => i.id), true)}>{tx("Aç")}</button>
               <button className="btn btn-sm btn-ghost" disabled={locked} onClick={() => void toggle(selectedItems.map((i) => i.id), false)}>{tx("Kapat")}</button>
+              {selectedItems.length === 2 && selectedItems.every(previewable) && <button className="btn btn-sm btn-ghost" onClick={() => setPreviewing(selectedItems)}><Columns2 size={14} /> {tx("Karşılaştır")}</button>}
               {selectedItems.some((i) => i.update) && <button className="btn btn-sm btn-ghost" disabled={locked} onClick={() => void update(selectedItems)}><ArrowUpCircle size={14} /> {tx("Güncelle")}</button>}
               <button className="btn btn-sm btn-danger-ghost" disabled={locked} onClick={() => void remove(selectedItems)}><Trash2 size={14} /> {tx("Kaldır")}</button>
             </div>
@@ -318,6 +342,8 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
                     items={[
                       ...(c.url ? [{ label: tx("Modrinth sayfasını aç"), icon: <ExternalLink size={14} />, onClick: () => void openUrl(c.url!) }] : []),
                       ...(c.projectId && c.source === "modrinth" ? [{ label: tx("Sürümü değiştir"), icon: <History size={14} />, disabled: locked, onClick: () => setPicking(c) }] : []),
+                      ...(previewable(c) ? [{ label: tx("Önizle"), icon: <Eye size={14} />, onClick: () => setPreviewing([c]) }] : []),
+                      ...(configOf(c) ? [{ label: tx("Ayarlarını düzenle"), icon: <SlidersHorizontal size={14} />, onClick: () => void openConfig(configOf(c)!) }] : []),
                       { label: tx("Klasörde göster"), icon: <FolderOpen size={14} />, onClick: () => void reveal(c) },
                       { label: c.enabled ? tx("Kapat") : tx("Aç"), icon: <span className="menu-gap" />, disabled: locked, onClick: () => void toggle([c.id], !c.enabled) },
                       { label: tx("Kaldır"), icon: <Trash2 size={14} />, danger: true, disabled: locked, onClick: () => void remove([c]) },
@@ -329,6 +355,8 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
           })
         )}
       </div>
+      <FileEditor instanceId={instanceId} path={editing} onClose={() => setEditing(null)} />
+      <PackPreview items={previewing} onClose={() => setPreviewing([])} />
       {instance && <VersionPicker instance={instance} item={picking} onClose={() => setPicking(null)} onChanged={(text) => { setNotice({ ok: true, text }); void refresh(); }} />}
       {dragging && !locked && (
         <div className="drop-overlay"><FolderUp size={34} /><strong>{tx("Bırak, bu instance'a ekleyelim")}</strong><span className="muted small">{tx(".jar modlar · .zip doku paketi, shader ve dünyalar · şemalar")}</span></div>

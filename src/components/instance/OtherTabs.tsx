@@ -166,7 +166,7 @@ export function FilesTab({ instanceId }: { instanceId: string }) {
     <div className="stack">
       <div className="ctab-bar">
         <nav className="crumbs grow">
-          <button onClick={() => setPath("")}><HardDrive size={15} /> minecraft</button>
+          <button onClick={() => setPath("")}><HardDrive size={15} /> {tx("Paket klasörü")}</button>
           {crumbs.map((c, i) => (
             <span key={i} className="row" style={{ gap: 4 }}>
               <ChevronRight size={14} className="muted" />

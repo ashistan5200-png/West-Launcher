@@ -29,6 +29,7 @@ pub mod setshare;
 pub mod invite;
 pub mod cloudbackup;
 pub mod home;
+pub mod shortcut;
 
 use paths::Paths;
 use state::AppState;
@@ -41,6 +42,8 @@ pub fn run() {
 
     let paths = Paths::new(Paths::default_root());
     paths.ensure().expect("veri dizini oluşturulamadı");
+    // Paket klasörleri paketin adını taşısın (eski "instances/<kimlik>/minecraft" düzeninden bir kerelik taşıma)
+    paths::migrate_layout(&paths);
     // Launcher bir av sırasında kapandıysa Ashi'nin kapattığı modları geri aç
     crash::bisect::restore_all(&paths.instances());
     let state = AppState::new(paths);
@@ -82,6 +85,8 @@ pub fn run() {
             commands::invite::invite_info,
             commands::invite::invite_install,
             commands::invite::take_pending_invite,
+            commands::invite::take_pending_play,
+            commands::invite::create_shortcut,
             commands::cloudbackup::cloud_backup_list,
             commands::cloudbackup::cloud_backup_instance,
             commands::cloudbackup::cloud_backup_world,
@@ -148,6 +153,8 @@ pub fn run() {
             commands::features::pack_sync_unlink,
             commands::content::install_modpack,
             commands::content::import_modpack_file,
+            commands::content::modpack_update_check,
+            commands::content::modpack_update,
             commands::launch::repair_instance,
             commands::content::installed_content,
             commands::content::content_tags,
@@ -217,6 +224,7 @@ pub fn run() {
             commands::skins::save_skin_png,
             // Ekran görüntüsü galerisi
             commands::screenshots::list_screenshots,
+            commands::screenshots::share_screenshot,
             commands::screenshots::generate_thumbs,
             commands::screenshots::read_screenshot,
             commands::screenshots::copy_screenshot,

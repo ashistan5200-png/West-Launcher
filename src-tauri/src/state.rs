@@ -51,6 +51,8 @@ pub struct AppState {
     pub update: Mutex<crate::commands::updater::UpdateState>,
     /// Launcher açılırken gelen westclient://katil/KOD bağlantısı (arayüz hazır olunca alınır)
     pub pending_invite: Mutex<Option<String>>,
+    /// westclient://oyna/<id> (masaüstü kısayolu) ile başlatılacak paket
+    pub pending_play: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -69,6 +71,7 @@ impl AppState {
             discord,
             update: Mutex::new(Default::default()),
             pending_invite: Mutex::new(None),
+            pending_play: Mutex::new(None),
         }
     }
 

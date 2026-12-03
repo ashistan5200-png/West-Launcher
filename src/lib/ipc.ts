@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { CrashAnalysis, FixReport,
+import type { CrashAnalysis, FixReport, PackUpdate,
   ProjectDetail, ProjectVersion,
   ContentTags, WestStatus, WestAccount, WestSignupResult,
   ContentFile, UpdateReport, World, LogFile, FileEntry, ExportReport,
@@ -114,6 +114,8 @@ export const api = {
     invoke<InstallReport>("install_content", { instanceId, source, projectId, kind }),
   installModpack: (hit: ContentHit) => invoke<Instance>("install_modpack", { source: hit.source, projectId: hit.id }),
   importModpackFile: (path: string) => invoke<Instance>("import_modpack_file", { path }),
+  modpackUpdateCheck: (instanceId: string) => invoke<PackUpdate | null>("modpack_update_check", { instanceId }),
+  modpackUpdate: (instanceId: string) => invoke<Instance>("modpack_update", { instanceId }),
   repairInstance: (id: string) => invoke<{ gameFiles: number; content: number }>("repair_instance", { id }),
   installedContent: (instanceId: string) => invoke<InstalledContent[]>("installed_content", { instanceId }),
   serverProbe: (address: string) => invoke<ServerProbe>("server_probe", { address }),
@@ -127,6 +129,8 @@ export const api = {
   packSyncPublish: (instanceId: string) => invoke<string>("pack_sync_publish", { instanceId }),
   packSyncJoin: (code: string) => invoke<Instance>("pack_sync_join", { code }),
   takePendingInvite: () => invoke<string | null>("take_pending_invite"),
+  takePendingPlay: () => invoke<string | null>("take_pending_play"),
+  createShortcut: (instanceId: string) => invoke<string>("create_shortcut", { instanceId }),
   inviteInfo: (code: string) => invoke<InviteInfo>("invite_info", { code }),
   inviteInstall: (code: string) => invoke<Instance>("invite_install", { code }),
   cloudBackupList: () => invoke<CloudList>("cloud_backup_list"),
@@ -201,6 +205,7 @@ export const api = {
   /** İkili yanıt → blob: URL (tuval kirlenmez) */
   readScreenshot: (path: string) => invoke<ArrayBuffer>("read_screenshot", { path }),
   copyScreenshot: (path: string) => invoke<void>("copy_screenshot", { path }),
+  shareScreenshot: (path: string) => invoke<string>("share_screenshot", { path }),
   copyPngBytes: (pngBase64: string) => invoke<void>("copy_png_bytes", { pngBase64 }),
   exportScreenshot: (path: string, dest: string) => invoke<void>("export_screenshot", { path, dest }),
   exportPng: (dest: string, pngBase64: string) => invoke<void>("export_png", { dest, pngBase64 }),

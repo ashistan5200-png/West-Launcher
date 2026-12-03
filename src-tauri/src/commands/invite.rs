@@ -9,16 +9,29 @@ use tauri_plugin_deep_link::DeepLinkExt;
 /// Arayüze giden olay: davet kodu
 pub const EV_INVITE: &str = "west-invite";
 
-fn handle(app: &AppHandle, url: &str) {
-    let Some(code) = invite::code_from_url(url) else { return };
-    // Arayüz henüz yüklenmemiş olabilir: kodu sakla, olayı da gönder
-    *app.state::<AppState>().pending_invite.lock() = Some(code.clone());
-    let _ = app.emit(EV_INVITE, code);
+/// Arayüze giden olay: masaüstü kısayolundan başlatılacak paket
+pub const EV_PLAY: &str = "west-play";
+
+fn focus(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
     }
+}
+
+fn handle(app: &AppHandle, url: &str) {
+    if let Some(id) = crate::shortcut::id_from_url(url) {
+        *app.state::<AppState>().pending_play.lock() = Some(id.clone());
+        let _ = app.emit(EV_PLAY, id);
+        focus(app);
+        return;
+    }
+    let Some(code) = invite::code_from_url(url) else { return };
+    // Arayüz henüz yüklenmemiş olabilir: kodu sakla, olayı da gönder
+    *app.state::<AppState>().pending_invite.lock() = Some(code.clone());
+    let _ = app.emit(EV_INVITE, code);
+    focus(app);
 }
 
 /// westclient:// bağlantılarını dinle (açılışta gelen dahil)
@@ -44,6 +57,18 @@ pub fn bind_deep_links(app: &AppHandle) {
 #[tauri::command]
 pub fn take_pending_invite(state: State<'_, AppState>) -> Option<String> {
     state.pending_invite.lock().take()
+}
+
+#[tauri::command]
+pub fn take_pending_play(state: State<'_, AppState>) -> Option<String> {
+    state.pending_play.lock().take()
+}
+
+/// Paket için masaüstü kısayolu oluşturur; dosya yolunu döndürür
+#[tauri::command]
+pub fn create_shortcut(state: State<'_, AppState>, instance_id: String) -> Result<String> {
+    let inst = crate::instance::InstanceManager::new(&state.paths).get(&instance_id)?;
+    Ok(crate::shortcut::create(&inst)?.to_string_lossy().to_string())
 }
 
 #[tauri::command]

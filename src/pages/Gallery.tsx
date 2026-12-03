@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { ChevronLeft, ChevronRight, Copy, Download, FolderOpen, Grid3x3, Images, List, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, FolderOpen, Grid3x3, Images, Link2, List, Pencil, RefreshCw, Search, Trash2, X } from "lucide-react";
 import clsx from "clsx";
 import { useGallery } from "@/stores/gallery";
 import { useInstances } from "@/stores/instances";
@@ -120,6 +120,7 @@ function Actions({ s, dark = false }: { s: Screenshot; dark?: boolean }) {
     <div className={clsx("shot-actions", dark && "dark")}>
       <button title={tx("Düzenle")} onClick={stop(() => g.edit(s.path))}><Pencil size={14} /></button>
       <button title={tx("Panoya kopyala / paylaş")} onClick={stop(() => g.copy(s))}><Copy size={14} /></button>
+      <button title={tx("Bağlantıyla paylaş")} disabled={g.sharing === s.path} onClick={stop(() => g.share(s))}><Link2 size={14} /></button>
       <button title={tx("Dışa aktar")} onClick={stop(() => g.exportTo(s))}><Download size={14} /></button>
       <button title={tx("Sil (çöp kutusuna)")} className="danger" onClick={stop(async () => await askConfirm(tx("{0} çöp kutusuna taşınsın mı?", s.file)) && g.remove(s))}><Trash2 size={14} /></button>
     </div>

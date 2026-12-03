@@ -246,11 +246,17 @@ pub async fn ms_login_window(app: AppHandle) -> Result<()> {
 
 /// Başlatma için oturum: açık parametre > etkin hesap (MS ise token tazelenir) > offline ad.
 pub async fn resolve_launch_auth(state: &AppState, auth: Option<AuthSession>, offline_name: Option<String>) -> Result<AuthSession> {
+    resolve_launch_auth_for(state, auth, offline_name, None).await
+}
+
+/// `prefer`: paketin kendi hesabı (varsa ve hâlâ ekliyse etkin hesabın yerine kullanılır)
+pub async fn resolve_launch_auth_for(state: &AppState, auth: Option<AuthSession>, offline_name: Option<String>, prefer: Option<&str>) -> Result<AuthSession> {
     if let Some(a) = auth {
         return Ok(a);
     }
     let mut s = store(state);
-    if let Some(uuid) = s.active.clone() {
+    let pick = prefer.filter(|u| s.accounts.iter().any(|a| a.uuid == *u)).map(str::to_string).or_else(|| s.active.clone());
+    if let Some(uuid) = pick {
         let cid = state.settings.read().microsoft_client_id.clone().unwrap_or_default();
         let acc = s.get_mut(&uuid)?;
         if acc.ms.is_some() {

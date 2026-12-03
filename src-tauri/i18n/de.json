@@ -333,5 +333,11 @@
  "Yedek okunamadı.": "Sicherung konnte nicht gelesen werden.",
  "Yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları eklenebilir.": "Nur .mrpack- (oder CurseForge-.zip-)Modpacks können hinzugefügt werden.",
  "Oyun açıkken onarılamaz; önce oyunu kapat.": "Während das Spiel läuft, kann nicht repariert werden; schließe es zuerst.",
- "{0}: bu dosya türü eklenemez (mod .jar, paket/dünya .zip, şema .litematic/.schem/.nbt)": "{0}: dieser Dateityp kann nicht hinzugefügt werden (Mod .jar, Paket/Welt .zip, Schematic .litematic/.schem/.nbt)"
+ "{0}: bu dosya türü eklenemez (mod .jar, paket/dünya .zip, şema .litematic/.schem/.nbt)": "{0}: dieser Dateityp kann nicht hinzugefügt werden (Mod .jar, Paket/Welt .zip, Schematic .litematic/.schem/.nbt)",
+ "Masaüstü klasörü bulunamadı": "Desktop-Ordner nicht gefunden",
+ "Bu paketin kaynağı bilinmiyor; güncellenemez": "Die Quelle dieses Pakets ist unbekannt; es kann nicht aktualisiert werden",
+ "Modpack güncellemesinden önce": "Vor dem Modpack-Update",
+ "Oyun açıkken paket güncellenemez": "Das Paket kann nicht aktualisiert werden, solange das Spiel läuft",
+ "Bağlantıyla paylaşmak için West hesabına giriş yapmalısın.": "Melde dich bei deinem West-Konto an, um als Link zu teilen.",
+ "Görsel deposu yok: Supabase'te supabase/screenshot_share.sql dosyasını çalıştır.": "Bildspeicher fehlt: Führe supabase/screenshot_share.sql in Supabase aus."
 }

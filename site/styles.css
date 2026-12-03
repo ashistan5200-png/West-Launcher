@@ -313,3 +313,13 @@ html, body { overflow-x: clip; }
 .rpc-btns { display: flex; flex-direction: column; gap: 8px; }
 .rpc-btn { display: flex; align-items: center; justify-content: center; height: 36px; border-radius: 8px; background: rgb(255 255 255 / .08); font-size: 14px; font-weight: 600; }
 .rpc-btn:first-child { background: var(--amber); color: #1a1008; }
+
+/* Paylaşılan ekran görüntüsü sayfası */
+.shot-page { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 16px; }
+.shot-page .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -0.01em; }
+.shot-page .brand img { width: 34px; height: 34px; border-radius: 9px; }
+.shot-page .brand b { color: var(--amber); font-weight: 800; }
+.shot-frame { margin: 0; width: min(1200px, 100%); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.shot-frame img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; }
+.shot-bar { width: min(1200px, 100%); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.shot-bar .muted { margin-right: auto; font-size: 14px; }

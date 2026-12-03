@@ -182,6 +182,10 @@ pub fn safe_rel(path: &str) -> Option<std::path::PathBuf> {
             _ => return None,
         }
     }
+    // Launcher'ın kendi klasörü (.west) oyun klasörünün içinde: dışarıdan gelen yollar oraya yazamaz
+    if out.components().next().is_some_and(|c| c.as_os_str() == crate::paths::META_DIR) {
+        return None;
+    }
     (!out.as_os_str().is_empty()).then_some(out)
 }
 
@@ -206,6 +210,7 @@ mod tests {
     fn path_safety() {
         assert!(safe_rel("mods/a.jar").is_some());
         assert!(safe_rel("../evil").is_none());
+        assert!(safe_rel(".west/instance.json").is_none());
         assert!(safe_rel("/etc/passwd").is_none());
         assert!(safe_rel("config/../../x").is_none());
         assert!(safe_rel("a\\..\\b").is_none());

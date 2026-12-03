@@ -93,9 +93,34 @@ pub async fn import_modpack_file(app: AppHandle, state: State<'_, AppState>, pat
         concurrency: state.settings.read().max_concurrent_downloads,
         progress: progress_emitter(&app),
     };
+    let sha1 = crate::util::sha1_file(&tmp).ok();
     let res = modpack::install_archive(&ctx, &tmp, &title, "import").await;
     let _ = std::fs::remove_file(&tmp);
+    if let (Ok(inst), Some(h)) = (&res, sha1) {
+        modpack::link_local(&ctx, &inst.id, &h).await;
+    }
     res
+}
+
+fn pack_ctx<'a>(app: &AppHandle, state: &'a AppState, cf: Option<&'a str>) -> modpack::PackCtx<'a> {
+    modpack::PackCtx { http: &state.http, paths: &state.paths, cf_key: cf, concurrency: state.settings.read().max_concurrent_downloads, progress: progress_emitter(app) }
+}
+
+/// Modpack'in yeni sürümü var mı (kaynağı bilinmeyen paketler için boş)
+#[tauri::command]
+pub async fn modpack_update_check(app: AppHandle, state: State<'_, AppState>, instance_id: String) -> Result<Option<modpack::PackUpdate>> {
+    let cf = Secrets::load(&state.paths.root).curseforge_api_key;
+    modpack::check_update(&pack_ctx(&app, &state, cf.as_deref()), &instance_id).await
+}
+
+/// Modpack'i son sürüme güncelle; dünyalar ve ayarlar korunur
+#[tauri::command]
+pub async fn modpack_update(app: AppHandle, state: State<'_, AppState>, instance_id: String) -> Result<Instance> {
+    if state.running.lock().contains_key(&instance_id) || state.hunts.lock().contains_key(&instance_id) {
+        return Err(AppError::msg(crate::i18n::t("Oyun açıkken paket güncellenemez")));
+    }
+    let cf = Secrets::load(&state.paths.root).curseforge_api_key;
+    modpack::update(&pack_ctx(&app, &state, cf.as_deref()), &instance_id).await
 }
 
 #[tauri::command]

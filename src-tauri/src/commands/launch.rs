@@ -547,8 +547,9 @@ pub async fn launch_instance(
     if state.hunts.lock().contains_key(&id) {
         return Err(AppError::msg(crate::i18n::t("Ashi bu instance'ta suçlu avında; bitmesini bekleyin veya avı durdurun")));
     }
-    let auth = super::accounts::resolve_launch_auth(&state, auth, offline_name).await?;
-    write_offline_skin(&state, &id);
+    let prefer = crate::instance::InstanceManager::new(&state.paths).get(&id).ok().and_then(|i| i.account);
+    let auth = super::accounts::resolve_launch_auth_for(&state, auth, offline_name, prefer.as_deref()).await?;
+    write_offline_skin(&state, &id, &auth.uuid);
     start_game(&app, &id, auth, join_server, LaunchMode::Play).await
 }
 
@@ -577,11 +578,13 @@ pub fn running_instances(state: State<'_, AppState>) -> Vec<RunningInfo> {
 
 /// Etkin hesap offline ise ve launcher'da bir skin seçtiyse, West Companion'ın
 /// oyunda göstermesi için skin dosyasını instance'a yazar.
-fn write_offline_skin(state: &AppState, id: &str) {
+fn write_offline_skin(state: &AppState, id: &str, uuid: &str) {
     let store = crate::accounts::AccountStore::load(&state.paths.accounts_file());
     let lib = crate::skins::Library::new(&state.paths.root);
     let skin = store
-        .active_account()
+        .accounts
+        .iter()
+        .find(|a| a.uuid == uuid)
         .filter(|a| a.kind == crate::accounts::AccountKind::Offline)
         .and_then(|a| a.skin_id.clone())
         .and_then(|sid| Some((lib.read(&sid).ok()?, lib.list().into_iter().find(|e| e.id == sid)?.slim)));

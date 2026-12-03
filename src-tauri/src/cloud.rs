@@ -373,7 +373,7 @@ pub async fn api(http: &Http, root: &Path, method: &str, path: &str, query: &[(S
 
 /// Görsel yükler (avatar, banner, gönderi, hikâye, mesaj) ve herkese açık adresini döner.
 pub async fn upload(http: &Http, root: &Path, local: &Path, folder: &str) -> Result<String> {
-    let c = cfg()?;
+    cfg()?;
     if !["avatars", "banners", "posts", "stories", "messages"].contains(&folder) {
         return Err(AppError::msg(crate::i18n::t("Geçersiz klasör")));
     }
@@ -387,16 +387,30 @@ pub async fn upload(http: &Http, root: &Path, local: &Path, folder: &str) -> Res
         _ => return Err(AppError::msg(crate::i18n::t("Yalnızca PNG, JPG, WEBP veya GIF yüklenebilir"))),
     };
     let bytes = tokio::fs::read(local).await?;
+    let name = format!("{uid}/{folder}/{}.{ext}", uuid::Uuid::new_v4());
+    put_media(http, &tok, bytes, mime, &name).await
+}
+
+/// Ekran görüntüsünü herkese açık paylaşır; westclient.app/goruntu?g=… bağlantısını döndürür
+pub async fn share_shot(http: &Http, root: &Path, bytes: Vec<u8>, ext: &str) -> Result<String> {
+    let (tok, uid) = token(http, root).await.ok_or_else(|| AppError::msg(crate::i18n::t("Bağlantıyla paylaşmak için West hesabına giriş yapmalısın.")))?;
+    let mime = if ext == "png" { "image/png" } else { "image/jpeg" };
+    let code: String = uuid::Uuid::new_v4().simple().to_string().chars().take(12).collect();
+    put_media(http, &tok, bytes, mime, &format!("{uid}/shots/{code}.{ext}")).await?;
+    Ok(format!("https://westclient.app/goruntu?g={uid}~{code}.{ext}"))
+}
+
+async fn put_media(http: &Http, tok: &str, bytes: Vec<u8>, mime: &str, name: &str) -> Result<String> {
+    let c = cfg()?;
     if bytes.len() > 8 * 1024 * 1024 {
         return Err(AppError::msg(crate::i18n::t("Görsel en fazla 8 MB olabilir")));
     }
-    let name = format!("{uid}/{folder}/{}.{ext}", uuid::Uuid::new_v4());
     let resp = http
         .client
         .post(format!("{}/storage/v1/object/media/{name}", c.supabase_url))
         .timeout(std::time::Duration::from_secs(60))
         .header("apikey", &c.supabase_anon_key)
-        .bearer_auth(&tok)
+        .bearer_auth(tok)
         .header("Content-Type", mime)
         .header("x-upsert", "false")
         .body(bytes)
@@ -406,7 +420,7 @@ pub async fn upload(http: &Http, root: &Path, local: &Path, folder: &str) -> Res
     if !resp.status().is_success() {
         let t = resp.text().await.unwrap_or_default();
         if t.contains("Bucket not found") {
-            return Err(AppError::msg(crate::i18n::t("Görsel deposu yok: Supabase'te supabase/social.sql dosyasını çalıştır.")));
+            return Err(AppError::msg(crate::i18n::t("Görsel deposu yok: Supabase'te supabase/screenshot_share.sql dosyasını çalıştır.")));
         }
         return Err(AppError::msg(crate::i18n::tf("Yükleme başarısız: {0}", &[&t.chars().take(200).collect::<String>()])));
     }

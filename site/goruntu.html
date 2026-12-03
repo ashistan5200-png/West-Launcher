@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ekran görüntüsü — West Client</title>
+<meta name="description" content="West Client ile çekilmiş bir Minecraft ekran görüntüsü.">
+<meta property="og:title" content="Ekran görüntüsü — West Client">
+<meta property="og:description" content="West Client ile çekilmiş bir Minecraft ekran görüntüsü.">
+<meta property="og:image" content="https://westclient.app/assets/rpc/west.png">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="acct-page">
+<main class="shot-page">
+  <a class="brand" href="./"><img src="assets/icon-256.png" alt=""> West <b>Client</b></a>
+  <figure class="shot-frame" id="frame" hidden>
+    <img id="shot" alt="Minecraft ekran görüntüsü">
+  </figure>
+  <div class="shot-bar" id="bar" hidden>
+    <span class="muted">West Client ile çekildi</span>
+    <a class="btn btn-ghost" id="raw" href="#" download>Görüntüyü indir</a>
+    <a class="btn btn-primary" href="./#indir">West Client'ı indir</a>
+  </div>
+  <section class="acct-card" id="failed" hidden>
+    <div class="acct-state">
+      <h1>Görüntü bulunamadı</h1>
+      <p class="muted">Bağlantı hatalı ya da görüntü kaldırılmış olabilir.</p>
+      <a class="btn btn-ghost" href="./">West Client'ın sitesine git</a>
+    </div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="goruntu.js"></script>
+</body>
+</html>

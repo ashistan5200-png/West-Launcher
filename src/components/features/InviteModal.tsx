@@ -26,6 +26,21 @@ export function InviteHost() {
     });
     return () => { void un.then((f) => f()); };
   }, []);
+  // Masaüstü kısayolu: westclient://oyna/<id>
+  useEffect(() => {
+    const play = (id: string | null) => {
+      if (!id) return;
+      const st = useInstances.getState();
+      if (st.running[id] !== undefined || st.launching[id]) return;
+      void st.launch(id, useSettings.getState().offlineName);
+    };
+    void api.takePendingPlay().then(play).catch(() => {});
+    const un = listen<string>("west-play", (e) => {
+      void api.takePendingPlay().catch(() => {});
+      play(e.payload);
+    });
+    return () => { void un.then((f) => f()); };
+  }, []);
   if (!code) return null;
   return <InviteModal key={code} code={code} onClose={() => setCode(null)} />;
 }

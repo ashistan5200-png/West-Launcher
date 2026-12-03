@@ -364,7 +364,7 @@ pub fn restore(mods_dir: &Path) -> usize {
 pub fn restore_all(instances_root: &Path) {
     let Ok(rd) = std::fs::read_dir(instances_root) else { return };
     for e in rd.flatten() {
-        let n = restore(&e.path().join("minecraft").join("mods"));
+        let n = restore(&e.path().join("minecraft").join("mods")) + restore(&e.path().join("mods"));
         if n > 0 {
             tracing::info!("yarım kalan avdan {n} mod geri açıldı: {}", e.path().display());
         }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Paintbrush, Pencil, Boxes, Clock, Copy, FileText, FolderOpen, Globe2, LayoutTemplate, Loader2, MoreVertical, Play, Settings2, Share2, Square, Tag, Timer, Trash2, Folder, Truck, Wrench } from "lucide-react";
+import { Paintbrush, Pencil, Boxes, Clock, Copy, FileText, FolderOpen, Globe2, LayoutTemplate, Loader2, MoreVertical, Play, Settings2, Share2, Square, Tag, Timer, Trash2, Folder, Truck, Wrench, MonitorUp } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
 import { useSettings } from "@/stores/settings";
+import { useAccounts } from "@/stores/accounts";
 import { useAshi, useHuntRunning } from "@/stores/ashi";
 import { InstanceIcon } from "@/components/InstanceIcon";
 import { InstanceBanner } from "@/components/InstanceBanner";
@@ -15,7 +16,7 @@ import { Menu } from "@/components/instance/Menu";
 import { AshiPorter } from "@/components/instance/AshiPorter";
 import { api } from "@/lib/ipc";
 import { LOADER_LABEL, formatDuration, formatRelative, errorText } from "@/lib/format";
-import type { CompanionConfig, CompanionInfo, Instance, JvmProfile, LoaderKind, LoaderVersion, ManifestEntry } from "@/lib/types";
+import type { CompanionConfig, CompanionInfo, Instance, JvmProfile, LoaderKind, LoaderVersion, ManifestEntry, PackUpdate } from "@/lib/types";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
 import { PerfCard } from "@/components/features/PerfCard";
@@ -40,8 +41,31 @@ export function InstancePage() {
   const location = useLocation();
   const [tab, setTab] = useState<Tab>(((location.state as { tab?: Tab } | null)?.tab) ?? "content");
   const [cloneOpen, setCloneOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [appearOpen, setAppearOpen] = useState(false);
   const [portOpen, setPortOpen] = useState(false);
+  // Modpack güncellemesi: paketin yeni sürümü varsa üstte bir satır
+  const [packUpd, setPackUpd] = useState<PackUpdate | null>(null);
+  const [packBusy, setPackBusy] = useState(false);
+  useEffect(() => {
+    setPackUpd(null);
+    let live = true;
+    api.modpackUpdateCheck(id).then((u) => live && setPackUpd(u?.available ? u : null)).catch(() => {});
+    return () => { live = false; };
+  }, [id]);
+  const updatePack = async () => {
+    setPackBusy(true);
+    try {
+      await api.modpackUpdate(id);
+      await refresh();
+      setPackUpd(null);
+      setNotice(tx("Paket güncellendi. Dünyaların ve ayarların yerinde."));
+    } catch (e) {
+      setNotice(errorText(e));
+    } finally {
+      setPackBusy(false);
+    }
+  };
 
   if (!inst) return <p className="muted pad">{tx("Instance bulunamadı.")}</p>;
 
@@ -106,6 +130,10 @@ export function InstancePage() {
               { label: tx("Klasörü aç"), icon: <FolderOpen size={14} />, onClick: async () => api.openPath(await api.instancePath(id)) },
               { label: tx("Dosyaları onar"), icon: <Wrench size={14} />, disabled: locked || repair?.busy, onClick: () => void runRepair() },
               { label: tx("Ashi Taşıyıcı: başka sürüme taşı"), icon: <Truck size={14} />, disabled: locked, onClick: () => setPortOpen(true) },
+              { label: tx("Masaüstüne kısayol ekle"), icon: <MonitorUp size={14} />, onClick: async () => {
+                try { await api.createShortcut(id); setNotice(tx("Masaüstüne kısayol eklendi. Tıklayınca bu paket açılır.")); }
+                catch (e) { setNotice(errorText(e)); }
+              } },
               { label: tx("Klonla"), icon: <Copy size={14} />, onClick: () => setCloneOpen(true) },
               { label: tx("Şablon oluştur"), icon: <LayoutTemplate size={14} />, onClick: async () => { await api.makeTemplate(id, `${inst.name} şablonu`); await refresh(); } },
               { label: tx("Instance'ı sil"), icon: <Trash2 size={14} />, danger: true, disabled: locked, onClick: () => void del() },
@@ -113,6 +141,22 @@ export function InstancePage() {
           />
         </div>
       </header>
+
+      {packUpd && (
+        <div className="banner row">
+          <span className="grow">{tx("Paketin yeni sürümü çıktı: {0} → {1}. Dünyaların ve ayarların korunur.", packUpd.current || "?", packUpd.latest)}</span>
+          <button className="btn btn-sm btn-primary" disabled={packBusy || locked} onClick={() => void updatePack()}>
+            {packBusy ? <Loader2 size={14} className="spin" /> : null}{tx("Güncelle")}
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <div className="banner row">
+          <span className="grow">{notice}</span>
+          <button className="btn btn-sm btn-ghost" onClick={() => setNotice(null)}>{tx("Kapat")}</button>
+        </div>
+      )}
 
       {exit?.crashed && !exit.duringHunt && !isRunning && !hunting && (
         <div className="banner banner-error row">
@@ -161,6 +205,7 @@ export function InstancePage() {
 
 function InstanceSettings({ instance, onDelete }: { instance: Instance; onDelete: () => void }) {
   const refresh = useInstances((s) => s.refresh);
+  const accounts = useAccounts((s) => s.accounts);
   const [draft, setDraft] = useState(instance);
   const [jvm, setJvm] = useState<JvmProfile | null>(null);
   const [maxMem, setMaxMem] = useState(16384);
@@ -197,6 +242,14 @@ function InstanceSettings({ instance, onDelete }: { instance: Instance; onDelete
         <label className="check">
           <input type="checkbox" checked={draft.memoryMb === null} onChange={(e) => setDraft({ ...draft, memoryMb: e.target.checked ? null : 4096 })} />
           {tx("Donanıma ve mod sayısına göre otomatik ayarla")}
+        </label>
+        <label className="field">
+          <span>{tx("Hesap")}</span>
+          <select value={draft.account ?? ""} onChange={(e) => setDraft({ ...draft, account: e.target.value || null })}>
+            <option value="">{tx("Etkin hesap")}</option>
+            {accounts.map((a) => <option key={a.uuid} value={a.uuid}>{a.username} · {a.kind === "microsoft" ? "Microsoft" : tx("Çevrimdışı")}</option>)}
+          </select>
+          <span className="muted tiny">{tx("Bu paket hep seçtiğin hesapla açılır. İki paketi farklı hesaplarla aynı anda oynayabilirsin.")}</span>
         </label>
         <label className="field">
           <span>{tx("Java yolu (boş = otomatik)")}</span>

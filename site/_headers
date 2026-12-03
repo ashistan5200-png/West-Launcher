@@ -3,7 +3,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.github.com https://sicijptcjixnwgnrsibs.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://sicijptcjixnwgnrsibs.supabase.co; connect-src 'self' https://api.github.com https://sicijptcjixnwgnrsibs.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 
 /assets/*
   Cache-Control: public, max-age=604800
@@ -19,3 +19,9 @@
 /katil
   X-Robots-Tag: noindex
   Cache-Control: no-store
+
+/goruntu
+  X-Robots-Tag: noindex
+
+/goruntu.html
+  X-Robots-Tag: noindex

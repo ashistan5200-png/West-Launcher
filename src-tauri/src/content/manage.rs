@@ -757,6 +757,7 @@ pub fn list_dir(game_dir: &Path, rel: &str) -> Result<Vec<FileEntry>> {
     let dir = if rel.is_empty() { game_dir.to_path_buf() } else { game_dir.join(super::safe_rel(rel).ok_or_else(|| AppError::msg(crate::i18n::t("Geçersiz yol")))?) };
     let mut out: Vec<FileEntry> = std::fs::read_dir(&dir)?
         .flatten()
+        .filter(|e| !(rel.is_empty() && e.file_name() == crate::paths::META_DIR))
         .filter_map(|e| {
             let md = e.metadata().ok()?;
             Some(FileEntry { name: e.file_name().to_string_lossy().to_string(), dir: md.is_dir(), size: if md.is_dir() { 0 } else { md.len() }, modified: mtime(&md) })
