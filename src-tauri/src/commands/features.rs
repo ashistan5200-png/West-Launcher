@@ -66,6 +66,13 @@ pub fn perf_report(state: State<'_, AppState>, instance_id: String) -> Result<Pe
     Ok(features::perf_report(&state, &inst))
 }
 
+/// Ana sayfa: kaldığın dünyalar, kayıtlı sunucular, bu hafta
+#[tauri::command]
+pub async fn home_summary(state: State<'_, AppState>) -> Result<crate::home::HomeSummary> {
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || crate::home::summary(&paths)).await.map_err(|e| AppError::msg(e.to_string()))
+}
+
 // ───────── Arkadaşla paket senkronu ─────────
 
 #[tauri::command]

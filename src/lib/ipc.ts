@@ -123,6 +123,7 @@ export const api = {
   fpsInstall: (instanceId: string, slugs: string[]) => invoke<InstallReport>("fps_install", { instanceId, slugs }),
   installPrecheck: (instanceId: string, projectId: string, title: string) => invoke<Precheck>("install_precheck", { instanceId, projectId, title }),
   perfReport: (instanceId: string) => invoke<PerfReport>("perf_report", { instanceId }),
+  homeSummary: () => invoke<import("./types").HomeSummary>("home_summary"),
   packSyncPublish: (instanceId: string) => invoke<string>("pack_sync_publish", { instanceId }),
   packSyncJoin: (code: string) => invoke<Instance>("pack_sync_join", { code }),
   takePendingInvite: () => invoke<string | null>("take_pending_invite"),

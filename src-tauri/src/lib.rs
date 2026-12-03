@@ -28,6 +28,7 @@ pub mod restorepoints;
 pub mod setshare;
 pub mod invite;
 pub mod cloudbackup;
+pub mod home;
 
 use paths::Paths;
 use state::AppState;
@@ -139,6 +140,7 @@ pub fn run() {
             commands::features::fps_install,
             commands::features::install_precheck,
             commands::features::perf_report,
+            commands::features::home_summary,
             commands::features::pack_sync_publish,
             commands::features::pack_sync_join,
             commands::features::pack_sync_status,

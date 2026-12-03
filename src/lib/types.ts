@@ -616,3 +616,9 @@ export interface SetImportReport {
   missing: string[];
   otherVersion: string | null;
 }
+
+// ───────── Ana sayfa özeti ─────────
+export interface RecentWorld { instanceId: string; instanceName: string; folder: string; lastPlayed: number; icon: string | null }
+export interface SavedServer { instanceId: string; instanceName: string; name: string; address: string; icon: string | null }
+export interface WeekPlay { days: number[]; total: number; topInstance: string | null }
+export interface HomeSummary { worlds: RecentWorld[]; servers: SavedServer[]; week: WeekPlay }
