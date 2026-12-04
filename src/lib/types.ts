@@ -104,6 +104,10 @@ export interface Settings {
   /** Arayüz dili; boş → sistem dilinden seçilir */
   language: "" | "tr" | "en" | "de";
   accessibility: Accessibility;
+  /** Bütün paketlerde aynı tutulan oyun ayarı grupları */
+  sharedOptions: string[];
+  /** Masaüstü bildirimleri */
+  notifications: boolean;
 }
 
 export interface ManifestEntry {
@@ -463,6 +467,7 @@ export interface ContentFile {
 }
 export interface UpdateReport { updated: string[]; failed: string[]; backupDir: string | null }
 export interface World { folder: string; size: number; lastPlayed: number | null; icon: string | null }
+export interface WorldBackup { file: string; world: string; size: number; created: number }
 export interface LogFile { path: string; size: number; modified: number; crash: boolean }
 export interface FileEntry { name: string; dir: boolean; size: number; modified: number }
 export interface ExportReport { path: string; linked: number; embedded: number }

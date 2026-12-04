@@ -33,6 +33,8 @@ const DEFAULT: Settings = {
     smoothFont: true, perfMods: false, lowGraphics: false, launcherEffects: true,
     smartBoost: true, boostRev: 1,
   },
+  sharedOptions: [],
+  notifications: true,
 };
 
 interface SettingsState {

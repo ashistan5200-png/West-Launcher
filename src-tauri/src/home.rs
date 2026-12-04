@@ -55,7 +55,7 @@ struct PlayEntry {
 }
 
 fn playlog_path(paths: &Paths) -> std::path::PathBuf {
-    paths.root.join("playlog.json")
+    paths.config().join("playlog.json")
 }
 
 /// Biten oturumu kaydeder; 60 günden eski kayıtlar silinir.

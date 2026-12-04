@@ -137,7 +137,7 @@ pub fn save_temp_image(state: State<'_, AppState>, data: String, ext: String) ->
     if bytes.len() > 8 * 1024 * 1024 {
         return Err(AppError::msg(crate::i18n::t("Görsel en fazla 8 MB olabilir")));
     }
-    let dir = state.paths.root.join("cache").join("crops");
+    let dir = state.paths.cache().join("crops");
     std::fs::create_dir_all(&dir)?;
     // Bir saatten eski kırpıntıları temizle
     if let Ok(rd) = std::fs::read_dir(&dir) {

@@ -73,6 +73,11 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
     }
     let mgr = InstanceManager::new(&state.paths);
     let mut inst = mgr.get(id)?;
+    // Ortak oyun ayarları (tuşlar, fare, ses…) bu pakete yazılır
+    if mode == LaunchMode::Play {
+        let groups = state.settings.read().shared_options.clone();
+        crate::sharedopts::apply(&state.paths, &groups, &state.paths.instance_game_dir(id));
+    }
     let progress = progress_emitter(app);
     let concurrency = state.settings.read().max_concurrent_downloads;
 
@@ -432,6 +437,8 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
         let mgr = InstanceManager::new(&st.paths);
         if mode == LaunchMode::Play {
             let _ = mgr.record_session(&exit_id, secs);
+            let groups = st.settings.read().shared_options.clone();
+            crate::sharedopts::capture(&st.paths, &groups, &exit_game_dir);
         }
         // Ayarlar → "Dünyaları yedekle": bu oturumda değişen dünyalar arka planda yedeklenir
         if mode == LaunchMode::Play {
@@ -466,6 +473,10 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
             }
         }
         let crashed = matches!(code, Some(c) if c != 0 && c != -1);
+        if crashed && mode == LaunchMode::Play && !relaunching {
+            let name = mgr.get(&exit_id).map(|i| i.name).unwrap_or_default();
+            crate::notify::send(&exit_app, &crate::i18n::t("Oyun çöktü"), &crate::i18n::tf("{0} beklenmedik şekilde kapandı. Ayrıntılar ve çözüm için West Client'ı aç.", &[&name]), false);
+        }
         if mode == LaunchMode::Play && !relaunching && st.running.lock().is_empty() {
             st.discord.send(crate::discord::Presence::Idle { page: "__exit".into() });
         }

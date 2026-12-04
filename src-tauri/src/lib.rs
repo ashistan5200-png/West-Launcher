@@ -30,6 +30,8 @@ pub mod invite;
 pub mod cloudbackup;
 pub mod home;
 pub mod shortcut;
+pub mod sharedopts;
+pub mod notify;
 
 use paths::Paths;
 use state::AppState;
@@ -63,6 +65,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(state)
         .setup(move |app| {
             remove_old_install();
@@ -71,6 +74,7 @@ pub fn run() {
             commands::updater::spawn_background(app.handle().clone());
             livemods::set_app(app.handle());
             commands::invite::bind_deep_links(app.handle());
+            commands::content::spawn_pack_update_check(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -87,6 +91,7 @@ pub fn run() {
             commands::invite::take_pending_invite,
             commands::invite::take_pending_play,
             commands::invite::create_shortcut,
+            commands::instance::copy_game_options,
             commands::cloudbackup::cloud_backup_list,
             commands::cloudbackup::cloud_backup_instance,
             commands::cloudbackup::cloud_backup_world,
@@ -192,6 +197,8 @@ pub fn run() {
             commands::content::backup_world,
             commands::content::delete_world,
             commands::content::world_backups_dir,
+            commands::content::list_world_backups,
+            commands::content::restore_world_backup,
             commands::content::list_logs,
             commands::content::read_log,
             commands::content::list_files,

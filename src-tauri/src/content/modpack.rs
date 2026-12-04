@@ -165,6 +165,9 @@ pub struct PackOrigin {
     /// Paketin oyun klasörüne koyduğu dosyalar (göreli); güncellemede kalkanlar silinir
     #[serde(default)]
     pub files: Vec<String>,
+    /// Hakkında masaüstü bildirimi gönderilen son sürüm (aynı sürüm için tekrar bildirilmez)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notified: Option<String>,
 }
 
 fn origin_file(instance_dir: &Path) -> std::path::PathBuf {
@@ -353,6 +356,18 @@ pub struct PackUpdate {
     pub current: String,
     pub latest: String,
     pub available: bool,
+    #[serde(skip)]
+    pub latest_id: String,
+    #[serde(skip)]
+    pub notified: bool,
+}
+
+/// Bu sürüm için bildirim gönderildi olarak işaretle
+pub fn mark_notified(instance_dir: &Path, version_id: &str) {
+    if let Some(mut o) = load_origin(instance_dir) {
+        o.notified = Some(version_id.to_string());
+        let _ = save_origin(instance_dir, &o);
+    }
 }
 
 /// Paketin yeni sürümü var mı? Kaynağı bilinmeyen paketler için `None`.
@@ -361,7 +376,8 @@ pub async fn check_update(ctx: &PackCtx<'_>, inst_id: &str) -> Result<Option<Pac
     let (Some(source), Some(pid)) = (o.source, o.project_id.as_deref()) else { return Ok(None) };
     let (_, rel) = latest_release(ctx, source, pid).await?;
     let available = o.version_id.as_deref() != Some(rel.version_id.as_str());
-    Ok(Some(PackUpdate { current: o.version_name, latest: rel.name, available }))
+    let notified = o.notified.as_deref() == Some(rel.version_id.as_str());
+    Ok(Some(PackUpdate { current: o.version_name, latest: rel.name, available, latest_id: rel.version_id, notified }))
 }
 
 /// Paketi son sürüme günceller. Dünyalar, oyun ayarları ve sunucu listesi korunur; oyuncunun sonradan eklediği
@@ -398,7 +414,7 @@ pub async fn update(ctx: &PackCtx<'_>, inst_id: &str) -> Result<Instance> {
     inst.mc_version = p.mc.clone();
     inst.loader = p.loader.clone();
     mgr.save(&inst)?;
-    save_origin(&dir, &PackOrigin { source: Some(source), project_id: Some(pid), version_id: Some(rel.version_id), version_name: if p.version_name.is_empty() { rel.name } else { p.version_name.clone() }, files })?;
+    save_origin(&dir, &PackOrigin { source: Some(source), project_id: Some(pid), version_id: Some(rel.version_id), version_name: if p.version_name.is_empty() { rel.name } else { p.version_name.clone() }, files, notified: None })?;
     report(&ctx.progress, &task, "done", 1, 1);
     Ok(inst)
 }

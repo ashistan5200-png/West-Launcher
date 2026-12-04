@@ -689,6 +689,93 @@ pub fn backup_world(game_dir: &Path, backups: &Path, folder: &str, keep: usize) 
     Ok(dest.display().to_string())
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldBackup {
+    pub file: String,
+    pub world: String,
+    pub size: u64,
+    pub created: i64,
+}
+
+/// Zip yedeğinin içindeki dünya klasörünün adı (ilk girdinin üst klasörü)
+fn backup_world_name(zip_path: &Path) -> Option<String> {
+    let mut za = zip::ZipArchive::new(std::fs::File::open(zip_path).ok()?).ok()?;
+    let first = za.by_index(0).ok()?.enclosed_name()?;
+    first.components().next().map(|c| c.as_os_str().to_string_lossy().to_string())
+}
+
+/// Bir paketin dünya yedekleri, en yenisi önce
+pub fn world_backups(backups: &Path) -> Vec<WorldBackup> {
+    let mut out: Vec<WorldBackup> = std::fs::read_dir(backups.join("worlds"))
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| e.path().extension().map(|x| x == "zip").unwrap_or(false))
+                .filter_map(|e| {
+                    let md = e.metadata().ok()?;
+                    Some(WorldBackup { file: e.file_name().to_string_lossy().to_string(), world: backup_world_name(&e.path())?, size: md.len(), created: mtime(&md) })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by_key(|b| std::cmp::Reverse(b.created));
+    out
+}
+
+/// Yedeği saves/ altına açar. Aynı adlı dünya varsa üzerine yazmaz, "(yedek <tarih>)" ekli yeni klasöre açar.
+pub fn restore_world_backup(game_dir: &Path, backups: &Path, file: &str) -> Result<String> {
+    if file.is_empty() || file.contains('/') || file.contains('\\') || file.contains("..") {
+        return Err(AppError::msg(crate::i18n::t("Geçersiz yedek")));
+    }
+    let src = backups.join("worlds").join(file);
+    let world = backup_world_name(&src).ok_or_else(|| AppError::msg(crate::i18n::t("Yedek okunamadı")))?;
+    let saves = game_dir.join("saves");
+    std::fs::create_dir_all(&saves)?;
+    let mut target = world.clone();
+    if saves.join(&target).exists() {
+        let when = std::fs::metadata(&src).ok().and_then(|m| m.modified().ok()).map(chrono::DateTime::<chrono::Local>::from).unwrap_or_else(chrono::Local::now);
+        target = format!("{world} ({} {})", crate::i18n::t("yedek"), when.format("%Y-%m-%d %H-%M"));
+        let base = target.clone();
+        let mut n = 2;
+        while saves.join(&target).exists() {
+            target = format!("{base} {n}");
+            n += 1;
+        }
+    }
+    let dest = saves.join(&target);
+    let staging = saves.join(format!(".geri-yukleniyor-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&staging);
+    let res = (|| -> Result<()> {
+        let mut za = zip::ZipArchive::new(std::fs::File::open(&src)?)?;
+        for i in 0..za.len() {
+            let mut f = za.by_index(i)?;
+            let Some(rel) = f.enclosed_name() else { continue };
+            let Ok(rel) = rel.strip_prefix(&world) else { continue };
+            if rel.as_os_str().is_empty() {
+                continue;
+            }
+            let out = staging.join(rel);
+            if f.is_dir() {
+                std::fs::create_dir_all(&out)?;
+            } else {
+                if let Some(p) = out.parent() {
+                    std::fs::create_dir_all(p)?;
+                }
+                std::io::copy(&mut f, &mut std::fs::File::create(&out)?)?;
+            }
+        }
+        if !staging.join("level.dat").exists() {
+            return Err(AppError::msg(crate::i18n::t("Yedekte dünya bulunamadı")));
+        }
+        std::fs::rename(&staging, &dest)?;
+        Ok(())
+    })();
+    if res.is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
+    }
+    res.map(|_| target)
+}
+
 pub fn delete_world(game_dir: &Path, folder: &str) -> Result<()> {
     let p = world_dir(game_dir, folder)?;
     trash::delete(&p).map_err(|e| AppError::msg(crate::i18n::tf("Çöp kutusuna taşınamadı: {0}", &[&e])))
@@ -847,6 +934,30 @@ pub fn export_mrpack(instance_dir: &Path, game_dir: &Path, dest: &Path, o: &Expo
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn world_backup_round_trip_keeps_existing_world() {
+        let tmp = std::env::temp_dir().join(format!("west-wb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let game = tmp.join("game");
+        let backups = tmp.join("backups");
+        std::fs::create_dir_all(game.join("saves/Dunyam/region")).unwrap();
+        std::fs::write(game.join("saves/Dunyam/level.dat"), b"lvl").unwrap();
+        std::fs::write(game.join("saves/Dunyam/region/r.0.0.mca"), b"r").unwrap();
+        super::backup_world(&game, &backups, "Dunyam", 5).unwrap();
+        let list = super::world_backups(&backups);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].world, "Dunyam");
+        // Dünya hâlâ duruyor: yanına yeni klasör açılmalı
+        let name = super::restore_world_backup(&game, &backups, &list[0].file).unwrap();
+        assert_ne!(name, "Dunyam");
+        assert!(game.join("saves").join(&name).join("region/r.0.0.mca").exists());
+        // Dünya silinmişse aynı adla geri gelmeli
+        std::fs::remove_dir_all(game.join("saves/Dunyam")).unwrap();
+        assert_eq!(super::restore_world_backup(&game, &backups, &list[0].file).unwrap(), "Dunyam");
+        assert!(super::restore_world_backup(&game, &backups, "../x.zip").is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
     use super::*;
 
     #[test]

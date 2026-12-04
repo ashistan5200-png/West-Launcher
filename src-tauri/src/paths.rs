@@ -7,6 +7,107 @@ use std::sync::Arc;
 /// bu alt klasörde durur: `instances/Hayatta Kalma 26.2/.west/`. Oyun dosyaları doğrudan paket klasöründe.
 pub const META_DIR: &str = ".west";
 
+// Veri klasörünün düzeni (WestLauncher/)
+pub const DIR_PACKS: &str = "Paketler";
+pub const DIR_SKINS: &str = "Skinler";
+pub const DIR_BACKUPS: &str = "Yedekler";
+pub const DIR_JAVA: &str = "Java";
+pub const DIR_GAME: &str = "Oyun";
+pub const DIR_CACHE: &str = "Onbellek";
+pub const DIR_CONFIG: &str = "Ayarlar";
+
+/// Ayar dosyalarının klasörü
+pub fn config_dir(root: &Path) -> PathBuf {
+    root.join(DIR_CONFIG)
+}
+
+/// Eski (İngilizce adlı) klasörler → yeni adlar
+const RENAMES: [(&str, &str); 6] = [("instances", DIR_PACKS), ("skins", DIR_SKINS), ("backups", DIR_BACKUPS), ("java", DIR_JAVA), ("meta", DIR_GAME), ("cache", DIR_CACHE)];
+/// Kökteki ayar dosyaları `Ayarlar/` altına taşınır
+const CONFIG_FILES: [&str; 5] = ["settings.json", "accounts.json", "secrets.json", "west-account.json", "playlog.json"];
+/// Kaldırılan özelliklerden kalan dosyalar
+const LEFTOVERS: [&str; 2] = ["wallet.json", "wallet-cache.json"];
+
+/// Veri klasörünü yeni düzene geçirir. `Paths::new`'den önce çağrılır; yarıda kesilirse sonraki açılışta sürer.
+/// Hiçbir kullanıcı verisi silinmez: yalnızca kaldırılan özelliklerin dosyaları ve geçici klasör gider.
+pub fn migrate_root(root: &Path) {
+    if !root.is_dir() {
+        return;
+    }
+    let names: Vec<String> = std::fs::read_dir(root).map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect()).unwrap_or_default();
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for (old, new) in RENAMES {
+        let staging = root.join(format!(".tasiniyor-{new}"));
+        let (o, n) = (root.join(old), root.join(new));
+        // Yalnızca tam bu adla duran eski klasör taşınır (Windows'ta "java" ile "Java" aynı klasördür)
+        if names.iter().any(|x| x == old) && !names.iter().any(|x| x == new) {
+            if let Err(e) = std::fs::rename(&o, &staging) {
+                tracing::warn!("{old} taşınamadı: {e}");
+                continue;
+            }
+        }
+        if staging.is_dir() && !names.iter().any(|x| x == new) {
+            match std::fs::rename(&staging, &n) {
+                Ok(()) => moved.push((o, n)),
+                Err(e) => tracing::warn!("{new} adı verilemedi: {e}"),
+            }
+        }
+    }
+    let cfg = config_dir(root);
+    let _ = std::fs::create_dir_all(&cfg);
+    for f in CONFIG_FILES {
+        let (o, n) = (root.join(f), cfg.join(f));
+        if o.is_file() && !n.exists() {
+            if let Err(e) = std::fs::rename(&o, &n) {
+                tracing::warn!("{f} taşınamadı: {e}");
+            }
+        }
+    }
+    for f in LEFTOVERS {
+        let _ = std::fs::remove_file(root.join(f));
+    }
+    let _ = std::fs::remove_dir_all(root.join("tmp"));
+    if !moved.is_empty() {
+        rebase_stored_paths(root, &moved);
+    }
+}
+
+/// Eski klasör yollarını tutan alanları (paket simgesi, kapak, Java yolu, yedek klasörü) yeni yollara çevirir
+fn rebase_stored_paths(root: &Path, moved: &[(PathBuf, PathBuf)]) {
+    let rebase = |v: &mut serde_json::Value, key: &str| -> bool {
+        let Some(s) = v.get(key).and_then(|x| x.as_str()) else { return false };
+        let p = PathBuf::from(s);
+        for (o, n) in moved {
+            if let Ok(rest) = p.strip_prefix(o) {
+                v[key] = serde_json::Value::String(n.join(rest).to_string_lossy().to_string());
+                return true;
+            }
+        }
+        false
+    };
+    let fix = |file: &Path, keys: &[&str]| {
+        let Ok(b) = std::fs::read(file) else { return };
+        let Ok(mut v) = serde_json::from_slice::<serde_json::Value>(&b) else { return };
+        let mut changed = false;
+        for k in keys {
+            changed |= rebase(&mut v, k);
+        }
+        if changed {
+            if let Ok(out) = serde_json::to_vec_pretty(&v) {
+                let _ = std::fs::write(file, out);
+            }
+        }
+    };
+    if let Ok(rd) = std::fs::read_dir(root.join(DIR_PACKS)) {
+        for e in rd.flatten() {
+            for f in [e.path().join(META_DIR).join("instance.json"), e.path().join("instance.json")] {
+                fix(&f, &["icon", "banner", "javaPath"]);
+            }
+        }
+    }
+    fix(&config_dir(root).join("settings.json"), &["backupDir"]);
+}
+
 /// Launcher veri düzeni. `meta/` klasörü bilinçli olarak `.minecraft` ile aynı
 /// yapıdadır (versions/, libraries/, assets/) — böylece Forge/NeoForge
 /// kurulumcuları doğrudan buraya kurulum yapabilir ve tüm instance'lar
@@ -34,11 +135,13 @@ impl Paths {
         if !root.exists() && legacy.exists() {
             let _ = std::fs::rename(&legacy, &root);
         }
+        migrate_root(&root);
         root
     }
 
     pub fn ensure(&self) -> std::io::Result<()> {
         for d in [
+            self.config(),
             self.instances(),
             self.versions(),
             self.libraries(),
@@ -53,16 +156,22 @@ impl Paths {
         Ok(())
     }
 
-    pub fn meta(&self) -> PathBuf { self.root.join("meta") }
+    /// Bütün paketlerin paylaştığı oyun dosyaları (versions/, libraries/, assets/). Forge kurucusu bu yolu
+    /// Java'ya argüman olarak aldığı için ad yalnızca ASCII harflerden oluşur.
+    pub fn meta(&self) -> PathBuf { self.root.join(DIR_GAME) }
     pub fn versions(&self) -> PathBuf { self.meta().join("versions") }
     pub fn libraries(&self) -> PathBuf { self.meta().join("libraries") }
     pub fn assets(&self) -> PathBuf { self.meta().join("assets") }
-    pub fn instances(&self) -> PathBuf { self.root.join("instances") }
-    pub fn java_runtimes(&self) -> PathBuf { self.root.join("java") }
-    pub fn backups(&self) -> PathBuf { self.root.join("backups") }
-    pub fn cache(&self) -> PathBuf { self.root.join("cache") }
-    pub fn settings_file(&self) -> PathBuf { self.root.join("settings.json") }
-    pub fn accounts_file(&self) -> PathBuf { self.root.join("accounts.json") }
+    pub fn instances(&self) -> PathBuf { self.root.join(DIR_PACKS) }
+    pub fn java_runtimes(&self) -> PathBuf { self.root.join(DIR_JAVA) }
+    pub fn backups(&self) -> PathBuf { self.root.join(DIR_BACKUPS) }
+    /// İndirilen geçici dosyalar; silinse de bir şey kaybolmaz. Kurucular buradan çalıştığı için ASCII.
+    pub fn cache(&self) -> PathBuf { self.root.join(DIR_CACHE) }
+    pub fn tmp(&self) -> PathBuf { self.cache().join("tmp") }
+    /// Ayar dosyaları (settings, hesaplar, parola, West hesabı, oyun süresi)
+    pub fn config(&self) -> PathBuf { config_dir(&self.root) }
+    pub fn settings_file(&self) -> PathBuf { self.config().join("settings.json") }
+    pub fn accounts_file(&self) -> PathBuf { self.config().join("accounts.json") }
 
     pub fn version_json(&self, id: &str) -> PathBuf {
         self.versions().join(id).join(format!("{id}.json"))
@@ -205,9 +314,15 @@ fn finish_migration(paths: &Paths, tmp: &Path) -> std::io::Result<()> {
             return std::fs::rename(tmp, paths.instances().join(id));
         }
     };
-    if !target.starts_with(paths.instances()) {
-        return Err(std::io::Error::other("geçersiz hedef"));
-    }
+    // Veri klasörü yeniden adlandırıldıysa hedef eski "instances" yolunu gösterir: yalnızca son ad alınır
+    let target = if target.starts_with(paths.instances()) {
+        target
+    } else {
+        match target.file_name() {
+            Some(n) if target.parent().and_then(|p| p.file_name()).is_some_and(|p| p == "instances") => paths.instances().join(n),
+            _ => return Err(std::io::Error::other("geçersiz hedef")),
+        }
+    };
     let game = tmp.join("minecraft");
     if game.is_dir() {
         std::fs::rename(&game, &target)?;
@@ -275,17 +390,17 @@ mod tests {
     #[test]
     fn migrates_old_layout_and_keeps_ids() {
         let root = std::env::temp_dir().join(format!("west-paths-{}", uuid::Uuid::new_v4()));
-        let old = root.join("instances").join("hayatta-kalma");
+        let old = root.join(DIR_PACKS).join("hayatta-kalma");
         std::fs::create_dir_all(old.join("minecraft").join("saves").join("Dünya")).unwrap();
         std::fs::write(old.join("instance.json"), r#"{"id":"hayatta-kalma","name":"Hayatta Kalma"}"#).unwrap();
         std::fs::write(old.join("content.json"), "[]").unwrap();
         std::fs::write(old.join("minecraft").join("options.txt"), "fov:0").unwrap();
         // Ad ile aynı klasör adına sahip başka bir paket (çakışma)
-        std::fs::create_dir_all(root.join("instances").join("Hayatta Kalma")).unwrap();
+        std::fs::create_dir_all(root.join(DIR_PACKS).join("Hayatta Kalma")).unwrap();
         let p = Paths::new(root.clone());
         migrate_layout(&p);
         let game = p.instance_game_dir("hayatta-kalma");
-        assert_eq!(game, root.join("instances").join("Hayatta Kalma (2)"));
+        assert_eq!(game, root.join(DIR_PACKS).join("Hayatta Kalma (2)"));
         assert!(game.join("options.txt").exists());
         assert!(game.join("saves").join("Dünya").is_dir());
         assert!(p.instance_dir("hayatta-kalma").join("instance.json").exists());
@@ -311,5 +426,33 @@ mod tests {
             path_to_url_segment(&maven_path("de.oceanlabs.mcp:mcp_config:1.20.1@zip").unwrap()),
             "de/oceanlabs/mcp/mcp_config/1.20.1/mcp_config-1.20.1.zip"
         );
+    }
+
+    #[test]
+    fn renames_data_folders_and_keeps_paths_working() {
+        let root = std::env::temp_dir().join(format!("west-root-{}", uuid::Uuid::new_v4()));
+        let packs = root.join("instances").join("Dünya Paketi");
+        std::fs::create_dir_all(packs.join(META_DIR)).unwrap();
+        let icon = packs.join(META_DIR).join("icon-1.png");
+        std::fs::write(&icon, b"png").unwrap();
+        std::fs::write(packs.join(META_DIR).join("instance.json"), serde_json::json!({ "id": "dunya", "name": "Dünya Paketi", "icon": icon.to_string_lossy() }).to_string()).unwrap();
+        std::fs::create_dir_all(root.join("meta").join("libraries")).unwrap();
+        std::fs::create_dir_all(root.join("tmp")).unwrap();
+        std::fs::write(root.join("settings.json"), "{}").unwrap();
+        std::fs::write(root.join("wallet.json"), "{}").unwrap();
+        std::fs::write(root.join("west-account.json"), "{}").unwrap();
+        migrate_root(&root);
+        assert!(root.join("Paketler").join("Dünya Paketi").is_dir());
+        assert!(root.join("Oyun").join("libraries").is_dir());
+        assert!(!root.join("instances").exists() && !root.join("meta").exists());
+        assert!(root.join("Ayarlar").join("settings.json").is_file());
+        assert!(root.join("Ayarlar").join("west-account.json").is_file(), "West hesabı korunur");
+        assert!(!root.join("wallet.json").exists() && !root.join("tmp").exists());
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(root.join("Paketler/Dünya Paketi/.west/instance.json")).unwrap()).unwrap();
+        assert!(PathBuf::from(v["icon"].as_str().unwrap()).is_file(), "simge yolu yeni klasörü gösterir");
+        // İkinci çalıştırma bir şey bozmaz
+        migrate_root(&root);
+        assert!(root.join("Paketler").join("Dünya Paketi").is_dir());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

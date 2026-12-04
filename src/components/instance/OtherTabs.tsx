@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Archive, ChevronRight, File, FileCog, FilePen, FileWarning, Folder, FolderOpen, Globe2, HardDrive, Loader2, Package, ScrollText, Share2, Terminal, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, File, FileCog, FilePen, FileWarning, Folder, FolderOpen, Globe2, HardDrive, Loader2, Package, ScrollText, Share2, Terminal, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { api } from "@/lib/ipc";
 import { formatRelative, errorText } from "@/lib/format";
-import type { ExportReport, FileEntry, Instance, LogFile, World } from "@/lib/types";
+import type { ExportReport, FileEntry, Instance, LogFile, World, WorldBackup } from "@/lib/types";
 import { EDITABLE, FileEditor } from "./FileEditor";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
@@ -23,8 +23,24 @@ export function WorldsTab({ instanceId, locked }: { instanceId: string; locked: 
   const [worlds, setWorlds] = useState<World[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [backups, setBackups] = useState<WorldBackup[] | null>(null);
+  const [showBackups, setShowBackups] = useState(false);
   const load = () => api.listWorlds(instanceId).then(setWorlds).catch(() => setWorlds([]));
-  useEffect(() => void load(), [instanceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadBackups = () => api.listWorldBackups(instanceId).then(setBackups).catch(() => setBackups([]));
+  useEffect(() => { void load(); setShowBackups(false); setBackups(null); }, [instanceId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const restore = async (b: WorldBackup) => {
+    setBusy(b.file);
+    try {
+      const name = await api.restoreWorldBackup(instanceId, b.file);
+      setMsg({ ok: true, text: name === b.world ? tx("\"{0}\" geri yüklendi.", name) : tx("\"{0}\" yerinde kaldı; yedek \"{1}\" adıyla açıldı.", b.world, name) });
+      await load();
+    } catch (e) {
+      setMsg({ ok: false, text: errText(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const backup = async (w: World) => {
     setBusy(w.folder);
@@ -51,10 +67,36 @@ export function WorldsTab({ instanceId, locked }: { instanceId: string; locked: 
     <div className="stack">
       <div className="ctab-bar">
         <span className="muted small grow">{worlds ? tx("{0} dünya", worlds.length) : ""}</span>
+        <button className={clsx("btn-link", showBackups && "on")} aria-pressed={showBackups} onClick={() => { const n = !showBackups; setShowBackups(n); if (n) void loadBackups(); }}><ArchiveRestore size={16} /> {tx("Yedekten geri yükle")}</button>
         <button className="btn-link" onClick={async () => api.openPath(await api.worldBackupsDir(instanceId)).catch(() => setMsg({ ok: false, text: tx("Henüz yedek yok.") }))}><Archive size={16} /> {tx("Yedekler klasörü")}</button>
         <button className="btn-link" onClick={async () => api.openPath(await api.filePath(instanceId, "saves")).catch(() => {})}><FolderOpen size={16} /> {tx("saves klasörü")}</button>
       </div>
       {msg && <div className={clsx("banner", msg.ok ? "banner-ok" : "banner-error")}>{msg.text}</div>}
+      {showBackups && (
+        <section className="wbk">
+          <header className="wbk-head">
+            <strong>{tx("Dünya yedekleri")}</strong>
+            <span className="muted tiny">{tx("Geri yükleme mevcut dünyanın üzerine yazmaz; aynı adlı dünya varsa yanına açılır.")}</span>
+          </header>
+          {backups === null ? (
+            <div className="ctable-empty"><Loader2 size={18} className="spin" /></div>
+          ) : backups.length === 0 ? (
+            <p className="muted small wbk-empty">{tx("Henüz yedek yok. Oyundan çıkınca oynadığın dünyalar kendiliğinden yedeklenir.")}</p>
+          ) : (
+            <ul className="wbk-list">
+              {backups.map((b) => (
+                <li key={b.file}>
+                  <span className="grow truncate"><strong>{b.world}</strong></span>
+                  <span className="muted tiny">{formatRelative(fromUnix(b.created))} · {fmtSize(b.size)}</span>
+                  <button className="btn btn-sm" disabled={locked || busy === b.file} title={locked ? tx("Oyun açıkken geri yüklenemez") : undefined} onClick={() => void restore(b)}>
+                    {busy === b.file ? <Loader2 size={15} className="spin" /> : <ArchiveRestore size={15} />} {tx("Geri yükle")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {worlds === null ? (
         <div className="ctable-empty"><Loader2 size={18} className="spin" /></div>
       ) : worlds.length === 0 ? (

@@ -1,6 +1,6 @@
 [package]
 name = "west-launcher"
-version = "0.6.24"
+version = "0.6.25"
 edition = "2021"
 rust-version = "1.77"
 
@@ -16,6 +16,7 @@ tauri = { version = "2", features = ["protocol-asset", "image-png"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-notification = "2"
 window-vibrancy = "0.5"
 
 tokio = { version = "1", features = ["full"] }

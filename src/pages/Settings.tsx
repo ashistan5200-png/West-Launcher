@@ -11,6 +11,8 @@ import type { GameDefaults, Hardware, JavaInstall } from "@/lib/types";
 import { api, isTauri } from "@/lib/ipc";
 import { ACCENT_PRESETS } from "@/lib/theme";
 import { useSettings } from "@/stores/settings";
+import { useInstances } from "@/stores/instances";
+import { errorText } from "@/lib/format";
 import { useOnboarding } from "@/stores/onboarding";
 import { useUpdate } from "@/stores/update";
 import { PasswordField } from "@/components/SetupWizard";
@@ -190,6 +192,9 @@ function GeneralTab() {
             <option value="/browse">{tx("Keşfet")}</option>
           </select>
         </Row>
+        <Row title={tx("Masaüstü bildirimleri")} desc={tx("İndirme bitince, oyun çökünce ya da paketin yeni sürümü çıkınca haber ver.")}>
+          <Toggle label={tx("Masaüstü bildirimleri")} on={settings.notifications ?? true} onChange={(v) => void update({ notifications: v })} />
+        </Row>
         <Row title={tx("Oyun açılınca launcher")} desc={tx("Gizle seçilirse oyun kapanınca West Client kendiliğinden geri gelir.")}>
           <Seg value={settings.launchBehavior} options={[["keep", tx("Açık kalsın")], ["minimize", tx("Küçült")], ["hide", tx("Gizle")]]} onChange={(launchBehavior) => void update({ launchBehavior, closeOnLaunch: false })} />
         </Row>
@@ -245,6 +250,53 @@ function SoundTab() {
 
 const RES_PRESETS: [number, number][] = [[854, 480], [1280, 720], [1600, 900], [1920, 1080], [2560, 1440]];
 
+const SHARED_GROUPS: [string, string][] = [
+  ["keys", tx("Tuş atamaları")], ["mouse", tx("Fare")], ["sound", tx("Ses")], ["video", tx("Görüntü")], ["language", tx("Dil ve sohbet")],
+];
+
+/** Ortak oyun ayarları: seçilen gruplar bütün paketlerde aynı kalır */
+function SharedOptions() {
+  const { settings, update } = useSettings();
+  const instances = useInstances((s) => s.instances).filter((i) => !i.isTemplate);
+  const groups = settings.sharedOptions ?? [];
+  const [from, setFrom] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const source = from || instances[0]?.id || "";
+  const toggle = (g: string) => void update({ sharedOptions: groups.includes(g) ? groups.filter((x) => x !== g) : [...groups, g] });
+  const applyAll = async () => {
+    if (!source || !groups.length) return;
+    const name = instances.find((i) => i.id === source)?.name ?? "";
+    if (!await askConfirm(tx("\"{0}\" paketindeki seçili ayarlar bütün paketlere yazılsın mı? Açık oyunlar atlanır.", name))) return;
+    try {
+      const n = await api.copyGameOptions(source, [], groups);
+      setMsg(tx("{0} pakete uygulandı.", n));
+    } catch (e) {
+      setMsg(errorText(e));
+    }
+  };
+  return (
+    <Group title={tx("Ortak oyun ayarları")}>
+      <Row title={tx("Bütün paketlerde aynı")} desc={tx("Seçtiğin ayarlar her pakete taşınır: oyunda birini değiştirince öbür paketler de açılırken aynısını alır.")}>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {SHARED_GROUPS.map(([g, label]) => (
+            <button key={g} className={clsx("fchip", groups.includes(g) && "on")} aria-pressed={groups.includes(g)} onClick={() => toggle(g)}>{label}</button>
+          ))}
+        </div>
+      </Row>
+      {groups.length > 0 && instances.length > 1 && (
+        <Row title={tx("Şimdi eşitle")} desc={msg ?? tx("Bir paketin ayarlarını hemen bütün paketlere kopyala.")}>
+          <div className="row" style={{ gap: 6 }}>
+            <select className="set-select" value={source} onChange={(e) => setFrom(e.target.value)}>
+              {instances.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+            </select>
+            <button className="btn btn-ghost btn-sm" onClick={() => void applyAll()}>{tx("Hepsine uygula")}</button>
+          </div>
+        </Row>
+      )}
+    </Group>
+  );
+}
+
 function GameTab() {
   const { settings, update } = useSettings();
   const g = settings.game;
@@ -284,6 +336,8 @@ function GameTab() {
           <Toggle label={tx("West Companion")} on={settings.companionEnabled} onChange={(v) => void update({ companionEnabled: v })} />
         </Row>
       </Group>
+
+      <SharedOptions />
 
       <Group title={tx("Dünya yedekleri")}>
         <Row title={tx("Dünyaları yedekle")} desc={tx("Oyundan çıkınca dünyaların otomatik yedeklenir.")}>

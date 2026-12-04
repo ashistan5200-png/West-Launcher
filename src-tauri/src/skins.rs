@@ -54,7 +54,7 @@ pub fn validate_png(bytes: &[u8]) -> Result<(u32, u32)> {
 
 impl Library {
     pub fn new(root: &Path) -> Self {
-        Self { dir: root.join("skins") }
+        Self { dir: root.join(crate::paths::DIR_SKINS) }
     }
 
     fn index_path(&self) -> PathBuf {

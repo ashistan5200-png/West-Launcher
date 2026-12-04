@@ -81,7 +81,7 @@ pub struct SignupResult {
 }
 
 fn file(root: &Path) -> PathBuf {
-    root.join("west-account.json")
+    crate::paths::config_dir(root).join("west-account.json")
 }
 
 fn load(root: &Path) -> Option<Session> {

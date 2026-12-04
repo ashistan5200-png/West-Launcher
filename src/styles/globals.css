@@ -718,6 +718,13 @@ kbd { font-family: var(--mono); font-size: var(--fs-xs); padding: 1px 6px; borde
 
 .world-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
 .world-card { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius); background: rgb(var(--surface-2)); border: 1px solid rgb(var(--border) / 0.06); }
+.btn-link.on { color: rgb(var(--accent)); }
+.wbk { border: 1px solid rgb(var(--border) / 0.08); border-radius: var(--radius); background: rgb(var(--surface-2)); }
+.wbk-head { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-bottom: 1px solid rgb(var(--border) / 0.06); }
+.wbk-empty { padding: 12px; margin: 0; }
+.wbk-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.wbk-list li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-width: 0; }
+.wbk-list li + li { border-top: 1px solid rgb(var(--border) / 0.05); }
 .world-icon { width: 52px; height: 52px; border-radius: var(--radius-sm); image-rendering: pixelated; flex: none; }
 .world-icon.ph { display: grid; place-items: center; background: rgb(var(--surface-3)); color: rgb(var(--text-faint)); }
 .logs-split { display: grid; grid-template-columns: 240px 1fr; gap: 12px; }

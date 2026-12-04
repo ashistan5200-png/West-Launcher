@@ -5,7 +5,7 @@ use crate::error::{AppError, Result};
 use crate::instance::{Instance, InstanceManager, LoaderKind};
 use crate::secrets::Secrets;
 use crate::state::AppState;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 pub fn loader_slug(k: LoaderKind) -> Option<String> {
     match k {
@@ -68,7 +68,32 @@ pub async fn install_modpack(app: AppHandle, state: State<'_, AppState>, source:
         concurrency: state.settings.read().max_concurrent_downloads,
         progress: progress_emitter(&app),
     };
-    modpack::install(&ctx, source, &project_id).await
+    let inst = modpack::install(&ctx, source, &project_id).await?;
+    crate::notify::send(&app, &crate::i18n::t("Paket kuruldu"), &crate::i18n::tf("{0} oynamaya hazır.", &[&inst.name]), true);
+    Ok(inst)
+}
+
+/// Açılıştan kısa süre sonra modpack'lerin yeni sürümlerini denetler; her yeni sürüm için bir kez bildirir
+pub fn spawn_pack_update_check(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(40)).await;
+        let state = app.state::<AppState>();
+        let cf = Secrets::load(&state.paths.root).curseforge_api_key;
+        let ctx = pack_ctx(&app, &state, cf.as_deref());
+        let insts = InstanceManager::new(&state.paths).list().unwrap_or_default();
+        for inst in insts.iter().filter(|i| !i.is_template) {
+            let dir = state.paths.instance_dir(&inst.id);
+            if modpack::load_origin(&dir).is_none() {
+                continue;
+            }
+            if let Ok(Some(u)) = modpack::check_update(&ctx, &inst.id).await {
+                if u.available && !u.notified {
+                    crate::notify::send(&app, &crate::i18n::t("Paket güncellemesi var"), &crate::i18n::tf("{0}: {1} sürümü çıktı.", &[&inst.name, &u.latest]), false);
+                    modpack::mark_notified(&dir, &u.latest_id);
+                }
+            }
+        }
+    });
 }
 
 /// Bilgisayardaki bir .mrpack (ya da CurseForge .zip) dosyasından yeni instance kur.
@@ -80,7 +105,7 @@ pub async fn import_modpack_file(app: AppHandle, state: State<'_, AppState>, pat
     if !src.is_file() || !["mrpack", "zip"].contains(&ext.as_str()) {
         return Err(crate::error::AppError::msg(crate::i18n::t("Yalnızca .mrpack (ya da CurseForge .zip) modpack dosyaları eklenebilir.")));
     }
-    let tmp_dir = state.paths.root.join("tmp");
+    let tmp_dir = state.paths.tmp();
     std::fs::create_dir_all(&tmp_dir)?;
     let tmp = tmp_dir.join(format!("import-{}.{ext}", uuid::Uuid::new_v4()));
     std::fs::copy(&src, &tmp)?;
@@ -120,7 +145,9 @@ pub async fn modpack_update(app: AppHandle, state: State<'_, AppState>, instance
         return Err(AppError::msg(crate::i18n::t("Oyun açıkken paket güncellenemez")));
     }
     let cf = Secrets::load(&state.paths.root).curseforge_api_key;
-    modpack::update(&pack_ctx(&app, &state, cf.as_deref()), &instance_id).await
+    let inst = modpack::update(&pack_ctx(&app, &state, cf.as_deref()), &instance_id).await?;
+    crate::notify::send(&app, &crate::i18n::t("Paket güncellendi"), &crate::i18n::tf("{0} son sürümde; dünyaların ve ayarların yerinde.", &[&inst.name]), true);
+    Ok(inst)
 }
 
 #[tauri::command]
@@ -222,6 +249,20 @@ pub async fn backup_world(state: State<'_, AppState>, instance_id: String, folde
 pub fn delete_world(state: State<'_, AppState>, instance_id: String, folder: String) -> Result<()> {
     not_running(&state, &instance_id)?;
     manage::delete_world(&state.paths.instance_game_dir(&instance_id), &folder)
+}
+
+#[tauri::command]
+pub async fn list_world_backups(state: State<'_, AppState>, instance_id: String) -> Result<Vec<manage::WorldBackup>> {
+    let b = backups_root(&state, &instance_id);
+    blocking(move || Ok(manage::world_backups(&b))).await
+}
+
+#[tauri::command]
+pub async fn restore_world_backup(state: State<'_, AppState>, instance_id: String, file: String) -> Result<String> {
+    not_running(&state, &instance_id)?;
+    let g = state.paths.instance_game_dir(&instance_id);
+    let b = backups_root(&state, &instance_id);
+    blocking(move || manage::restore_world_backup(&g, &b, &file)).await
 }
 
 #[tauri::command]

@@ -339,5 +339,17 @@
  "Modpack güncellemesinden önce": "Vor dem Modpack-Update",
  "Oyun açıkken paket güncellenemez": "Das Paket kann nicht aktualisiert werden, solange das Spiel läuft",
  "Bağlantıyla paylaşmak için West hesabına giriş yapmalısın.": "Melde dich bei deinem West-Konto an, um als Link zu teilen.",
- "Görsel deposu yok: Supabase'te supabase/screenshot_share.sql dosyasını çalıştır.": "Bildspeicher fehlt: Führe supabase/screenshot_share.sql in Supabase aus."
+ "Görsel deposu yok: Supabase'te supabase/screenshot_share.sql dosyasını çalıştır.": "Bildspeicher fehlt: Führe supabase/screenshot_share.sql in Supabase aus.",
+ "Paket kuruldu": "Paket installiert",
+ "{0} oynamaya hazır.": "{0} ist spielbereit.",
+ "Paket güncellemesi var": "Paket-Update verfügbar",
+ "{0}: {1} sürümü çıktı.": "{0}: Version {1} ist erschienen.",
+ "Paket güncellendi": "Paket aktualisiert",
+ "{0} son sürümde; dünyaların ve ayarların yerinde.": "{0} ist aktuell; deine Welten und Einstellungen bleiben erhalten.",
+ "Oyun çöktü": "Spiel abgestürzt",
+ "{0} beklenmedik şekilde kapandı. Ayrıntılar ve çözüm için West Client'ı aç.": "{0} wurde unerwartet beendet. Öffne West Client für Details und eine Lösung.",
+ "Geçersiz yedek": "Ungültige Sicherung",
+ "Yedek okunamadı": "Sicherung konnte nicht gelesen werden",
+ "yedek": "Sicherung",
+ "Yedekte dünya bulunamadı": "In der Sicherung wurde keine Welt gefunden"
 }

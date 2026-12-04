@@ -100,7 +100,7 @@ impl<'a> InstanceManager<'a> {
             let f = if new.is_file() { new } else { entry.path().join("instance.json") };
             if let Ok(bytes) = std::fs::read(&f) {
                 match serde_json::from_slice::<Instance>(&bytes) {
-                    Ok(i) => out.push(i),
+                    Ok(i) => out.push(self.fix_images(i)),
                     Err(e) => tracing::warn!("bozuk instance.json {}: {e}", f.display()),
                 }
             }
@@ -111,7 +111,28 @@ impl<'a> InstanceManager<'a> {
 
     pub fn get(&self, id: &str) -> Result<Instance> {
         let bytes = std::fs::read(self.meta_file(id)).map_err(|_| AppError::NotFound(format!("instance {id}")))?;
-        Ok(serde_json::from_slice(&bytes)?)
+        Ok(self.fix_images(serde_json::from_slice(&bytes)?))
+    }
+
+    /// Paket klasörü taşındıysa simge ve kapak eski yolu gösterebilir: aynı adlı dosya paketin klasöründe aranır
+    fn fix_images(&self, mut i: Instance) -> Instance {
+        let dir = self.paths.instance_dir(&i.id);
+        let mut changed = false;
+        for slot in [&mut i.icon, &mut i.banner] {
+            let Some(p) = slot.as_ref().map(std::path::PathBuf::from) else { continue };
+            if p.is_file() {
+                continue;
+            }
+            let found = p.file_name().map(|n| dir.join(n)).filter(|c| c.is_file());
+            if let Some(c) = found {
+                *slot = Some(c.to_string_lossy().to_string());
+                changed = true;
+            }
+        }
+        if changed {
+            let _ = write_json_atomic(&self.meta_file(&i.id), &i);
+        }
+        i
     }
 
     pub fn save(&self, inst: &Instance) -> Result<()> {

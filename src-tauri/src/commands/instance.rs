@@ -150,3 +150,21 @@ pub fn rename_mode(state: State<'_, AppState>, id: String, mode_id: String, name
 pub fn delete_mode(state: State<'_, AppState>, id: String, mode_id: String) -> Result<()> {
     modes::delete(&state.paths.instance_dir(&id), &mode_id)
 }
+
+/// Bir paketin oyun ayarlarını (seçilen gruplar) diğer paketlere kopyalar. `to` boşsa bütün paketlere.
+/// Açık paketler atlanır (Minecraft kapanırken options.txt'yi yeniden yazar).
+#[tauri::command]
+pub fn copy_game_options(state: State<'_, AppState>, from: String, to: Vec<String>, groups: Vec<String>) -> Result<usize> {
+    let groups: Vec<String> = groups.into_iter().filter(|g| crate::sharedopts::GROUPS.contains(&g.as_str())).collect();
+    if groups.is_empty() {
+        return Ok(0);
+    }
+    let running = state.running.lock().keys().cloned().collect::<std::collections::HashSet<_>>();
+    let ids: Vec<String> = if to.is_empty() {
+        InstanceManager::new(&state.paths).list()?.into_iter().map(|i| i.id).collect()
+    } else {
+        to
+    };
+    let targets: Vec<std::path::PathBuf> = ids.iter().filter(|i| **i != from && !running.contains(*i)).map(|i| state.paths.instance_game_dir(i)).collect();
+    crate::sharedopts::copy(&state.paths, &groups, &state.paths.instance_game_dir(&from), &targets).map_err(Into::into)
+}

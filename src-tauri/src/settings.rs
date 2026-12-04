@@ -136,6 +136,10 @@ pub struct Settings {
     #[serde(default = "legacy_language")]
     pub language: String,
     pub accessibility: Accessibility,
+    /// Bütün paketlerde aynı tutulan oyun ayarı grupları: "keys", "mouse", "sound", "video", "language"
+    pub shared_options: Vec<String>,
+    /// Masaüstü bildirimleri (indirme bitti, oyun çöktü, paket güncellemesi)
+    pub notifications: bool,
 }
 
 fn legacy_language() -> String {
@@ -168,6 +172,8 @@ impl Default for Settings {
             music_in_game: true,
             language: String::new(),
             accessibility: Accessibility::default(),
+            shared_options: Vec::new(),
+            notifications: true,
         }
     }
 }

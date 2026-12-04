@@ -22,7 +22,7 @@ pub struct SecretStatus {
 
 impl Secrets {
     pub fn path(root: &Path) -> PathBuf {
-        root.join("secrets.json")
+        crate::paths::config_dir(root).join("secrets.json")
     }
 
     pub fn load(root: &Path) -> Self {
