@@ -18,3 +18,10 @@
 - Arayüz metinleri Türkçe yazılır; yeni metinlerin İngilizce/Almanca çevirisi `src/i18n/*.json` (launcher), `src-tauri/i18n/*.json` (Rust) ve companion çevirilerine eklenir.
 - Tasarım dili "Rota": düz yüzeyler, 1px çizgiler; amber yalnızca asıl eylem ve seçili durum. Launcher ve sitedeki gökyüzü arka planlarına dokunulmaz.
 - Commit ve sürüm notlarında model kimliği yazılmaz.
+
+## Ajan kullanımı
+
+- Zor işlerde (tasarım kararı, karmaşık hata, büyük değişiklik) önce `planner` ajanından (Opus) plan al; önemli değişikliklerden sonra gerekirse `reviewer` ile gözden geçir.
+- Basit okuma işlerini (dosya/kullanım arama, log tarama, dosya özetleme) `scout` ajanına (Haiku) ver.
+- Kod yazma ve düzenleme ana oturumda (Sonnet) yapılır; küçük değişikliklerde ajan çağırma.
+- Ajan tanımları `.claude/agents/` altında durur.
