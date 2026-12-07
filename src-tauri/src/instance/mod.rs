@@ -2,6 +2,7 @@
 
 pub mod loaders;
 pub mod modes;
+pub mod trash;
 
 use crate::error::{AppError, Result};
 use crate::paths::Paths;
@@ -224,14 +225,9 @@ impl<'a> InstanceManager<'a> {
         self.clone_instance(template_id, name, false)
     }
 
+    /// Paketi siler: dosyalar önce Çöp Kutusu'na taşınır (30 gün geri alınabilir)
     pub fn delete(&self, id: &str) -> Result<()> {
-        let dir = self.paths.instance_root(id);
-        if !dir.starts_with(self.paths.instances()) || dir == self.paths.instances() || id.is_empty() || id.contains("..") {
-            return Err(AppError::msg(crate::i18n::t("Geçersiz instance kimliği")));
-        }
-        std::fs::remove_dir_all(dir)?;
-        self.paths.unregister_folder(id);
-        Ok(())
+        self.move_to_trash(id)
     }
 
     /// Paketin adı değişince klasörünü de yeniden adlandırır (yalnızca yeni düzende; oyun kapalıyken çağrılır).

@@ -31,6 +31,7 @@ pub mod cloudbackup;
 pub mod home;
 pub mod shortcut;
 pub mod sharedopts;
+pub mod logshare;
 pub mod notify;
 
 use paths::Paths;
@@ -75,6 +76,11 @@ pub fn run() {
             livemods::set_app(app.handle());
             commands::invite::bind_deep_links(app.handle());
             commands::content::spawn_pack_update_check(app.handle().clone());
+            // Çöp Kutusu'nda 30 günü dolan paketleri kalıcı sil
+            let paths = app.state::<state::AppState>().paths.clone();
+            std::thread::spawn(move || {
+                instance::InstanceManager::new(&paths).trash_clean_expired();
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -101,6 +107,7 @@ pub fn run() {
             commands::settings::get_data_dir,
             commands::settings::cache_size,
             commands::settings::clear_cache,
+            commands::settings::storage_report,
             commands::settings::reset_settings,
             commands::window::set_window_effect,
             // sürümler
@@ -115,6 +122,9 @@ pub fn run() {
             commands::instance::make_template,
             commands::instance::create_from_template,
             commands::instance::delete_instance,
+            commands::instance::list_trash,
+            commands::instance::restore_trash,
+            commands::instance::purge_trash,
             commands::instance::instance_path,
             // java
             commands::java::list_java,
@@ -200,6 +210,14 @@ pub fn run() {
             commands::content::list_world_backups,
             commands::content::restore_world_backup,
             commands::content::list_logs,
+            commands::content::list_datapacks,
+            commands::content::add_datapack,
+            commands::content::remove_datapack,
+            commands::content::toggle_datapack,
+            commands::content::search_datapacks,
+            commands::content::install_datapack,
+            commands::content::share_log,
+            commands::content::export_debug_pack,
             commands::content::read_log,
             commands::content::list_files,
             commands::content::file_path,

@@ -4,6 +4,7 @@ import { Paintbrush, Pencil, Boxes, Clock, Copy, FileText, FolderOpen, Globe2, L
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
 import { useSettings } from "@/stores/settings";
+import { useContent } from "@/stores/content";
 import { useAccounts } from "@/stores/accounts";
 import { useAshi, useHuntRunning } from "@/stores/ashi";
 import { InstanceIcon } from "@/components/InstanceIcon";
@@ -67,6 +68,8 @@ export function InstancePage() {
     }
   };
 
+  const [repair, setRepair] = useState<{ busy: boolean; error?: boolean; text: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   if (!inst) return <p className="muted pad">{tx("Instance bulunamadı.")}</p>;
 
   const isRunning = running[id] !== undefined;
@@ -74,7 +77,6 @@ export function InstancePage() {
   const exit = lastExit[id];
   const locked = isRunning || isLaunching || hunting;
   // "Dosyaları onar": oyun dosyaları SHA1 ile doğrulanır, eksik/bozuk olanlar ve kayıp modlar yeniden iner
-  const [repair, setRepair] = useState<{ busy: boolean; error?: boolean; text: string } | null>(null);
   const runRepair = async () => {
     setRepair({ busy: true, text: tx("Dosyalar tek tek kontrol ediliyor; eksik ya da bozuk olanlar yeniden iniyor…") });
     try {
@@ -85,9 +87,20 @@ export function InstancePage() {
     }
   };
   const del = async () => {
-    if (await askConfirm(tx("\"{0}\" ve tüm dünyaları silinsin mi?", inst.name))) {
-      await remove(id);
+    if (deleting || !(await askConfirm(tx("\"{0}\" Çöp Kutusu'na taşınsın mı? Dünyaları dahil 30 gün içinde geri alabilirsin.", inst.name)))) return;
+    const name = inst.name;
+    setDeleting(true);
+    try {
+      // Önce kütüphaneye geç: liste yenilenince "bulunamadı" sayfası kısa süre görünmesin
       navigate("/library");
+      await remove(id);
+      useContent.getState().notify(tx("\"{0}\" Çöp Kutusu'na taşındı. Kütüphane'den geri alabilirsin.", name));
+    } catch (e) {
+      useContent.getState().notify(tx("\"{0}\" silinemedi: {1}", name, errorText(e)), "error");
+      await useInstances.getState().refresh();
+      navigate(`/instance/${id}`);
+    } finally {
+      setDeleting(false);
     }
   };
 

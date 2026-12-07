@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Archive, ArchiveRestore, ChevronRight, File, FileCog, FilePen, FileWarning, Folder, FolderOpen, Globe2, HardDrive, Loader2, Package, ScrollText, Share2, Terminal, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, File, FileCog, FilePen, FileWarning, Folder, FolderOpen, Globe2, HardDrive, Layers, Link2, Loader2, MonitorUp, Package, PackageOpen, Play, ScrollText, Share2, Terminal, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { api } from "@/lib/ipc";
 import { formatRelative, errorText } from "@/lib/format";
 import type { ExportReport, FileEntry, Instance, LogFile, World, WorldBackup } from "@/lib/types";
 import { EDITABLE, FileEditor } from "./FileEditor";
+import { DatapackModal } from "./DatapackModal";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
 import { PackSyncCard } from "@/components/features/PackSyncCard";
@@ -13,6 +14,8 @@ import { CloudBackupCard } from "@/components/features/CloudBackup";
 import { useSolver } from "@/stores/solver";
 import { AshiHead } from "@/components/AshiHead";
 import { useInstances } from "@/stores/instances";
+import { useContent } from "@/stores/content";
+import { useSettings } from "@/stores/settings";
 
 const fmtSize = (b: number) => (b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const fromUnix = (s: number | null) => (s ? new Date(s * 1000).toISOString() : null);
@@ -26,6 +29,18 @@ export function WorldsTab({ instanceId, locked }: { instanceId: string; locked: 
   const [backups, setBackups] = useState<WorldBackup[] | null>(null);
   const [showBackups, setShowBackups] = useState(false);
   const load = () => api.listWorlds(instanceId).then(setWorlds).catch(() => setWorlds([]));
+  const [packsOf, setPacksOf] = useState<string | null>(null);
+  const launch = useInstances((st) => st.launch);
+  const launching = useInstances((st) => !!st.launching[instanceId]);
+  const offlineName = useSettings((st) => st.offlineName);
+  const shortcut = async (w: World) => {
+    try {
+      const file = await api.createShortcut(instanceId, `world:${w.folder}`);
+      useContent.getState().notify(tx("Kısayol masaüstüne eklendi: {0}", file.split(/[\\/]/).pop() ?? file));
+    } catch (e) {
+      setMsg({ ok: false, text: errText(e) });
+    }
+  };
   const loadBackups = () => api.listWorldBackups(instanceId).then(setBackups).catch(() => setBackups([]));
   useEffect(() => { void load(); setShowBackups(false); setBackups(null); }, [instanceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -110,6 +125,9 @@ export function WorldsTab({ instanceId, locked }: { instanceId: string; locked: 
                 <strong className="truncate" style={{ display: "block" }}>{w.folder}</strong>
                 <span className="muted tiny">{formatRelative(fromUnix(w.lastPlayed))} · {fmtSize(w.size)}</span>
               </div>
+              <button className="btn btn-sm" disabled={locked || launching} title={locked ? tx("Oyun zaten açık") : tx("Bu dünyaya doğrudan gir")} onClick={() => void launch(instanceId, offlineName, `world:${w.folder}`)}><Play size={13} fill="currentColor" /> {tx("Gir")}</button>
+              <button className="icon-btn" title={tx("Veri paketleri")} onClick={() => setPacksOf(w.folder)}><Layers size={17} /></button>
+              <button className="icon-btn" title={tx("Masaüstüne kısayol")} onClick={() => void shortcut(w)}><MonitorUp size={17} /></button>
               <button className="icon-btn" title={tx("Yedekle")} disabled={busy === w.folder} onClick={() => void backup(w)}>{busy === w.folder ? <Loader2 size={17} className="spin" /> : <Archive size={17} />}</button>
               <button className="icon-btn" title={tx("Klasörü aç")} onClick={async () => api.openPath(await api.filePath(instanceId, `saves/${w.folder}`))}><FolderOpen size={17} /></button>
               <button className="icon-btn danger" title={tx("Sil")} disabled={locked} onClick={() => void remove(w)}><Trash2 size={17} /></button>
@@ -117,6 +135,7 @@ export function WorldsTab({ instanceId, locked }: { instanceId: string; locked: 
           ))}
         </div>
       )}
+      {packsOf && <DatapackModal instanceId={instanceId} world={packsOf} locked={locked} onClose={() => setPacksOf(null)} />}
     </div>
   );
 }
@@ -130,7 +149,34 @@ export function LogsTab({ instanceId, live }: { instanceId: string; live: { line
   const [text, setText] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const [sharing, setSharing] = useState<"share" | "pack" | null>(null);
   useEffect(() => void api.listLogs(instanceId).then(setFiles).catch(() => setFiles([])), [instanceId]);
+  const notify = useContent.getState().notify;
+  const share = async () => {
+    if (!(await askConfirm(tx("Bu log temizlenip mclo.gs sitesine yüklenir ve bağlantıyı bilen herkes görebilir. Kullanıcı klasörü yolu, oturum anahtarı ve e-posta adresleri silinir. Devam edilsin mi?"), { title: tx("Logu paylaş"), confirmLabel: tx("Yükle"), danger: false }))) return;
+    setSharing("share");
+    try {
+      const r = await api.shareLog(instanceId, sel === "live" ? null : sel, sel === "live" ? live.map((l) => l.line).join("\n") : null);
+      await navigator.clipboard.writeText(r.url).catch(() => {});
+      notify(tx("Log yüklendi, bağlantı kopyalandı: {0}", r.url));
+    } catch (e) {
+      notify(errText(e), "error");
+    } finally {
+      setSharing(null);
+    }
+  };
+  const pack = async () => {
+    setSharing("pack");
+    try {
+      const file = await api.exportDebugPack(instanceId);
+      notify(tx("Hata paketi masaüstüne kaydedildi: {0}", file.split(/[\\/]/).pop() ?? file));
+      void api.openPath(file, true);
+    } catch (e) {
+      notify(errText(e), "error");
+    } finally {
+      setSharing(null);
+    }
+  };
   useEffect(() => {
     if (sel === "live") return setText(null);
     setText(null);
@@ -168,6 +214,12 @@ export function LogsTab({ instanceId, live }: { instanceId: string; live: { line
             </button>
           )}
           {sel !== "live" && <button className="btn-link" onClick={async () => api.openPath(await api.filePath(instanceId, sel))}><FolderOpen size={16} /> {tx("Dosyayı aç")}</button>}
+          <button className="btn btn-ghost btn-sm" disabled={sharing !== null || (sel === "live" && live.length === 0)} onClick={() => void share()} title={tx("Logu temizleyip mclo.gs'ye yükler, bağlantıyı kopyalar")}>
+            {sharing === "share" ? <Loader2 size={14} className="spin" /> : <Link2 size={14} />} {tx("Paylaş")}
+          </button>
+          <button className="btn btn-ghost btn-sm" disabled={sharing !== null} onClick={() => void pack()} title={tx("Log, ayarlar ve mod listesini destek için tek zip yapar")}>
+            {sharing === "pack" ? <Loader2 size={14} className="spin" /> : <PackageOpen size={14} />} {tx("Hata paketi")}
+          </button>
         </div>
         <div className="console" ref={ref}>
           {sel !== "live" && text === null ? <Loader2 size={16} className="spin" /> : lines.length === 0 ? (

@@ -54,11 +54,41 @@ pub fn create_from_template(state: State<'_, AppState>, template_id: String, nam
 }
 
 #[tauri::command]
-pub fn delete_instance(state: State<'_, AppState>, id: String) -> Result<()> {
+pub async fn delete_instance(state: State<'_, AppState>, id: String) -> Result<()> {
     if state.running.lock().contains_key(&id) {
         return Err(AppError::msg(crate::i18n::t("Çalışan bir instance silinemez")));
     }
-    InstanceManager::new(&state.paths).delete(&id)
+    // Büyük klasörler arayüzü dondurmasın: silme arka plan iş parçacığında yapılır
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || InstanceManager::new(&paths).delete(&id))
+        .await
+        .map_err(|e| AppError::msg(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn list_trash(state: State<'_, AppState>) -> Result<Vec<crate::instance::trash::TrashItem>> {
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || InstanceManager::new(&paths).trash_list()).await.map_err(|e| AppError::msg(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn restore_trash(state: State<'_, AppState>, key: String) -> Result<Instance> {
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || InstanceManager::new(&paths).trash_restore(&key)).await.map_err(|e| AppError::msg(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn purge_trash(state: State<'_, AppState>, key: Option<String>) -> Result<()> {
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || {
+        let m = InstanceManager::new(&paths);
+        match key {
+            Some(k) => m.trash_purge(&k),
+            None => m.trash_empty(),
+        }
+    })
+    .await
+    .map_err(|e| AppError::msg(e.to_string()))?
 }
 
 #[tauri::command]

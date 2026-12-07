@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   Accessibility as AccessIcon, ArrowUpCircle, Check, Coffee, Cpu, Download, FolderOpen, Gamepad2, HardDrive, Info, KeyRound, Loader2,
   Palette, RefreshCw, RotateCcw, Search, Shield, SlidersHorizontal, Terminal, Trash2, Volume2, Wrench, X,
 } from "lucide-react";
-import type { GameDefaults, Hardware, JavaInstall } from "@/lib/types";
+import type { GameDefaults, Hardware, JavaInstall, StorageReport } from "@/lib/types";
 import { api, isTauri } from "@/lib/ipc";
 import { ACCENT_PRESETS } from "@/lib/theme";
 import { useSettings } from "@/stores/settings";
@@ -47,7 +47,7 @@ const INDEX: [Tab, string, string?][] = [
   ["java", tx("Java'yı otomatik kur")], ["java", tx("Varsayılan bellek"), "ram memory xmx"], ["java", tx("JVM argümanları"), "java flags"],
   ["baslatma", tx("Başlatma öncesi komut"), "pre-launch hook"], ["baslatma", tx("Oyun sonrası komut"), "post-exit hook"], ["baslatma", tx("Sarmalayıcı komut"), "wrapper gamemode prime-run mangohud"],
   ["performans", tx("Performans modu")], ["performans", tx("Optimizasyon modlarını kur"), "sodium lithium"], ["performans", tx("Grafikleri hafiflet")],
-  ["indirme", tx("Aynı anda indirme")], ["indirme", tx("İndirme önbelleği"), "cache"],
+  ["indirme", tx("Aynı anda indirme")], ["indirme", tx("İndirme önbelleği"), "cache"], ["indirme", tx("Depolama"), "disk boyut storage yer çöp"],
   ["gizlilik", tx("Launcher kilidi"), "şifre password"],
   ["guncelleme", tx("Otomatik indir"), "update"], ["gelismis", tx("Veri klasörü")], ["gelismis", tx("Discord uygulama kimliği")], ["gelismis", tx("Ayarları sıfırla"), "reset"],
 ];
@@ -491,7 +491,68 @@ function DownloadsTab() {
           </button>
         </Row>
       </Group>
+      <StorageGroup onChanged={load} />
     </>
+  );
+}
+
+const AREA_LABEL: Record<string, [string, string]> = {
+  packs: ["Paketler", "Modlar, dünyalar ve ayarlar"],
+  game: ["Oyun dosyaları", "Minecraft sürümleri, kütüphaneler ve varlıklar; paketler paylaşır"],
+  java: ["Java", "İndirilen Java sürümleri"],
+  backups: ["Yedekler", "Dünya yedekleri ve geri dönüş noktaları"],
+  skins: ["Skinler", "Kayıtlı skinler"],
+  cache: ["Önbellek", "Geçici indirmeler; silinirse yeniden iner"],
+  trash: ["Çöp Kutusu", "Silinen paketler 30 gün saklanır"],
+};
+
+/** Veri klasörünün dökümü: hangi paket ve klasör ne kadar yer kaplıyor */
+function StorageGroup({ onChanged }: { onChanged: () => void }) {
+  const navigate = useNavigate();
+  const [rep, setRep] = useState<StorageReport | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const load = () => { if (isTauri()) api.storageReport().then(setRep).catch(() => setRep(null)); };
+  useEffect(load, []);
+  const fmt = (b: number) => (b > 1073741824 ? `${(b / 1073741824).toFixed(2)} GB` : `${(b / 1048576).toFixed(1)} MB`);
+  const act = async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    try { await fn(); } finally { setBusy(null); load(); onChanged(); }
+  };
+  const emptyTrash = async () => {
+    if (await askConfirm(tx("Çöp Kutusu'ndaki tüm paketler kalıcı olarak silinsin mi? Bu geri alınamaz."), { confirmLabel: tx("Kalıcı sil") })) await act("trash", () => api.purgeTrash(null));
+  };
+  const shades = ["1", ".78", ".6", ".46", ".34", ".24", ".16"];
+  return (
+    <Group>
+      <Row title={tx("Depolama")} desc={rep ? tx("Toplam {0}", fmt(rep.total)) : tx("Hesaplanıyor…")}>
+        <button className="btn btn-ghost btn-sm" onClick={load}><RefreshCw size={14} /> {tx("Yenile")}</button>
+      </Row>
+      {rep && rep.total > 0 && (
+        <div className="stor-bar" role="img" aria-label={tx("Depolama dağılımı")}>
+          {rep.areas.map((a, i) => a.size > 0 && <i key={a.key} style={{ flexGrow: a.size, opacity: shades[i] }} title={`${tx(AREA_LABEL[a.key]?.[0] ?? a.key)} · ${fmt(a.size)}`} />)}
+        </div>
+      )}
+      {rep?.areas.map((a, i) => (
+        <Row key={a.key} title={tx(AREA_LABEL[a.key]?.[0] ?? a.key)} desc={`${fmt(a.size)} · ${tx(AREA_LABEL[a.key]?.[1] ?? "")}`}>
+          <span className="stor-dot" style={{ opacity: shades[i] }} />
+          {a.key === "cache" && <button className="btn btn-ghost btn-sm" disabled={busy !== null || a.size === 0} onClick={() => void act("cache", () => api.clearCache())}>{busy === "cache" ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />} {tx("Temizle")}</button>}
+          {a.key === "trash" && <button className="btn btn-ghost btn-sm" disabled={busy !== null || a.size === 0} onClick={() => void emptyTrash()}>{busy === "trash" ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />} {tx("Boşalt")}</button>}
+          <button className="btn btn-ghost btn-sm" onClick={() => void api.openPath(a.path)}><FolderOpen size={14} /> {tx("Aç")}</button>
+        </Row>
+      ))}
+      {rep && rep.packs.length > 0 && (
+        <>
+          <Row title={tx("Paketler boyuta göre")} desc={tx("En çok yer kaplayandan başlayarak")} />
+          {(all ? rep.packs : rep.packs.slice(0, 6)).map((p) => (
+            <Row key={p.id} title={p.name} desc={fmt(p.size)}>
+              <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/instance/${p.id}`)}>{tx("Aç")}</button>
+            </Row>
+          ))}
+          {rep.packs.length > 6 && <Row title="" desc=""><button className="btn-link" onClick={() => setAll(!all)}>{all ? tx("Daha az göster") : tx("Hepsini göster ({0})", rep.packs.length)}</button></Row>}
+        </>
+      )}
+    </Group>
   );
 }
 

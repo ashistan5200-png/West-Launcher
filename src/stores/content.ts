@@ -24,6 +24,8 @@ interface ContentState {
   /** Mod/shader/RP → seçili instance'a; modpack → yeni instance */
   install: (hit: ContentHit, instanceId: string | null) => Promise<void>;
   dismissToast: (id: number) => void;
+  /** Her yerden kısa bildirim göster (sağ alttaki dock) */
+  notify: (text: string, tone?: Toast["tone"]) => void;
 }
 
 let toastId = 0;
@@ -39,6 +41,12 @@ export const useContent = create<ContentState>((set, get) => ({
   installing: {},
   installed: {},
   toasts: [],
+
+  notify: (text, tone = "ok") => {
+    const t: Toast = { id: ++toastId, text, tone };
+    set((s) => ({ toasts: [...s.toasts.slice(-2), t] }));
+    window.setTimeout(() => get().dismissToast(t.id), tone === "error" ? 9000 : 5000);
+  },
 
   loadInstalled: async (instanceId) => {
     const items = await api.installedContent(instanceId).catch(() => []);

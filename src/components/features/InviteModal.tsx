@@ -28,14 +28,14 @@ export function InviteHost() {
   }, []);
   // Masaüstü kısayolu: westclient://oyna/<id>
   useEffect(() => {
-    const play = (id: string | null) => {
-      if (!id) return;
+    const play = (link: { id: string; join: string | null } | null) => {
+      if (!link) return;
       const st = useInstances.getState();
-      if (st.running[id] !== undefined || st.launching[id]) return;
-      void st.launch(id, useSettings.getState().offlineName);
+      if (st.running[link.id] !== undefined || st.launching[link.id]) return;
+      void st.launch(link.id, useSettings.getState().offlineName, link.join ?? undefined);
     };
     void api.takePendingPlay().then(play).catch(() => {});
-    const un = listen<string>("west-play", (e) => {
+    const un = listen<{ id: string; join: string | null }>("west-play", (e) => {
       void api.takePendingPlay().catch(() => {});
       play(e.payload);
     });

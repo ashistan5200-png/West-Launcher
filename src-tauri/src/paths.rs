@@ -15,6 +15,7 @@ pub const DIR_JAVA: &str = "Java";
 pub const DIR_GAME: &str = "Oyun";
 pub const DIR_CACHE: &str = "Onbellek";
 pub const DIR_CONFIG: &str = "Ayarlar";
+pub const DIR_TRASH: &str = "Çöp Kutusu";
 
 /// Ayar dosyalarının klasörü
 pub fn config_dir(root: &Path) -> PathBuf {
@@ -165,6 +166,8 @@ impl Paths {
     pub fn instances(&self) -> PathBuf { self.root.join(DIR_PACKS) }
     pub fn java_runtimes(&self) -> PathBuf { self.root.join(DIR_JAVA) }
     pub fn backups(&self) -> PathBuf { self.root.join(DIR_BACKUPS) }
+    /// Silinen paketler 30 gün burada bekler
+    pub fn trash(&self) -> PathBuf { self.root.join(DIR_TRASH) }
     /// İndirilen geçici dosyalar; silinse de bir şey kaybolmaz. Kurucular buradan çalıştığı için ASCII.
     pub fn cache(&self) -> PathBuf { self.root.join(DIR_CACHE) }
     pub fn tmp(&self) -> PathBuf { self.cache().join("tmp") }

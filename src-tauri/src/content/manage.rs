@@ -624,9 +624,7 @@ pub struct World {
     pub icon: Option<String>,
 }
 
-fn dir_size(p: &Path) -> u64 {
-    walkdir::WalkDir::new(p).into_iter().flatten().filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum()
-}
+use crate::util::dir_size;
 
 pub fn worlds(game_dir: &Path) -> Vec<World> {
     let mut out: Vec<World> = std::fs::read_dir(game_dir.join("saves"))

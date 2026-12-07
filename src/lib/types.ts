@@ -632,3 +632,7 @@ export interface HomeSummary { worlds: RecentWorld[]; servers: SavedServer[]; we
 
 /** Modpack'in yeni sürümü */
 export interface PackUpdate { current: string; latest: string; available: boolean }
+
+export interface TrashItem { key: string; name: string; mcVersion: string; loader: string; deletedAt: number; daysLeft: number; size: number }
+export interface StorageReport { total: number; packs: { id: string; name: string; size: number }[]; areas: { key: string; size: number; path: string }[] }
+export interface DataPack { file: string; name: string; enabled: boolean; dir: boolean; size: number; description: string | null }

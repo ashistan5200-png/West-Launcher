@@ -45,6 +45,60 @@ pub async fn cache_size(state: State<'_, AppState>) -> Result<u64> {
     .unwrap_or(0))
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackSize {
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageArea {
+    pub key: String,
+    pub size: u64,
+    pub path: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageReport {
+    pub total: u64,
+    pub packs: Vec<PackSize>,
+    pub areas: Vec<StorageArea>,
+}
+
+/// Veri klasörünün dökümü: paket başına boyut ve ortak klasörler (oyun dosyaları, Java, yedekler, önbellek, çöp)
+#[tauri::command]
+pub async fn storage_report(state: State<'_, AppState>) -> Result<StorageReport> {
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || {
+        use crate::util::dir_size;
+        let mut packs: Vec<PackSize> = crate::instance::InstanceManager::new(&paths)
+            .list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|i| PackSize { size: dir_size(&paths.instance_root(&i.id)), id: i.id, name: i.name })
+            .collect();
+        packs.sort_by_key(|p| std::cmp::Reverse(p.size));
+        let area = |key: &str, path: std::path::PathBuf, size: u64| StorageArea { key: key.into(), size, path: path.display().to_string() };
+        let areas = vec![
+            area("packs", paths.instances(), packs.iter().map(|p| p.size).sum()),
+            area("game", paths.meta(), dir_size(&paths.meta())),
+            area("java", paths.java_runtimes(), dir_size(&paths.java_runtimes())),
+            area("backups", paths.backups(), dir_size(&paths.backups())),
+            area("skins", paths.root.join(crate::paths::DIR_SKINS), dir_size(&paths.root.join(crate::paths::DIR_SKINS))),
+            area("cache", paths.cache(), dir_size(&paths.cache())),
+            area("trash", paths.trash(), dir_size(&paths.trash())),
+        ];
+        let total = areas.iter().map(|a| a.size).sum();
+        StorageReport { total, packs, areas }
+    })
+    .await
+    .map_err(|e| crate::error::AppError::msg(e.to_string()))
+}
+
 /// İndirme önbelleğini temizler (sürüm listeleri, geçici indirmeler); oyun dosyaları ve instance'lar etkilenmez
 #[tauri::command]
 pub async fn clear_cache(state: State<'_, AppState>) -> Result<()> {

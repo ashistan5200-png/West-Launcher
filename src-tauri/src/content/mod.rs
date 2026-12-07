@@ -2,6 +2,7 @@
 //! bağımlılık çözümü ve modpack kurulumu. Tauri'den bağımsızdır.
 
 pub mod curseforge;
+pub mod datapacks;
 pub mod install;
 pub mod modpack;
 pub mod manage;
@@ -135,8 +136,15 @@ pub fn merge(modrinth: Vec<ContentHit>, curseforge: Vec<ContentHit>) -> Vec<Cont
     out
 }
 
-/// Keşfet araması: yalnızca Modrinth (CurseForge kaldırıldı).
-pub async fn search(http: &crate::core::http::Http, _cf_key: Option<&str>, q: &SearchQuery) -> Result<SearchResult> {
+/// Keşfet araması: varsayılan Modrinth; `sources: ["curseforge"]` ve API anahtarı varsa CurseForge.
+pub async fn search(http: &crate::core::http::Http, cf_key: Option<&str>, q: &SearchQuery) -> Result<SearchResult> {
+    if q.sources.as_deref() == Some(&[Source::Curseforge]) {
+        let key = cf_key.map(str::trim).filter(|k| !k.is_empty()).ok_or_else(|| {
+            crate::error::AppError::msg(crate::i18n::t("CurseForge API anahtarı girilmemiş. Ayarlar > İndirmeler ve depolama bölümünden ekleyebilirsin."))
+        })?;
+        let (hits, total) = curseforge::search(http, key, q).await?;
+        return Ok(SearchResult { hits, total, notices: vec![] });
+    }
     let (hits, total) = modrinth::search(http, q).await?;
     Ok(SearchResult { hits, total, notices: vec![] })
 }

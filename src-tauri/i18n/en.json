@@ -351,5 +351,12 @@
  "Geçersiz yedek": "Invalid backup",
  "Yedek okunamadı": "Couldn't read the backup",
  "yedek": "backup",
- "Yedekte dünya bulunamadı": "No world found in the backup"
+ "Yedekte dünya bulunamadı": "No world found in the backup",
+ "Paket klasörü taşınamadı; başka bir program içindeki bir dosyayı kullanıyor olabilir ({0})": "Could not move the pack folder; another program may be using a file in it ({0})",
+ "Paylaşılacak log boş.": "There is no log to share.",
+ "Log yüklenemedi.": "Could not upload the log.",
+ "CurseForge API anahtarı girilmemiş. Ayarlar > İndirmeler ve depolama bölümünden ekleyebilirsin.": "No CurseForge API key set. You can add one under Settings > Downloads and storage.",
+ "Bu bir veri paketi değil: pack.mcmeta bulunamadı.": "This is not a data pack: pack.mcmeta not found.",
+ "\"{0}\" zaten ekli.": "\"{0}\" is already added.",
+ "Bu sürümde indirilecek dosya yok.": "This version has no file to download."
 }

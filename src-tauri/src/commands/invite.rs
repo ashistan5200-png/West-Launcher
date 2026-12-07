@@ -1,5 +1,5 @@
 //! "Birlikte oyna" davetleri: westclient://katil/KOD bağlantıları ve kurulum
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::instance::Instance;
 use crate::invite::{self, InviteInfo};
 use crate::state::AppState;
@@ -21,9 +21,9 @@ fn focus(app: &AppHandle) {
 }
 
 fn handle(app: &AppHandle, url: &str) {
-    if let Some(id) = crate::shortcut::id_from_url(url) {
-        *app.state::<AppState>().pending_play.lock() = Some(id.clone());
-        let _ = app.emit(EV_PLAY, id);
+    if let Some(link) = crate::shortcut::parse(url) {
+        *app.state::<AppState>().pending_play.lock() = Some(link.clone());
+        let _ = app.emit(EV_PLAY, link);
         focus(app);
         return;
     }
@@ -60,15 +60,18 @@ pub fn take_pending_invite(state: State<'_, AppState>) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn take_pending_play(state: State<'_, AppState>) -> Option<String> {
+pub fn take_pending_play(state: State<'_, AppState>) -> Option<crate::shortcut::PlayLink> {
     state.pending_play.lock().take()
 }
 
-/// Paket için masaüstü kısayolu oluşturur; dosya yolunu döndürür
+/// Paket (ya da paketteki bir dünya/sunucu) için masaüstü kısayolu oluşturur; dosya yolunu döndürür
 #[tauri::command]
-pub fn create_shortcut(state: State<'_, AppState>, instance_id: String) -> Result<String> {
+pub fn create_shortcut(state: State<'_, AppState>, instance_id: String, join: Option<String>) -> Result<String> {
+    if join.as_deref().is_some_and(|j| !crate::shortcut::valid_join(j)) {
+        return Err(AppError::msg(crate::i18n::t("Geçersiz istek")));
+    }
     let inst = crate::instance::InstanceManager::new(&state.paths).get(&instance_id)?;
-    Ok(crate::shortcut::create(&inst)?.to_string_lossy().to_string())
+    Ok(crate::shortcut::create(&inst, join.as_deref())?.to_string_lossy().to_string())
 }
 
 #[tauri::command]

@@ -52,7 +52,7 @@ pub struct AppState {
     /// Launcher açılırken gelen westclient://katil/KOD bağlantısı (arayüz hazır olunca alınır)
     pub pending_invite: Mutex<Option<String>>,
     /// westclient://oyna/<id> (masaüstü kısayolu) ile başlatılacak paket
-    pub pending_play: Mutex<Option<String>>,
+    pub pending_play: Mutex<Option<crate::shortcut::PlayLink>>,
 }
 
 impl AppState {

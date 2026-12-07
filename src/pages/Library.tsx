@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, Clock, CloudDownload, Import, PackageOpen, LayoutGrid, Link2, List, Loader2, Play, Plus, Search, Square, } from "lucide-react";
+import { ChevronDown, Clock, CloudDownload, Import, PackageOpen, LayoutGrid, Link2, List, Loader2, Play, Plus, Search, Square, Trash2 } from "lucide-react";
 import { useOnboarding } from "@/stores/onboarding";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
@@ -14,6 +14,7 @@ import { LOADER_LABEL, formatDuration, formatRelative } from "@/lib/format";
 import { tx } from "@/lib/i18n";
 import { api, isTauri } from "@/lib/ipc";
 import { errorText } from "@/lib/format";
+import { TrashModal } from "@/components/TrashModal";
 import { JoinPackModal } from "@/components/features/JoinPackModal";
 import { CloudRestoreModal } from "@/components/features/CloudBackup";
 
@@ -42,6 +43,7 @@ export function LibraryPage() {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [join, setJoin] = useState(false);
   const [cloud, setCloud] = useState(false);
+  const [trash, setTrash] = useState(false);
   // .mrpack / CurseForge .zip dosyasını pencereye bırak → modpack olarak kütüphaneye
   const [dragging, setDragging] = useState(false);
   const [dropMsg, setDropMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -121,6 +123,7 @@ export function LibraryPage() {
           </button>
           <button className="btn btn-ghost btn-sm" onClick={() => setJoin(true)} title={tx("Arkadaşının senkron kodundan paket kur")}><Link2 size={15} /> {tx("Kodla ekle")}</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setCloud(true)} title={tx("West hesabındaki paket ve dünya yedeklerini bu bilgisayara al")}><CloudDownload size={15} /> {tx("Buluttan geri yükle")}</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setTrash(true)} title={tx("Sildiğin paketler 30 gün burada saklanır")}><Trash2 size={15} /> {tx("Çöp Kutusu")}</button>
           <button className="btn btn-primary btn-sm" onClick={() => setParams({ new: "1" })}><Plus size={15} /> {tx("Yeni instance")}</button>
         </div>
       </header>
@@ -176,6 +179,7 @@ export function LibraryPage() {
       <CreateInstanceModal open={params.get("new") === "1"} onClose={() => setParams({})} onCreated={(id) => navigate(`/instance/${id}`)} />
       {join && <JoinPackModal onClose={() => setJoin(false)} />}
       {cloud && <CloudRestoreModal onClose={() => setCloud(false)} />}
+      {trash && <TrashModal onClose={() => setTrash(false)} />}
       {dragging && <div className="drop-overlay"><PackageOpen size={34} /><strong>{tx("Bırak, modpack olarak ekleyelim")}</strong><span className="muted small">{tx(".mrpack · CurseForge .zip")}</span></div>}
       {dropMsg && <div className={clsx("lib-drop-msg", !dropMsg.ok && "bad")} onClick={() => setDropMsg(null)}>{dropMsg.text}</div>}
     </div>

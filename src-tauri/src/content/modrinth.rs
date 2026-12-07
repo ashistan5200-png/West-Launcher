@@ -33,10 +33,41 @@ pub struct Tags {
     pub game_versions: Vec<GameVersion>,
 }
 
-/// Keşfet filtreleri için Modrinth kategori ve sürüm listeleri (diskte önbelleklenir).
+/// Etiket listeleri nadiren değişir: bir günden yeni önbellek ağa hiç sorulmadan kullanılır
+const TAGS_FRESH_SECS: u64 = 24 * 3600;
+
+async fn fetch_tag_file(http: &Http, url: &str, file: &std::path::Path) -> Result<Vec<u8>> {
+    let bytes = http.client.get(url).timeout(std::time::Duration::from_secs(8)).send().await?.error_for_status()?.bytes().await?;
+    if let Some(dir) = file.parent() {
+        let _ = tokio::fs::create_dir_all(dir).await;
+    }
+    let _ = tokio::fs::write(file, &bytes).await;
+    Ok(bytes.to_vec())
+}
+
+/// Önbellek varsa hemen onu verir (bir günden eskiyse arka planda tazeler); yoksa kısa zaman aşımıyla indirir.
+async fn cached_tags<T: serde::de::DeserializeOwned>(http: &Http, url: String, file: std::path::PathBuf) -> Result<T> {
+    let age = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|d| d.as_secs());
+    if let (Some(age), Ok(bytes)) = (age, std::fs::read(&file)) {
+        if let Ok(v) = serde_json::from_slice::<T>(&bytes) {
+            if age > TAGS_FRESH_SECS {
+                let http = http.clone();
+                tokio::spawn(async move {
+                    let _ = fetch_tag_file(&http, &url, &file).await;
+                });
+            }
+            return Ok(v);
+        }
+    }
+    Ok(serde_json::from_slice(&fetch_tag_file(http, &url, &file).await?)?)
+}
+
+/// Keşfet filtreleri için Modrinth kategori ve sürüm listeleri (diskte önbelleklenir, iki istek birlikte).
 pub async fn tags(http: &Http, cache: &std::path::Path) -> Result<Tags> {
-    let categories: Vec<Category> = http.json_cached(&format!("{API}/tag/category"), &cache.join("modrinth-categories.json"), None).await?;
-    let game_versions: Vec<GameVersion> = http.json_cached(&format!("{API}/tag/game_version"), &cache.join("modrinth-game-versions.json"), None).await?;
+    let (categories, game_versions) = tokio::try_join!(
+        cached_tags::<Vec<Category>>(http, format!("{API}/tag/category"), cache.join("modrinth-categories.json")),
+        cached_tags::<Vec<GameVersion>>(http, format!("{API}/tag/game_version"), cache.join("modrinth-game-versions.json")),
+    )?;
     Ok(Tags { categories, game_versions })
 }
 
@@ -89,7 +120,12 @@ struct Hit {
 }
 
 pub async fn search(http: &Http, q: &SearchQuery) -> Result<(Vec<ContentHit>, u64)> {
-    let mut facets: Vec<Vec<String>> = vec![vec![format!("project_type:{}", project_type(q.kind.unwrap_or(Kind::Mod)))]];
+    search_type(http, project_type(q.kind.unwrap_or(Kind::Mod)), q).await
+}
+
+/// Modrinth proje türüne göre arama ("mod", "datapack" …)
+pub async fn search_type(http: &Http, pt: &str, q: &SearchQuery) -> Result<(Vec<ContentHit>, u64)> {
+    let mut facets: Vec<Vec<String>> = vec![vec![format!("project_type:{pt}")]];
     if let Some(v) = q.game_version.as_deref().filter(|v| !v.is_empty()) {
         facets.push(vec![format!("versions:{v}")]);
     }

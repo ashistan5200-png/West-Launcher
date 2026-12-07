@@ -281,6 +281,71 @@ pub async fn read_log(state: State<'_, AppState>, instance_id: String, path: Str
     blocking(move || manage::read_log(&g, &path)).await
 }
 
+/// Logu (dosya ya da canlı konsol metni) temizleyip mclo.gs'ye yükler, bağlantıyı döndürür
+#[tauri::command]
+pub async fn share_log(state: State<'_, AppState>, instance_id: String, path: Option<String>, text: Option<String>) -> Result<crate::logshare::Shared> {
+    let body = match (path, text) {
+        (Some(p), _) => {
+            let g = state.paths.instance_game_dir(&instance_id);
+            blocking(move || manage::read_log(&g, &p)).await?
+        }
+        (None, Some(t)) => t,
+        _ => return Err(AppError::msg(crate::i18n::t("Paylaşılacak log boş."))),
+    };
+    crate::logshare::upload(&state.http, &body).await
+}
+
+/// Destek için log, ayar ve mod listesini tek zip'e koyar (masaüstüne); dosya yolunu döndürür
+#[tauri::command]
+pub async fn export_debug_pack(state: State<'_, AppState>, app: tauri::AppHandle, instance_id: String) -> Result<String> {
+    let paths = state.paths.clone();
+    let version = app.package_info().version.to_string();
+    blocking(move || {
+        let inst = crate::instance::InstanceManager::new(&paths).get(&instance_id)?;
+        Ok(crate::logshare::debug_pack(&paths, &inst, &version)?.display().to_string())
+    })
+    .await
+}
+
+// ───────── Veri paketleri ─────────
+
+#[tauri::command]
+pub async fn list_datapacks(state: State<'_, AppState>, instance_id: String, world: String) -> Result<Vec<content::datapacks::DataPack>> {
+    let g = state.paths.instance_game_dir(&instance_id);
+    blocking(move || content::datapacks::list(&g, &world)).await
+}
+
+#[tauri::command]
+pub async fn add_datapack(state: State<'_, AppState>, instance_id: String, world: String, path: String) -> Result<String> {
+    let g = state.paths.instance_game_dir(&instance_id);
+    blocking(move || content::datapacks::add(&g, &world, std::path::Path::new(&path))).await
+}
+
+#[tauri::command]
+pub async fn remove_datapack(state: State<'_, AppState>, instance_id: String, world: String, file: String) -> Result<()> {
+    let g = state.paths.instance_game_dir(&instance_id);
+    blocking(move || content::datapacks::remove(&g, &world, &file)).await
+}
+
+#[tauri::command]
+pub async fn toggle_datapack(state: State<'_, AppState>, instance_id: String, world: String, file: String, enabled: bool) -> Result<()> {
+    let g = state.paths.instance_game_dir(&instance_id);
+    blocking(move || content::datapacks::set_enabled(&g, &world, &file, enabled)).await
+}
+
+#[tauri::command]
+pub async fn search_datapacks(state: State<'_, AppState>, instance_id: String, query: String) -> Result<Vec<content::ContentHit>> {
+    let inst = InstanceManager::new(&state.paths).get(&instance_id)?;
+    content::datapacks::search(&state.http, &query, &inst.mc_version).await
+}
+
+#[tauri::command]
+pub async fn install_datapack(state: State<'_, AppState>, instance_id: String, world: String, project_id: String) -> Result<String> {
+    let inst = InstanceManager::new(&state.paths).get(&instance_id)?;
+    let g = state.paths.instance_game_dir(&instance_id);
+    content::datapacks::install(&state.http, &g, &world, &project_id, &inst.mc_version).await
+}
+
 #[tauri::command]
 pub fn list_files(state: State<'_, AppState>, instance_id: String, path: String) -> Result<Vec<FileEntry>> {
     manage::list_dir(&state.paths.instance_game_dir(&instance_id), &path)

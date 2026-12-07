@@ -63,6 +63,9 @@ const versionRange = (v: string[] | undefined) => {
 };
 
 
+/** Etiketler oturum boyunca bellekte kalır: Keşfet'e her dönüşte yeniden beklenmez */
+let tagsMemo: ContentTags | null = null;
+
 export function BrowsePage() {
   const [params, setParams] = useSearchParams();
   const allInstances = useInstances((s) => s.instances);
@@ -70,7 +73,13 @@ export function BrowsePage() {
   const fromInstance = instances.find((i) => i.id === params.get("instance")) ?? null;
 
   // Vanilla instance'a mod kurulamaz → doğrudan resource pack'lerle başla
-  const kind = (params.get("kind") as ContentKind) || (fromInstance?.loader.kind === "vanilla" ? "resourcepack" : "mod");
+  // CurseForge sekmesi yalnızca Ayarlar'da CurseForge API anahtarı girilmişse görünür
+  const [hasCf, setHasCf] = useState(false);
+  useEffect(() => {
+    if (isTauri()) api.secretStatus().then((s) => setHasCf(!!s.curseforge)).catch(() => setHasCf(false));
+  }, []);
+  const cfTab = hasCf && params.get("source") === "curseforge" && fromInstance?.loader.kind !== "vanilla";
+  const kind: ContentKind = cfTab ? "mod" : (params.get("kind") as ContentKind) || (fromInstance?.loader.kind === "vanilla" ? "resourcepack" : "mod");
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [freeVersion, setVersion] = useState<string>("");
   const [freeLoader, setLoader] = useState<string>("");
@@ -82,7 +91,7 @@ export function BrowsePage() {
   const [cats, setCats] = useState<string[]>([]);
   const [sort, setSort] = useState<NonNullable<SearchQuery["sort"]>>("relevance");
   const [snapshots, setSnapshots] = useState(false);
-  const [tags, setTags] = useState<ContentTags | null>(null);
+  const [tags, setTags] = useState<ContentTags | null>(tagsMemo);
   const [hits, setHits] = useState<ContentHit[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -119,18 +128,19 @@ export function BrowsePage() {
   };
 
   useEffect(() => {
-    if (isTauri()) api.contentTags().then(setTags).catch(() => {});
+    if (isTauri()) api.contentTags().then((t) => { tagsMemo = t; setTags(t); }).catch(() => {});
   }, []);
   useEffect(() => setCats([]), [kind]);
   const loadInstalled = useContent((s) => s.loadInstalled);
   useEffect(() => { if (fromInstance) void loadInstalled(fromInstance.id); }, [fromInstance?.id, loadInstalled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const categoryGroups = useMemo(() => {
+    if (cfTab) return []; // CurseForge'un kategorileri Modrinth'ten farklı; yalnızca sürüm ve yükleyici süzülür
     const list = (tags?.categories ?? []).filter((c) => c.projectType === kind && !LOADERS.includes(c.name as never));
     const groups = new Map<string, string[]>();
     for (const c of list) groups.set(c.header, [...(groups.get(c.header) ?? []), c.name]);
     return [...groups.entries()];
-  }, [tags, kind]);
+  }, [tags, kind, cfTab]);
   const versions = useMemo(
     () => (tags?.gameVersions ?? []).filter((v) => snapshots || v.versionType === "release").map((v) => v.version),
     [tags, snapshots],
@@ -144,11 +154,11 @@ export function BrowsePage() {
       loader: kind === "mod" || kind === "modpack" ? loader || null : null,
       sort,
       limit: PAGE,
-      sources: ["modrinth"],
-      categories: cats.length ? cats : null,
-      environment: kind === "mod" && env !== "all" ? env : null,
+      sources: [cfTab ? "curseforge" : "modrinth"],
+      categories: !cfTab && cats.length ? cats : null,
+      environment: !cfTab && kind === "mod" && env !== "all" ? env : null,
     }),
-    [query, kind, version, loader, sort, cats, env],
+    [query, kind, version, loader, sort, cats, env, cfTab],
   );
 
   // Filtre değişince ilk sayfaya dön
@@ -228,7 +238,7 @@ export function BrowsePage() {
           </section>
         )}
 
-        {kind === "mod" && (
+        {kind === "mod" && !cfTab && (
           <section className="bf-sec">
             <h4>{tx("Çalıştığı yer")}</h4>
             <div className="bf-env">
@@ -254,7 +264,7 @@ export function BrowsePage() {
             </div>
           </section>
         ))}
-        {!tags && <p className="muted tiny"><Loader2 size={12} className="spin" /> {tx("Kategoriler yükleniyor…")}</p>}
+        {!tags && !cfTab && <p className="muted tiny"><Loader2 size={12} className="spin" /> {tx("Kategoriler yükleniyor…")}</p>}
       </aside>
 
       <div className="bmain" ref={topRef}>
@@ -272,8 +282,11 @@ export function BrowsePage() {
 
         <nav className="pill-tabs">
           {KINDS.filter((k) => !fromInstance || (k.id !== "modpack" && !(k.id === "mod" && fromInstance.loader.kind === "vanilla"))).map((k) => (
-            <button key={k.id} className={clsx("pill-tab", kind === k.id && "on")} onClick={() => setParams({ kind: k.id, ...(fromInstance ? { instance: fromInstance.id } : {}) })}>{k.label}</button>
+            <button key={k.id} className={clsx("pill-tab", !cfTab && kind === k.id && "on")} onClick={() => setParams({ kind: k.id, ...(fromInstance ? { instance: fromInstance.id } : {}) })}>{k.label}</button>
           ))}
+          {hasCf && fromInstance?.loader.kind !== "vanilla" && (
+            <button className={clsx("pill-tab", cfTab && "on")} onClick={() => setParams({ source: "curseforge", kind: "mod", ...(fromInstance ? { instance: fromInstance.id } : {}) })}>{tx("CurseForge Modları")}</button>
+          )}
         </nav>
 
         <div className="bmeta muted small">
@@ -290,7 +303,7 @@ export function BrowsePage() {
         )}
 
         <div className={`bresults ${loading && hits.length ? "dim" : ""}`}>
-          {hits.map((h) => <ResultCard key={h.id} hit={h} instances={instances} preferred={fromInstance} direct={!!fromInstance} onOpen={() => setDetail(h)} />)}
+          {hits.map((h) => <ResultCard key={h.id} hit={h} instances={instances} preferred={fromInstance} direct={!!fromInstance} onOpen={() => (h.source === "curseforge" ? void openUrl(h.url) : setDetail(h))} />)}
         </div>
 
         {loading && hits.length === 0 && <div className="center pad muted"><Loader2 className="spin" size={18} /></div>}

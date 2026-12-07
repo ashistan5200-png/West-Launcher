@@ -115,3 +115,8 @@ pub fn os_arch() -> &'static str {
 pub fn classpath_separator() -> &'static str {
     if cfg!(windows) { ";" } else { ":" }
 }
+
+/// Klasördeki dosyaların toplam boyutu (bayt)
+pub fn dir_size(p: &std::path::Path) -> u64 {
+    walkdir::WalkDir::new(p).into_iter().flatten().filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum()
+}

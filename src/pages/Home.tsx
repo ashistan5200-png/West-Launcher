@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
-  ArrowRight, Compass, Download, Eye, EyeOff, FolderInput, Gauge, Globe2, Loader2, Play, Plus, RefreshCw, Server, Square, Wifi, WifiOff,
+  ArrowLeft, ArrowRight, Check, Compass, Download, Eye, EyeOff, FolderInput, Gauge, Globe2, LayoutDashboard, Loader2, MonitorUp, Play, Plus, RefreshCw, RotateCcw, Server, Square, Wifi, WifiOff,
 } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
@@ -10,6 +10,7 @@ import { useSettings } from "@/stores/settings";
 import { useOnboarding } from "@/stores/onboarding";
 import { useContent } from "@/stores/content";
 import { InstanceBanner } from "@/components/InstanceBanner";
+import { InstanceIcon } from "@/components/InstanceIcon";
 import { Logo } from "@/components/Logo";
 import { ServerPrepModal } from "@/components/features/ServerPrepModal";
 import { FpsPackModal } from "@/components/features/FpsPackModal";
@@ -25,26 +26,84 @@ import { getLang, tx } from "@/lib/i18n";
  */
 
 type Extra = "week" | "perf" | "news" | "shots" | "packs";
-const EXTRA_LABEL: Record<Extra, string> = { week: "Bu hafta", perf: "Son oturum", news: "Minecraft'ta yeni", shots: "Son ekran görüntüleri", packs: "Öne çıkan modpack'ler" };
-const HIDDEN_KEY = "west.home.hidden";
+type Island = "worlds" | "servers" | Extra;
+type Size = "s" | "m" | "l";
+const ISLANDS: Island[] = ["worlds", "servers", "week", "perf", "news", "shots", "packs"];
+const ISLAND_LABEL: Record<Island, string> = {
+  worlds: "Kaldığın dünyalar", servers: "Sunucuların",
+  week: "Bu hafta", perf: "Son oturum", news: "Minecraft'ta yeni", shots: "Son ekran görüntüleri", packs: "Öne çıkan modpack'ler",
+};
+const DEFAULT_SIZE: Record<Island, Size> = { worlds: "m", servers: "m", week: "s", perf: "s", news: "s", shots: "m", packs: "m" };
+const PROFILE_PX: Record<Size, number> = { s: 56, m: 84, l: 120 };
+const SIZE_LABEL: Record<Size, string> = { s: "Küçük", m: "Orta", l: "Geniş" };
+const PROFILE_LABEL: Record<Size, string> = { s: "Küçük", m: "Orta", l: "Büyük" };
 
-function useHidden() {
-  const [hidden, setHidden] = useState<Extra[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
-    } catch {
-      return [];
+interface Layout { order: Island[]; size: Partial<Record<Island, Size>>; hidden: Island[]; profile: Size }
+const DEFAULT_LAYOUT: Layout = { order: ISLANDS, size: {}, hidden: [], profile: "m" };
+const LAYOUT_KEY = "west.home.layout";
+const HIDDEN_KEY = "west.home.hidden"; // eski sürümlerin gizleme listesi
+
+const isIsland = (k: unknown): k is Island => ISLANDS.includes(k as Island);
+const isSize = (k: unknown): k is Size => k === "s" || k === "m" || k === "l";
+
+function loadLayout(): Layout {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null");
+    if (raw && typeof raw === "object") {
+      const order: Island[] = Array.isArray(raw.order) ? raw.order.filter(isIsland) : [];
+      const size: Layout["size"] = {};
+      for (const [k, v] of Object.entries(raw.size ?? {})) if (isIsland(k) && isSize(v)) size[k] = v;
+      return {
+        order: [...new Set([...order, ...ISLANDS])],
+        size,
+        hidden: Array.isArray(raw.hidden) ? raw.hidden.filter(isIsland) : [],
+        profile: isSize(raw.profile) ? raw.profile : "m",
+      };
     }
-  });
-  const save = (v: Extra[]) => {
-    setHidden(v);
+  } catch {
+    /* bozuk kayıt: varsayılan */
+  }
+  try {
+    const old = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]");
+    if (Array.isArray(old)) return { ...DEFAULT_LAYOUT, hidden: old.filter(isIsland) };
+  } catch {
+    /* yok */
+  }
+  return DEFAULT_LAYOUT;
+}
+
+/** Adacıkların sırası, boyutu, gizli olanlar ve profil resmi boyutu; yalnızca bu bilgisayarda saklanır. */
+function useLayout() {
+  const [layout, setLayout] = useState<Layout>(loadLayout);
+  const save = (l: Layout) => {
+    setLayout(l);
     try {
-      localStorage.setItem(HIDDEN_KEY, JSON.stringify(v));
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(l));
     } catch {
       /* gizli pencere vb. */
     }
   };
-  return { hidden, hide: (k: Extra) => save([...hidden, k]), showAll: () => save([]) };
+  const sizeOf = (k: Island): Size => layout.size[k] ?? DEFAULT_SIZE[k];
+  return {
+    layout,
+    sizeOf,
+    hide: (k: Island) => save({ ...layout, hidden: [...layout.hidden.filter((x) => x !== k), k] }),
+    show: (k: Island) => save({ ...layout, hidden: layout.hidden.filter((x) => x !== k) }),
+    showAll: () => save({ ...layout, hidden: [] }),
+    setSize: (k: Island, v: Size) => save({ ...layout, size: { ...layout.size, [k]: v } }),
+    setProfile: (v: Size) => save({ ...layout, profile: v }),
+    /** Görünen komşusuyla yer değiştirir */
+    move: (k: Island, dir: -1 | 1) => {
+      const visible = layout.order.filter((x) => !layout.hidden.includes(x));
+      const other = visible[visible.indexOf(k) + dir];
+      if (!other) return;
+      const order = [...layout.order];
+      const a = order.indexOf(k), b = order.indexOf(other);
+      [order[a], order[b]] = [order[b], order[a]];
+      save({ ...layout, order });
+    },
+    reset: () => save(DEFAULT_LAYOUT),
+  };
 }
 
 const fileSrc = (p: string) => (isTauri() ? convertFileSrc(p) : p);
@@ -64,7 +123,9 @@ export function HomePage() {
   const [modCount, setModCount] = useState<number | null>(null);
   const [updates, setUpdates] = useState<string[]>([]);
   const [updating, setUpdating] = useState<"idle" | "busy" | "done" | string>("idle");
-  const { hidden, hide, showAll } = useHidden();
+  const { layout, sizeOf, hide, show, showAll, setSize, setProfile, move, reset } = useLayout();
+  const [editing, setEditing] = useState(false);
+  const hidden = layout.hidden;
 
   useEffect(() => {
     if (isTauri()) void api.homeSummary().then(setSummary).catch(() => setSummary({ worlds: [], servers: [], week: { days: [0, 0, 0, 0, 0, 0, 0], total: 0, topInstance: null } }));
@@ -119,7 +180,6 @@ export function HomePage() {
 
   const heroRunning = running[hero.id] !== undefined;
   const heroLaunching = !!launching[hero.id];
-  const extras = (["week", "perf", "news", "shots", "packs"] as Extra[]).filter((k) => !hidden.includes(k));
 
   const updateAll = async () => {
     setUpdating("busy");
@@ -132,12 +192,63 @@ export function HomePage() {
     }
   };
 
+  const island = (k: Island): ReactNode => {
+    switch (k) {
+      case "worlds": return (
+      <Card title={tx("Kaldığın dünyalar")} onHide={() => hide("worlds")} action={<button className="btn-link" onClick={() => navigate(`/instance/${hero.id}`, { state: { tab: "worlds" } })}>{tx("Tümü")} <ArrowRight size={13} /></button>}>
+            {!summary ? <Rows n={3} /> : summary.worlds.length === 0 ? (
+              <p className="hm-empty">{tx("Henüz dünya yok. Oyna'ya bas ve bir dünya oluştur; burada görünür.")}</p>
+            ) : (
+              <ul className="hm-list">
+                {summary.worlds.map((w) => {
+                  const inst = byId(w.instanceId);
+                  const busy = !!launching[w.instanceId], on = running[w.instanceId] !== undefined;
+                  return (
+                    <li key={`${w.instanceId}/${w.folder}`} className="hm-row">
+                      {w.icon ? <img className="hm-ico" src={w.icon} alt="" /> : <span className="hm-ico ph"><Globe2 size={15} /></span>}
+                      <span className="hm-row-text">
+                        <strong className="truncate">{w.folder}</strong>
+                        <span className="truncate">{w.instanceName} · {ago(w.lastPlayed)}</span>
+                      </span>
+                      <button className="btn btn-ghost btn-sm hm-go" disabled={!inst || busy || on} onClick={() => inst && void play(inst, `world:${w.folder}`)}>
+                        {busy ? <Loader2 size={13} className="spin" /> : <Play size={12} fill="currentColor" />} {tx("Gir")}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+      );
+      case "servers":
+        return <ServersCard servers={summary?.servers ?? null} running={running} launching={launching} onHide={() => hide("servers")} onJoin={(id, addr) => { const i = byId(id); if (i) void play(i, addr); }} onBrowse={() => navigate("/servers")} />;
+      case "week": return <WeekCard week={summary?.week ?? null} onHide={() => hide("week")} />;
+      case "perf": return <PerfMini instance={hero} onFix={() => setModal("fps")} onOpen={() => navigate(`/instance/${hero.id}`)} onHide={() => hide("perf")} />;
+      case "news": return <NewsMini onOpen={() => navigate("/news")} onHide={() => hide("news")} />;
+      case "shots": return <ShotsCard onOpen={() => navigate("/gallery")} onHide={() => hide("shots")} />;
+      case "packs": return <PacksCard onHide={() => hide("packs")} />;
+    }
+  };
+
   return (
     <div className="page hm">
+      <div className="hm-tools">
+        {editing ? (
+          <>
+            <span className="hm-tools-lab">{tx("Profil boyutu")}</span>
+            <Seg value={layout.profile} onChange={setProfile} labels={PROFILE_LABEL} />
+            <button className="btn btn-ghost btn-sm" onClick={reset}><RotateCcw size={13} /> {tx("Sıfırla")}</button>
+            <button className="btn btn-primary btn-sm" onClick={() => setEditing(false)}><Check size={13} /> {tx("Bitti")}</button>
+          </>
+        ) : (
+          <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)} title={tx("Adacıkların yerini, boyutunu ve profil resmini ayarla")}><LayoutDashboard size={13} /> {tx("Düzenle")}</button>
+        )}
+      </div>
       {/* ── Oyna şeridi ── */}
       <section className={clsx("hm-strip", heroRunning && "live")}>
-        <button className="hm-strip-cover" onClick={() => navigate(`/instance/${hero.id}`)} aria-label={tx("{0} instance'ını aç", hero.name)}>
-          <InstanceBanner instance={hero} className="rota-cover-img" />
+        <InstanceBanner instance={hero} className="hm-strip-bg" />
+        <button className="hm-strip-icon" onClick={() => navigate(`/instance/${hero.id}`)} aria-label={tx("{0} instance'ını aç", hero.name)}>
+          <InstanceIcon instance={hero} size={PROFILE_PX[layout.profile]} />
         </button>
         <div className="hm-strip-text">
           <span className="hm-kicker">{heroRunning ? tx("Şu an oynanıyor") : tx("Kaldığın yerden devam et")}</span>
@@ -171,49 +282,29 @@ export function HomePage() {
         </div>
       )}
 
-      {/* ── Doğrudan gir: dünyalar · sunucular ── */}
-      <div className="hm-cols">
-        <Card title={tx("Kaldığın dünyalar")} action={<button className="btn-link" onClick={() => navigate(`/instance/${hero.id}`, { state: { tab: "worlds" } })}>{tx("Tümü")} <ArrowRight size={13} /></button>}>
-          {!summary ? <Rows n={3} /> : summary.worlds.length === 0 ? (
-            <p className="hm-empty">{tx("Henüz dünya yok. Oyna'ya bas ve bir dünya oluştur; burada görünür.")}</p>
-          ) : (
-            <ul className="hm-list">
-              {summary.worlds.map((w) => {
-                const inst = byId(w.instanceId);
-                const busy = !!launching[w.instanceId], on = running[w.instanceId] !== undefined;
-                return (
-                  <li key={`${w.instanceId}/${w.folder}`} className="hm-row">
-                    {w.icon ? <img className="hm-ico" src={w.icon} alt="" /> : <span className="hm-ico ph"><Globe2 size={15} /></span>}
-                    <span className="hm-row-text">
-                      <strong className="truncate">{w.folder}</strong>
-                      <span className="truncate">{w.instanceName} · {ago(w.lastPlayed)}</span>
-                    </span>
-                    <button className="btn btn-ghost btn-sm hm-go" disabled={!inst || busy || on} onClick={() => inst && void play(inst, `world:${w.folder}`)}>
-                      {busy ? <Loader2 size={13} className="spin" /> : <Play size={12} fill="currentColor" />} {tx("Gir")}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-        <ServersCard servers={summary?.servers ?? null} running={running} launching={launching} onJoin={(id, addr) => { const i = byId(id); if (i) void play(i, addr); }} onBrowse={() => navigate("/servers")} />
+      {/* ── Adacıklar: sıra, boyut ve gizleme "Düzenle" ile ayarlanır ── */}
+      <div className="hm-grid">
+        {layout.order.filter((k) => !hidden.includes(k)).map((k, i, vis) => (
+          <div key={k} className={clsx("hm-isl", `sz-${sizeOf(k)}`, editing && "editing")}>
+            {editing && (
+              <div className="hm-isl-bar">
+                <span className="hm-isl-ctl">
+                  <button className="icon-btn" disabled={i === 0} onClick={() => move(k, -1)} title={tx("Öne al")} aria-label={tx("{0}: öne al", tx(ISLAND_LABEL[k]))}><ArrowLeft size={14} /></button>
+                  <button className="icon-btn" disabled={i === vis.length - 1} onClick={() => move(k, 1)} title={tx("Sona al")} aria-label={tx("{0}: sona al", tx(ISLAND_LABEL[k]))}><ArrowRight size={14} /></button>
+                  <Seg value={sizeOf(k)} onChange={(v) => setSize(k, v)} labels={SIZE_LABEL} />
+                  <button className="icon-btn" onClick={() => hide(k)} title={tx("Ana sayfada gizle")} aria-label={tx("{0}: gizle", tx(ISLAND_LABEL[k]))}><EyeOff size={14} /></button>
+                </span>
+              </div>
+            )}
+            {island(k)}
+          </div>
+        ))}
       </div>
-
-      {/* ── İkincil kartlar ── */}
-      {extras.length > 0 && (
-        <div className="hm-extras">
-          {extras.includes("week") && <WeekCard week={summary?.week ?? null} onHide={() => hide("week")} />}
-          {extras.includes("perf") && <PerfMini instance={hero} onFix={() => setModal("fps")} onOpen={() => navigate(`/instance/${hero.id}`)} onHide={() => hide("perf")} />}
-          {extras.includes("news") && <NewsMini onOpen={() => navigate("/news")} onHide={() => hide("news")} />}
-          {extras.includes("shots") && <ShotsCard onOpen={() => navigate("/gallery")} onHide={() => hide("shots")} />}
-          {extras.includes("packs") && <PacksCard onHide={() => hide("packs")} />}
-        </div>
-      )}
       {hidden.length > 0 && (
         <p className="hm-hidden">
-          <EyeOff size={13} /> {tx("Gizli: {0}", hidden.map((k) => tx(EXTRA_LABEL[k])).join(", "))}
-          <button className="btn-link" onClick={showAll}><Eye size={13} /> {tx("Hepsini göster")}</button>
+          <EyeOff size={13} /> {tx("Gizli: {0}", hidden.map((k) => tx(ISLAND_LABEL[k])).join(", "))}
+          {editing && hidden.map((k) => <button key={k} className="btn-link" onClick={() => show(k)}><Eye size={13} /> {tx(ISLAND_LABEL[k])}</button>)}
+          {!editing && <button className="btn-link" onClick={showAll}><Eye size={13} /> {tx("Hepsini göster")}</button>}
         </p>
       )}
       {modals}
@@ -235,6 +326,16 @@ function Card({ title, action, onHide, className, children }: { title: string; a
       </header>
       {children}
     </section>
+  );
+}
+
+function Seg({ value, onChange, labels }: { value: Size; onChange: (v: Size) => void; labels: Record<Size, string> }) {
+  return (
+    <span className="rota-seg hm-seg" role="group">
+      {(["s", "m", "l"] as Size[]).map((v) => (
+        <button key={v} className={clsx(value === v && "active")} aria-pressed={value === v} onClick={() => onChange(v)}>{tx(labels[v])}</button>
+      ))}
+    </span>
   );
 }
 
@@ -277,12 +378,13 @@ function NewMenu({ items }: { items: { icon: typeof Play; title: string; run: ()
 
 const pingTone = (ms: number) => (ms < 80 ? "good" : ms < 180 ? "ok" : "bad");
 
-function ServersCard({ servers, running, launching, onJoin, onBrowse }: {
+function ServersCard({ servers, running, launching, onJoin, onBrowse, onHide }: {
   servers: HomeSummary["servers"] | null;
   running: Record<string, unknown>;
   launching: Record<string, boolean>;
   onJoin: (instanceId: string, address: string) => void;
   onBrowse: () => void;
+  onHide: () => void;
 }) {
   const [probe, setProbe] = useState<Record<string, ServerProbe | "down">>({});
   useEffect(() => {
@@ -292,7 +394,7 @@ function ServersCard({ servers, running, launching, onJoin, onBrowse }: {
     }
   }, [servers]);
   return (
-    <Card title={tx("Sunucuların")} action={<button className="btn-link" onClick={onBrowse}>{tx("Keşfet")} <ArrowRight size={13} /></button>}>
+    <Card title={tx("Sunucuların")} onHide={onHide} action={<button className="btn-link" onClick={onBrowse}>{tx("Keşfet")} <ArrowRight size={13} /></button>}>
       {!servers ? <Rows n={3} /> : servers.length === 0 ? (
         <p className="hm-empty">{tx("Kayıtlı sunucu yok. Sunucular sayfasından birine bağlan; burada canlı durumunu görürsün.")}</p>
       ) : (
@@ -315,6 +417,7 @@ function ServersCard({ servers, running, launching, onJoin, onBrowse }: {
                     <span className="truncate hm-muted">{s.instanceName}</span>
                   </span>
                 </span>
+                <button className="icon-btn" title={tx("Masaüstüne kısayol")} aria-label={tx("Masaüstüne kısayol")} onClick={() => void api.createShortcut(s.instanceId, s.address).then((f) => useContent.getState().notify(tx("Kısayol masaüstüne eklendi: {0}", f.split(/[\\/]/).pop() ?? f))).catch((e) => useContent.getState().notify(errorText(e), "error"))}><MonitorUp size={14} /></button>
                 <button className="btn btn-ghost btn-sm hm-go" disabled={busy || on || p === "down"} onClick={() => onJoin(s.instanceId, s.address)}>
                   {busy ? <Loader2 size={13} className="spin" /> : <Play size={12} fill="currentColor" />} {tx("Katıl")}
                 </button>

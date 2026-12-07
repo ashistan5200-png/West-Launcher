@@ -3,7 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { CrashAnalysis, FixReport, PackUpdate,
   ProjectDetail, ProjectVersion,
   ContentTags, WestStatus, WestAccount, WestSignupResult,
-  ContentFile, UpdateReport, World, WorldBackup, LogFile, FileEntry, ExportReport,
+  ContentFile, UpdateReport, World, WorldBackup, TrashItem, StorageReport, DataPack, LogFile, FileEntry, ExportReport,
   AshiEvent, AshiSkin, HuntPlan,
   PatchNote, ModUpdate, AssetDiff,
   Screenshot, FoundInstance, CompanionConfig, CompanionInfo, UpdateStatus,
@@ -23,6 +23,7 @@ export const api = {
   discordPage: (page: string) => invoke<void>("discord_page", { page }),
   cacheSize: () => invoke<number>("cache_size"),
   clearCache: () => invoke<void>("clear_cache"),
+  storageReport: () => invoke<StorageReport>("storage_report"),
   resetSettings: () => invoke<Settings>("reset_settings"),
   setWindowEffect: (effect: string) => invoke<void>("set_window_effect", { effect }),
 
@@ -40,6 +41,10 @@ export const api = {
   makeTemplate: (id: string, name: string) => invoke<Instance>("make_template", { id, name }),
   createFromTemplate: (templateId: string, name: string) => invoke<Instance>("create_from_template", { templateId, name }),
   deleteInstance: (id: string) => invoke<void>("delete_instance", { id }),
+  listTrash: () => invoke<TrashItem[]>("list_trash"),
+  restoreTrash: (key: string) => invoke<Instance>("restore_trash", { key }),
+  /** key verilmezse Çöp Kutusu boşaltılır */
+  purgeTrash: (key: string | null) => invoke<void>("purge_trash", { key }),
   instancePath: (id: string) => invoke<string>("instance_path", { id }),
 
   // java
@@ -129,8 +134,9 @@ export const api = {
   packSyncPublish: (instanceId: string) => invoke<string>("pack_sync_publish", { instanceId }),
   packSyncJoin: (code: string) => invoke<Instance>("pack_sync_join", { code }),
   takePendingInvite: () => invoke<string | null>("take_pending_invite"),
-  takePendingPlay: () => invoke<string | null>("take_pending_play"),
-  createShortcut: (instanceId: string) => invoke<string>("create_shortcut", { instanceId }),
+  takePendingPlay: () => invoke<{ id: string; join: string | null } | null>("take_pending_play"),
+  /** join: "world:<klasör>" ya da sunucu adresi; boşsa paketin kendisi */
+  createShortcut: (instanceId: string, join?: string) => invoke<string>("create_shortcut", { instanceId, join: join ?? null }),
   copyGameOptions: (from: string, to: string[], groups: string[]) => invoke<number>("copy_game_options", { from, to, groups }),
   inviteInfo: (code: string) => invoke<InviteInfo>("invite_info", { code }),
   inviteInstall: (code: string) => invoke<Instance>("invite_install", { code }),
@@ -164,6 +170,16 @@ export const api = {
   listWorldBackups: (instanceId: string) => invoke<WorldBackup[]>("list_world_backups", { instanceId }),
   restoreWorldBackup: (instanceId: string, file: string) => invoke<string>("restore_world_backup", { instanceId, file }),
   worldBackupsDir: (instanceId: string) => invoke<string>("world_backups_dir", { instanceId }),
+  listDatapacks: (instanceId: string, world: string) => invoke<DataPack[]>("list_datapacks", { instanceId, world }),
+  addDatapack: (instanceId: string, world: string, path: string) => invoke<string>("add_datapack", { instanceId, world, path }),
+  removeDatapack: (instanceId: string, world: string, file: string) => invoke<void>("remove_datapack", { instanceId, world, file }),
+  toggleDatapack: (instanceId: string, world: string, file: string, enabled: boolean) => invoke<void>("toggle_datapack", { instanceId, world, file, enabled }),
+  searchDatapacks: (instanceId: string, query: string) => invoke<ContentHit[]>("search_datapacks", { instanceId, query }),
+  installDatapack: (instanceId: string, world: string, projectId: string) => invoke<string>("install_datapack", { instanceId, world, projectId }),
+  /** Logu temizleyip mclo.gs'ye yükler; path ya da text verilir */
+  shareLog: (instanceId: string, path: string | null, text: string | null) => invoke<{ url: string; id: string }>("share_log", { instanceId, path, text }),
+  /** Log + ayar + mod listesini masaüstüne zip olarak yazar, yolunu döndürür */
+  exportDebugPack: (instanceId: string) => invoke<string>("export_debug_pack", { instanceId }),
   listLogs: (instanceId: string) => invoke<LogFile[]>("list_logs", { instanceId }),
   readLog: (instanceId: string, path: string) => invoke<string>("read_log", { instanceId, path }),
   listFiles: (instanceId: string, path: string) => invoke<FileEntry[]>("list_files", { instanceId, path }),

@@ -351,5 +351,12 @@
  "Geçersiz yedek": "Ungültige Sicherung",
  "Yedek okunamadı": "Sicherung konnte nicht gelesen werden",
  "yedek": "Sicherung",
- "Yedekte dünya bulunamadı": "In der Sicherung wurde keine Welt gefunden"
+ "Yedekte dünya bulunamadı": "In der Sicherung wurde keine Welt gefunden",
+ "Paket klasörü taşınamadı; başka bir program içindeki bir dosyayı kullanıyor olabilir ({0})": "Der Paketordner konnte nicht verschoben werden; ein anderes Programm nutzt möglicherweise eine Datei darin ({0})",
+ "Paylaşılacak log boş.": "Es gibt kein Log zum Teilen.",
+ "Log yüklenemedi.": "Das Log konnte nicht hochgeladen werden.",
+ "CurseForge API anahtarı girilmemiş. Ayarlar > İndirmeler ve depolama bölümünden ekleyebilirsin.": "Kein CurseForge-API-Schlüssel hinterlegt. Du kannst ihn unter Einstellungen > Downloads und Speicher hinzufügen.",
+ "Bu bir veri paketi değil: pack.mcmeta bulunamadı.": "Das ist kein Datapaket: pack.mcmeta nicht gefunden.",
+ "\"{0}\" zaten ekli.": "\"{0}\" ist bereits hinzugefügt.",
+ "Bu sürümde indirilecek dosya yok.": "Diese Version hat keine herunterladbare Datei."
 }
