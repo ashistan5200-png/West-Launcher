@@ -53,12 +53,8 @@ pub async fn install(ctx: &InstallCtx<'_>, source: Source, project_id: &str, kin
         return Err(AppError::msg(crate::i18n::t("Vanilla bir instance'a mod kurulamaz; Fabric, Quilt, Forge veya NeoForge instance'ı seçin")));
     }
     let mut index = load_index(&ctx.instance_dir);
-    // Elle eklenmiş jar'ların sağladığı mod kimlikleri (slug eşleşmesiyle atlamak için)
-    let provided: HashSet<String> = crate::crash::modinfo::scan(&ctx.game_dir.join("mods"))
-        .unwrap_or_default()
-        .into_iter()
-        .flat_map(|m| m.provides)
-        .collect();
+    // Tembel: her jar'ı açıp taramak pahalı; yalnızca gerçekten kurulacak bir iş varsa yapılır
+    let mut provided: Option<HashSet<String>> = None;
 
     let mut rep = InstallReport::default();
     let mut seen = HashSet::new();
@@ -77,8 +73,8 @@ pub async fn install(ctx: &InstallCtx<'_>, source: Source, project_id: &str, kin
         }
         report(&ctx.progress, ctx.instance_id, "content", done, done + 1 + queue.len() as u64);
         let res = match job.source {
-            Source::Modrinth => install_modrinth(ctx, &job, &provided, &mut queue).await,
-            Source::Curseforge => install_curseforge(ctx, &job, &provided, &mut queue).await,
+            Source::Modrinth => install_modrinth(ctx, &job, scanned(ctx, &mut provided), &mut queue).await,
+            Source::Curseforge => install_curseforge(ctx, &job, scanned(ctx, &mut provided), &mut queue).await,
         };
         match res {
             Ok(Some(item)) => {
@@ -100,6 +96,13 @@ pub async fn install(ctx: &InstallCtx<'_>, source: Source, project_id: &str, kin
 fn target(ctx: &InstallCtx<'_>, kind: Kind, file: &str) -> Result<PathBuf> {
     let name = std::path::Path::new(file).file_name().and_then(|n| n.to_str()).ok_or_else(|| AppError::msg(crate::i18n::t("geçersiz dosya adı")))?;
     Ok(ctx.game_dir.join(kind.folder()).join(name))
+}
+
+fn scanned<'a>(ctx: &InstallCtx<'_>, cache: &'a mut Option<HashSet<String>>) -> &'a HashSet<String> {
+    cache.get_or_insert_with(|| {
+        // Elle eklenmiş jar'ların sağladığı mod kimlikleri (slug eşleşmesiyle atlamak için)
+        crate::crash::modinfo::scan(&ctx.game_dir.join("mods")).unwrap_or_default().into_iter().flat_map(|m| m.provides).collect()
+    })
 }
 
 async fn install_modrinth(ctx: &InstallCtx<'_>, job: &Job, provided: &HashSet<String>, queue: &mut VecDeque<Job>) -> Result<Option<InstalledContent>> {

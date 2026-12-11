@@ -66,6 +66,7 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
     if state.running.lock().contains_key(id) {
         return Err(AppError::msg(crate::i18n::t("Bu instance zaten çalışıyor")));
     }
+    let t0 = std::time::Instant::now();
     // Önceki oturum çöktüyse oyun içi mod merkezinde kalan bekleyen değişiklikleri şimdi uygula
     if mode == LaunchMode::Play {
         let _ = crate::livemods::apply_pending(&state, id).await;
@@ -102,7 +103,9 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
             java = resolve_java(&state, app, None, req.major_version).await?;
         }
     }
+    tracing::info!("açılış süresi: Java ve sürüm hazır {} ms", t0.elapsed().as_millis());
     let libs = install_version(&state.http, &state.paths, &version, concurrency, id, progress.clone()).await?;
+    tracing::info!("açılış süresi: oyun dosyaları doğrulandı {} ms", t0.elapsed().as_millis());
     // Kayıtlı ama diskte olmayan modlar (yarım kalmış kurulum, silinmiş dosya) yeniden kurulur
     if mode == LaunchMode::Play {
         let n = restore_missing_content(&state, app, &inst).await;
@@ -184,6 +187,7 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         crate::companion::remove(&state.paths.instance_game_dir(id));
     }
 
+    tracing::info!("açılış süresi: mod ve companion hazırlığı {} ms", t0.elapsed().as_millis());
     let natives = {
         let archives = libs.natives.clone();
         let dest = state.paths.instance_natives(id);
@@ -203,6 +207,12 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
     let boost = state.settings.read().accessibility.smart_boost;
     if boost {
         profile.flags.extend(crate::java::jvm::boost_flags(java.major));
+    }
+
+    if mode == LaunchMode::Play {
+        let mut user_args = inst.extra_jvm_args.clone();
+        user_args.extend(state.settings.read().game.jvm_args.iter().cloned());
+        profile.flags.extend(crate::java::jvm::cds_flags(java.major, &user_args, &state.paths.instance_dir(id).join("cds")));
     }
 
     let token = auth.access_token.clone();
@@ -262,6 +272,7 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
     if mode == LaunchMode::Play {
         crate::livemods::remember(id, prepared.clone());
     }
+    tracing::info!("açılış süresi: oyun işlemi başlatılıyor {} ms", t0.elapsed().as_millis());
     let pid = run_prepared(app, id, mode, &prepared, join.as_deref(), &[], Role::Normal).await?;
     if mode == LaunchMode::Play {
         let behavior = state.settings.read().launch_behavior.clone();

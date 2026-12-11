@@ -61,7 +61,6 @@ pub fn optimize(java_major: u32, hw: &Hardware, memory_mb: u32) -> JvmProfile {
     let mut flags = vec![
         "-XX:+UnlockExperimentalVMOptions".to_string(),
         "-XX:+DisableExplicitGC".into(),
-        "-XX:+AlwaysPreTouch".into(),
         "-XX:+ParallelRefProcEnabled".into(),
         "-Dfile.encoding=UTF-8".into(),
     ];
@@ -147,6 +146,18 @@ pub fn boost_flags(java_major: u32) -> Vec<String> {
     f
 }
 
+/// Sınıf verisi arşivi (AppCDS): ilk açılışta oyun çıkarken kendiliğinden üretilir, sonraki açılışlar hızlanır.
+/// Yalnızca Java 19+ (bayrak eski sürümlerde tanınmaz, JVM açılmazdı). Kullanıcı kendi CDS ayarını verdiyse
+/// ya da klasör oluşturulamıyorsa hiçbir bayrak eklenmez; oyun her durumda eskisi gibi açılır.
+pub fn cds_flags(java_major: u32, user_args: &[String], dir: &std::path::Path) -> Vec<String> {
+    let user_cds = user_args.iter().any(|a| a.contains("SharedArchiveFile") || a.contains("Xshare") || a.contains("ArchiveClassesAt"));
+    if java_major < 19 || user_cds || std::fs::create_dir_all(dir).is_err() {
+        return Vec::new();
+    }
+    let file = dir.join(format!("java{java_major}.jsa"));
+    vec!["-XX:+AutoCreateSharedArchive".into(), format!("-XX:SharedArchiveFile={}", file.display())]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +183,23 @@ mod tests {
     fn memory_respects_ceiling() {
         assert!(recommend_memory(&hw(4096, 4), 200) <= 2662);
         assert_eq!(recommend_memory(&hw(32768, 8), 0), 2560);
+    }
+
+    #[test]
+    fn cds_only_on_new_java_and_respects_user_flags() {
+        let d = std::env::temp_dir().join(format!("west-cds-{}", std::process::id()));
+        assert!(cds_flags(17, &[], &d).is_empty());
+        assert!(cds_flags(21, &["-XX:SharedArchiveFile=x.jsa".to_string()], &d).is_empty());
+        assert!(cds_flags(21, &["-Xshare:off".to_string()], &d).is_empty());
+        let f = cds_flags(21, &[], &d);
+        assert_eq!(f[0], "-XX:+AutoCreateSharedArchive");
+        assert!(f[1].starts_with("-XX:SharedArchiveFile=") && f[1].ends_with("java21.jsa"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn no_pretouch_flag() {
+        let p = optimize(21, &hardware(), 4096);
+        assert!(!p.flags.iter().any(|f| f.contains("AlwaysPreTouch")));
     }
 }
