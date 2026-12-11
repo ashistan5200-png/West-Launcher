@@ -146,16 +146,92 @@ pub fn boost_flags(java_major: u32) -> Vec<String> {
     f
 }
 
-/// Sınıf verisi arşivi (AppCDS): ilk açılışta oyun çıkarken kendiliğinden üretilir, sonraki açılışlar hızlanır.
-/// Yalnızca Java 19+ (bayrak eski sürümlerde tanınmaz, JVM açılmazdı). Kullanıcı kendi CDS ayarını verdiyse
-/// ya da klasör oluşturulamıyorsa hiçbir bayrak eklenmez; oyun her durumda eskisi gibi açılır.
-pub fn cds_flags(java_major: u32, user_args: &[String], dir: &std::path::Path) -> Vec<String> {
+/// Sınıf verisi arşivi (AppCDS): oyun ilk çıkışında kendiliğinden üretilir, sonraki açılışlar hızlanır.
+/// Oyunu asla bozmamak için çok katmanlı korunur; herhangi biri tutmazsa hiçbir bayrak eklenmez:
+/// - Yalnızca Java 19+ (bayrak eski sürümlerde tanınmaz).
+/// - Kullanıcı kendi CDS ayarını verdiyse dokunulmaz.
+/// - Arşiv yolu yalnızca ASCII ve boşluksuz olabilir (Windows'ta Türkçe karakterli ya da boşluklu yollar JVM'i bozabiliyor).
+/// - Bayrak, bu Java ile gerçekten denenir (`java -version`); açılmazsa ya da takılırsa kullanılmaz.
+/// - Bir paketin oyunu bayrakla açılıştan hemen sonra çökerse o paket için kapatılır (`cds-off`).
+pub fn cds_flags(java: &std::path::Path, java_major: u32, user_args: &[String], root: &std::path::Path, instance_id: &str, instance_meta: &std::path::Path) -> Vec<String> {
     let user_cds = user_args.iter().any(|a| a.contains("SharedArchiveFile") || a.contains("Xshare") || a.contains("ArchiveClassesAt"));
-    if java_major < 19 || user_cds || std::fs::create_dir_all(dir).is_err() {
+    if java_major < 19 || user_cds || instance_meta.join(CDS_OFF).exists() {
         return Vec::new();
     }
-    let file = dir.join(format!("java{java_major}.jsa"));
+    let Some(dir) = [root.join("cds"), std::env::temp_dir().join("west-cds")].into_iter().find(|d| plain_path(d)) else {
+        return Vec::new();
+    };
+    if std::fs::create_dir_all(&dir).is_err() || !cds_probe(java, java_major, &dir) {
+        return Vec::new();
+    }
+    let file = dir.join(format!("{:016x}-j{java_major}.jsa", fnv(instance_id)));
     vec!["-XX:+AutoCreateSharedArchive".into(), format!("-XX:SharedArchiveFile={}", file.display())]
+}
+
+/// Bir paketin CDS'sini kapatan işaret dosyasının adı (meta klasöründe)
+pub const CDS_OFF: &str = "cds-off";
+
+fn plain_path(p: &std::path::Path) -> bool {
+    p.to_str().is_some_and(|s| s.is_ascii() && !s.chars().any(char::is_whitespace))
+}
+
+fn fnv(s: &str) -> u64 {
+    s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+}
+
+/// Bayrağı bu Java ile deneyip sonucu önbelleğe alır (bellekte ve diskte işaret dosyasıyla).
+fn cds_probe(java: &std::path::Path, java_major: u32, dir: &std::path::Path) -> bool {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashMap<String, bool>>> = OnceLock::new();
+    let key = format!("{}|{java_major}", java.display());
+    let h = fnv(&key);
+    let seen = SEEN.get_or_init(Default::default);
+    if let Some(v) = seen.lock().ok().and_then(|m| m.get(&key).copied()) {
+        return v;
+    }
+    let ok_file = dir.join(format!("ok-{h:016x}"));
+    let ok = ok_file.exists() || {
+        let probe = dir.join(format!("probe-{h:016x}.jsa"));
+        let mut cmd = std::process::Command::new(java);
+        cmd.args(["-XX:+AutoCreateSharedArchive".to_string(), format!("-XX:SharedArchiveFile={}", probe.display()), "-version".to_string()])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let passed = match cmd.spawn() {
+            Ok(mut child) => {
+                let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+                loop {
+                    match child.try_wait() {
+                        Ok(Some(st)) => break st.success(),
+                        Ok(None) if std::time::Instant::now() < end => std::thread::sleep(std::time::Duration::from_millis(40)),
+                        _ => {
+                            let _ = child.kill();
+                            let _ = child.wait();
+                            break false;
+                        }
+                    }
+                }
+            }
+            Err(_) => false,
+        };
+        let _ = std::fs::remove_file(&probe);
+        if passed {
+            let _ = std::fs::write(&ok_file, b"");
+        } else {
+            tracing::warn!("sınıf arşivi bu Java ile denenemedi; kullanılmayacak ({})", java.display());
+        }
+        passed
+    };
+    if let Ok(mut m) = seen.lock() {
+        m.insert(key, ok);
+    }
+    ok
 }
 
 #[cfg(test)]
@@ -186,20 +262,34 @@ mod tests {
     }
 
     #[test]
-    fn cds_only_on_new_java_and_respects_user_flags() {
-        let d = std::env::temp_dir().join(format!("west-cds-{}", std::process::id()));
-        assert!(cds_flags(17, &[], &d).is_empty());
-        assert!(cds_flags(21, &["-XX:SharedArchiveFile=x.jsa".to_string()], &d).is_empty());
-        assert!(cds_flags(21, &["-Xshare:off".to_string()], &d).is_empty());
-        let f = cds_flags(21, &[], &d);
-        assert_eq!(f[0], "-XX:+AutoCreateSharedArchive");
-        assert!(f[1].starts_with("-XX:SharedArchiveFile=") && f[1].ends_with("java21.jsa"));
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    #[test]
     fn no_pretouch_flag() {
         let p = optimize(21, &hardware(), 4096);
         assert!(!p.flags.iter().any(|f| f.contains("AlwaysPreTouch")));
+    }
+
+    #[test]
+    fn cds_guards() {
+        let root = std::env::temp_dir().join(format!("west-cds-t-{}", std::process::id()));
+        let meta = root.join("meta");
+        std::fs::create_dir_all(&meta).unwrap();
+        let java = std::path::Path::new("/nonexistent/java");
+        // Eski Java, kullanıcı CDS'i ve kapatma işareti: JVM'e hiç dokunulmaz
+        assert!(cds_flags(java, 17, &[], &root, "a", &meta).is_empty());
+        assert!(cds_flags(java, 21, &["-XX:SharedArchiveFile=x.jsa".to_string()], &root, "a", &meta).is_empty());
+        assert!(cds_flags(java, 21, &["-Xshare:off".to_string()], &root, "a", &meta).is_empty());
+        // Java denenemezse (bulunamadı) bayrak eklenmez
+        assert!(cds_flags(java, 21, &[], &root, "a", &meta).is_empty());
+        std::fs::write(meta.join(CDS_OFF), b"").unwrap();
+        assert!(cds_flags(java, 21, &[], &root, "a", &meta).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cds_paths_must_be_plain() {
+        assert!(plain_path(std::path::Path::new("/home/u/west/cds")));
+        assert!(!plain_path(std::path::Path::new("/home/Çağrı/west/cds")));
+        assert!(!plain_path(std::path::Path::new("C:\\Users\\Ali Veli\\cds")));
+        assert_eq!(fnv("a"), fnv("a"));
+        assert_ne!(fnv("a"), fnv("b"));
     }
 }

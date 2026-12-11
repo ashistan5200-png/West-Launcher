@@ -209,10 +209,13 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         profile.flags.extend(crate::java::jvm::boost_flags(java.major));
     }
 
+    // Sınıf arşivi (AppCDS): korumalı ve denenmiş; olmazsa oyun eskisi gibi açılır
     if mode == LaunchMode::Play {
         let mut user_args = inst.extra_jvm_args.clone();
         user_args.extend(state.settings.read().game.jvm_args.iter().cloned());
-        profile.flags.extend(crate::java::jvm::cds_flags(java.major, &user_args, &state.paths.instance_dir(id).join("cds")));
+        let (jp, jm, root, iid, meta) = (java.path.clone(), java.major, state.paths.root.clone(), id.to_string(), state.paths.instance_dir(id));
+        let flags = tokio::task::spawn_blocking(move || crate::java::jvm::cds_flags(&jp, jm, &user_args, &root, &iid, &meta)).await.unwrap_or_default();
+        profile.flags.extend(flags);
     }
 
     let token = auth.access_token.clone();
@@ -434,6 +437,7 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
     let exit_env = p.hook_env.clone();
     let post = p.post.clone();
     let exit_role = role.clone();
+    let cds_used = p.args.iter().any(|a| a.contains("AutoCreateSharedArchive"));
     let on_exit = Arc::new(move |code: Option<i32>| {
         if let Role::Handoff(h) = &exit_role {
             if !h.promoted() {
@@ -445,6 +449,11 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
         let st = exit_app.state::<AppState>();
         let game = st.running.lock().remove(&exit_id);
         let secs = game.as_ref().map(|g| g.started.elapsed().as_secs()).unwrap_or(0);
+        // Sınıf arşiviyle açılan oyun hemen çöktüyse bu paket için arşivi kapat (bir sonraki açılış korumasız ve eski yolla)
+        if cds_used && secs < 20 && code != Some(0) {
+            let _ = std::fs::write(st.paths.instance_dir(&exit_id).join(crate::java::jvm::CDS_OFF), b"");
+            tracing::warn!("oyun sınıf arşiviyle hemen kapandı; bu paket için arşiv kapatıldı");
+        }
         let mgr = InstanceManager::new(&st.paths);
         if mode == LaunchMode::Play {
             let _ = mgr.record_session(&exit_id, secs);
