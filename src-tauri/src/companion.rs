@@ -81,7 +81,14 @@ pub async fn prepare(http: &Http, paths: &Paths, resource_dir: &Path, inst: &Ins
     rep.installed = true;
 
     if inst.loader.kind == LoaderKind::Fabric {
-        let has_api = crate::crash::modinfo::scan(&mods).unwrap_or_default().iter().any(|m| m.provides.contains("fabric-api"));
+        // Önce dosya adına bak (anında); yalnızca bulunamazsa bütün jar'ları açıp tara
+        let by_name = std::fs::read_dir(&mods)
+            .map(|rd| rd.flatten().any(|e| {
+                let n = e.file_name().to_string_lossy().to_lowercase();
+                n.starts_with("fabric-api") && n.ends_with(".jar")
+            }))
+            .unwrap_or(false);
+        let has_api = by_name || crate::crash::modinfo::scan(&mods).unwrap_or_default().iter().any(|m| m.provides.contains("fabric-api"));
         if !has_api {
             let ctx = InstallCtx {
                 http,
