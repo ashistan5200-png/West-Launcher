@@ -2285,5 +2285,7 @@
  "Çöp Kutusu boş.": "The Trash is empty.",
  "{0} gün sonra silinir": "Deleted in {0} days",
  "Bugün silinecek": "Will be deleted today",
- "Çöp Kutusu'nu boşalt": "Empty the Trash"
+ "Çöp Kutusu'nu boşalt": "Empty the Trash",
+ "Hızlı açılış": "Fast start",
+ "Oyun yaklaşık 2 saniye daha çabuk açılır, ama oyun sırasında FPS belirgin biçimde düşer. Yalnızca açılış süresi senin için FPS'ten önemliyse aç.": "The game opens about 2 seconds sooner, but FPS drops noticeably while playing. Turn it on only if start-up time matters more to you than FPS."
 }

@@ -722,6 +722,9 @@ function AccessibilityTab() {
         >
           <Toggle label={tx("Akıllı hızlandırma")} on={a.smartBoost} onChange={(smartBoost) => set({ smartBoost })} />
         </Row>
+        <Row title={<>{tx("Hızlı açılış")} {a.fastStart && <span className="accent">{tx("· açık")}</span>}</>} desc={tx("Oyun yaklaşık 2 saniye daha çabuk açılır, ama oyun sırasında FPS belirgin biçimde düşer. Yalnızca açılış süresi senin için FPS'ten önemliyse aç.")}>
+          <Toggle label={tx("Hızlı açılış")} on={!!a.fastStart} onChange={(fastStart) => set({ fastStart })} />
+        </Row>
         {a.smartBoost && hw && <BoostDetails hw={hw} tier={tierOf(hw)} />}
         {a.smartBoost && (
           <Row title={tx("Yeniden ayarla")} desc={redone ? tx("Tamam. Her paketin ayarları bir sonraki \"Oyna\"da yeniden yapılır.") : tx("Oyunda ayarları değiştirdiysen ve baştan hızlandırmak istersen.")}>

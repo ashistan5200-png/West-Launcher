@@ -31,7 +31,7 @@ const DEFAULT: Settings = {
   accessibility: {
     performanceMode: false, westMenus: true, westHud: true, gameAnimations: true,
     smoothFont: true, perfMods: false, lowGraphics: false, launcherEffects: true,
-    smartBoost: true, boostRev: 1,
+    smartBoost: true, boostRev: 1, fastStart: false,
   },
   sharedOptions: [],
   notifications: true,

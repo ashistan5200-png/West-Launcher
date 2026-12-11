@@ -63,6 +63,8 @@ export interface Accessibility {
   smartBoost: boolean;
   /** Artınca oyun ayarları her pakette bir kez daha ayarlanır */
   boostRev: number;
+  /** Hızlı açılış: oyun daha çabuk açılır, oyun içi FPS düşer */
+  fastStart: boolean;
 }
 
 export interface GameDefaults {

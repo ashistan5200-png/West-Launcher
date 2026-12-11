@@ -2293,5 +2293,7 @@
  "Çöp Kutusu boş.": "Der Papierkorb ist leer.",
  "{0} gün sonra silinir": "Wird in {0} Tagen gelöscht",
  "Bugün silinecek": "Wird heute gelöscht",
- "Çöp Kutusu'nu boşalt": "Papierkorb leeren"
+ "Çöp Kutusu'nu boşalt": "Papierkorb leeren",
+ "Hızlı açılış": "Schneller Start",
+ "Oyun yaklaşık 2 saniye daha çabuk açılır, ama oyun sırasında FPS belirgin biçimde düşer. Yalnızca açılış süresi senin için FPS'ten önemliyse aç.": "Das Spiel startet etwa 2 Sekunden früher, aber die FPS sinken im Spiel deutlich. Nur aktivieren, wenn dir die Startzeit wichtiger ist als die FPS."
 }

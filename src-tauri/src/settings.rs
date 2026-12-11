@@ -58,6 +58,8 @@ pub struct Accessibility {
     pub smart_boost: bool,
     /// Artınca oyun ayarları her pakette bir kez daha ayarlanır ("Yeniden ayarla")
     pub boost_rev: u32,
+    /// Hızlı açılış: yalnızca hızlı (C1) derleyici; oyun ~2 sn önce açılır ama oyun içi FPS düşer
+    pub fast_start: bool,
 }
 
 impl Default for Accessibility {
@@ -73,6 +75,7 @@ impl Default for Accessibility {
             launcher_effects: true,
             smart_boost: true,
             boost_rev: 1,
+            fast_start: false,
         }
     }
 }

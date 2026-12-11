@@ -208,6 +208,10 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
     if boost {
         profile.flags.extend(crate::java::jvm::boost_flags(java.major));
     }
+    // Hızlı açılış (isteğe bağlı): yalnızca C1 derleyici; açılışı kısaltır, oyun içi FPS'i düşürür
+    if mode == LaunchMode::Play && state.settings.read().accessibility.fast_start {
+        profile.flags.push("-XX:TieredStopAtLevel=1".into());
+    }
 
     // Sınıf arşivi (AppCDS): korumalı ve denenmiş; olmazsa oyun eskisi gibi açılır
     if mode == LaunchMode::Play {
