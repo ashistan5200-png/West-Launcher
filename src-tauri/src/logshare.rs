@@ -123,6 +123,12 @@ pub fn debug_pack(paths: &Paths, inst: &Instance, app_version: &str) -> Result<P
     }
     put("bilgi.txt", &info)?;
 
+    // Launcher'ın kendi günlüğü (açılış süreleri, önbellek ısıtma, hatalar)
+    if let Ok(t) = std::fs::read_to_string(crate::logfile::path(&paths.root)) {
+        let tail: Vec<&str> = t.lines().rev().take(3000).collect();
+        put("launcher.log", &tail.into_iter().rev().collect::<Vec<_>>().join("\n"))?;
+    }
+
     // En yeni log ve çökme raporu
     let logs = manage::logs(&game);
     for (label, want_crash) in [("latest.log", false), ("son-cokme-raporu.txt", true)] {

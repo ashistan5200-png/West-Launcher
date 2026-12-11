@@ -34,6 +34,7 @@ pub mod sharedopts;
 pub mod logshare;
 pub mod notify;
 pub mod prewarm;
+pub mod logfile;
 
 use paths::Paths;
 use state::AppState;
@@ -42,6 +43,8 @@ use tauri::Manager;
 pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with_ansi(false)
+        .with_writer(logfile::Tee::init)
         .init();
 
     let paths = Paths::new(Paths::default_root());
