@@ -33,6 +33,7 @@ pub mod shortcut;
 pub mod sharedopts;
 pub mod logshare;
 pub mod notify;
+pub mod prewarm;
 
 use paths::Paths;
 use state::AppState;
@@ -80,6 +81,15 @@ pub fn run() {
             let paths = app.state::<state::AppState>().paths.clone();
             std::thread::spawn(move || {
                 instance::InstanceManager::new(&paths).trash_clean_expired();
+            });
+            // Son oynanan paketin dosyalarını arka planda diske değil belleğe al: "Oyna" daha çabuk açılır
+            let (http, paths) = {
+                let st = app.state::<state::AppState>();
+                (st.http.clone(), st.paths.clone())
+            };
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+                prewarm::warm(http, paths).await;
             });
             Ok(())
         })
