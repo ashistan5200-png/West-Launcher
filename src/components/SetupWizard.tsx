@@ -136,7 +136,9 @@ export function SetupWizard() {
       animate(mx, target, { duration: 0.34, ease: "easeOut" }),
       animate(my, [6, -40, 0], { duration: 0.42, times: [0, 0.45, 1], ease: ["easeOut", "easeIn"] }),
     ]);
+    setMood("land");
     setFacing(FACE_FRONT);
+    await new Promise((r) => setTimeout(r, 190));
     setMoving(false);
   };
 

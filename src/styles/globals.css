@@ -512,8 +512,9 @@ kbd { font-family: var(--mono); font-size: var(--fs-xs); padding: 1px 6px; borde
 .tour-dim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.42); }
 .tour-spot { position: fixed; border-radius: var(--radius); box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.42), 0 0 0 2px rgb(var(--accent) / 0.85); pointer-events: none !important; }
 .tour-ashi { position: fixed; left: 0; top: 0; display: flex; align-items: flex-start; gap: 4px; will-change: transform; }
-.tour-float { animation: hover-float 3.2s ease-in-out infinite; filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.35)); }
-@keyframes hover-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.tour-float { transform-origin: 50% 90%; animation: hover-float 3.2s ease-in-out infinite, hover-sway 5.6s ease-in-out infinite; filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.35)); }
+@keyframes hover-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+@keyframes hover-sway { 0%, 100% { rotate: -1.2deg; } 50% { rotate: 1.2deg; } }
 :root[data-motion="reduced"] .tour-float { animation: none; }
 .tour-bubble {
   position: relative; width: 320px; margin-top: 10px; padding: 13px 14px 12px; display: flex; flex-direction: column; gap: 8px;

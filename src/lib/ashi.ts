@@ -7,7 +7,7 @@ import { tx } from "@/lib/i18n";
 export type AshiMood =
   | "wave" | "idle" | "think" | "search" | "bonk" | "celebrate" | "sad"
   // Kurulum sihirbazı (kartın üstünde oturan maskot)
-  | "sit" | "sit-wave" | "sit-cover" | "sit-peek" | "run" | "jump";
+  | "sit" | "sit-wave" | "sit-cover" | "sit-peek" | "run" | "jump" | "land";
 
 const pick = <T,>(arr: T[], seed: number) => arr[Math.abs(seed) % arr.length];
 
