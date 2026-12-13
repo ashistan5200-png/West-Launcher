@@ -79,8 +79,19 @@ export function BrowsePage() {
     if (isTauri()) api.secretStatus().then((s) => setHasCf(!!s.curseforge)).catch(() => setHasCf(false));
   }, []);
   const cfTab = hasCf && params.get("source") === "curseforge" && fromInstance?.loader.kind !== "vanilla";
-  const kind: ContentKind = cfTab ? "mod" : (params.get("kind") as ContentKind) || (fromInstance?.loader.kind === "vanilla" ? "resourcepack" : "mod");
+  // Bağlantıdan gelen tür bilinmiyorsa varsayılana düş (bozuk adres sayfayı çökertmesin)
+  const asked = params.get("kind") as ContentKind | null;
+  const kind: ContentKind = cfTab ? "mod" : asked && KINDS.some((k) => k.id === asked) ? asked : fromInstance?.loader.kind === "vanilla" ? "resourcepack" : "mod";
   const [query, setQuery] = useState(params.get("q") ?? "");
+  // ?q= (komut paleti): sayfa açıkken gelse de aramaya yazılır, sonra adresten kalkar
+  const qParam = params.get("q");
+  useEffect(() => {
+    if (qParam === null) return;
+    setQuery(qParam);
+    const next = new URLSearchParams(params);
+    next.delete("q");
+    setParams(next, { replace: true });
+  }, [qParam]); // eslint-disable-line react-hooks/exhaustive-deps
   const [freeVersion, setVersion] = useState<string>("");
   const [freeLoader, setLoader] = useState<string>("");
   // Instance'tan gelindiyse sürüm ve yükleyici o instance'a kilitlenir
@@ -271,7 +282,7 @@ export function BrowsePage() {
         <div className="ctab-bar">
           <label className="ctab-search">
             <Search size={16} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx("{0} içinde ara…", KINDS.find((k) => k.id === kind)!.label)} autoFocus />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx("{0} içinde ara…", KINDS.find((k) => k.id === kind)?.label ?? tx("İçerik"))} autoFocus />
             {query && <button className="icon-btn sm" onClick={() => setQuery("")} aria-label={tx("Temizle")}><X size={14} /></button>}
           </label>
           <Menu

@@ -57,7 +57,9 @@ export const useSettings = create<SettingsState>((set, get) => ({
   loaded: false,
 
   load: async () => {
-    let settings = isTauri() ? await api.getSettings() : DEFAULT;
+    // Ayar dosyası okunamazsa varsayılanlarla aç: launcher yarım yüklü (tema yok, karşılama yok) kalmasın
+    let settings = isTauri() ? await api.getSettings().catch(() => DEFAULT) : DEFAULT;
+    if (!settings || typeof settings !== "object" || !settings.theme) settings = DEFAULT;
     // West Client tasarımına geçiş: eski varsayılan vurgu bir kez yeni varsayılana çevrilir
     let migrated = false;
     try {
@@ -106,7 +108,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
   replace: (settings) => {
     applyTheme(settings.theme);
-    set({ settings: { ...DEFAULT, ...settings, game: { ...DEFAULT.game, ...(settings.game ?? {}) } } });
+    set({ settings: { ...DEFAULT, ...settings, accessibility: { ...DEFAULT.accessibility, ...(settings.accessibility ?? {}) }, game: { ...DEFAULT.game, ...(settings.game ?? {}) } } });
   },
 
   setOfflineName: (n) => {

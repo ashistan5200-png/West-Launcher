@@ -6,9 +6,19 @@ export const formatDuration = (secs: number) => {
   return h ? tx("{0} sa {1} dk", h, m) : tx("{0} dk", m);
 };
 
-export const formatRelative = (iso: string | null) => {
-  if (!iso) return tx("Hiç oynanmadı");
-  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+/** Tarih değerini (ISO metni, unix saniye/milisaniye ya da Date) güvenle çevirir; geçersizse null */
+export const toDate = (v: string | number | Date | null | undefined): Date | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const d = v instanceof Date ? v : typeof v === "number" ? new Date(v < 1e12 ? v * 1000 : v) : new Date(v);
+  return Number.isFinite(d.getTime()) ? d : null;
+};
+
+/** "3 saat önce" — hiçbir girdide hata fırlatmaz; boşsa "Hiç oynanmadı", bozuksa "—" */
+export const formatRelative = (v: string | number | null | undefined) => {
+  if (v === null || v === undefined || v === "") return tx("Hiç oynanmadı");
+  const d = toDate(v);
+  if (!d) return "—";
+  const diff = (Date.now() - d.getTime()) / 1000;
   if (diff < 60) return tx("Az önce");
   // Tarayıcının kendi dil kuralları: "dün", "yesterday", "gestern"; tekil/çoğul doğru
   const rtf = new Intl.RelativeTimeFormat(getLang(), { numeric: "auto" });
@@ -45,15 +55,28 @@ export const STAGE_LABEL: Record<string, string> = {
   files: tx("Dosyalar indiriliyor"),
   java: tx("Java hazırlanıyor"),
   update: tx("İçerik güncelleniyor"),
+  content: tx("Modlar kuruluyor"),
+  import: tx("Aktarılıyor"),
   done: tx("Hazır"),
 };
 
 export const formatCount = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(".0", "")} M` : n >= 1_000 ? `${(n / 1_000).toFixed(1).replace(".0", "")} ${tx("B")}` : String(n);
 
+/** Tarih biçimi: gün ("12 Aralık"), saat ("14:05") ya da ikisi; geçersizse boş metin */
+export const formatDate = (v: string | number | Date | null | undefined, kind: "day" | "time" | "datetime" = "datetime") => {
+  const d = toDate(v);
+  if (!d) return "";
+  const loc = getLang() === "tr" ? "tr-TR" : getLang() === "de" ? "de-DE" : "en-US";
+  if (kind === "time") return d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
+  if (kind === "day") return d.toLocaleDateString(loc, { day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  return d.toLocaleString(loc, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric", hour: "2-digit", minute: "2-digit" });
+};
+
 /** Bayt → "12,4 MB" */
 export const formatBytes = (n: number) => {
-  if (n < 1024) return `${n} B`;
+  if (!Number.isFinite(n) || n < 0) return "—";
+  if (n < 1024) return `${Math.round(n)} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${(n / 1048576).toFixed(n < 10 * 1048576 ? 1 : 0)} MB`;
 };

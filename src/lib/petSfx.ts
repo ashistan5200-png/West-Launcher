@@ -65,10 +65,11 @@ function noise(dur: number, o: { gain?: number; freq?: number; delay?: number } 
 export const petSfx = {
   /** Tutulup kaldırılırken: yukarı kayan "pop" */
   pickup: () => tone(380, 0.11, { to: 760, gain: 0.045 }),
-  /** Yere/kenara iniş: kısa tok ses */
+  /** Kenara iniş: ahşap basamak yerine oturur — kuru, kısa bir "tak" */
   land: () => {
-    tone(150, 0.12, { type: "triangle", to: 70, gain: 0.09 });
-    noise(0.06, { gain: 0.05, freq: 500 });
+    tone(190, 0.07, { type: "square", to: 110, gain: 0.03 });
+    tone(105, 0.12, { type: "sine", to: 70, gain: 0.09 });
+    noise(0.045, { gain: 0.07, freq: 1500 });
   },
   /** Zıplayış */
   hop: () => tone(300, 0.14, { to: 620, gain: 0.04, type: "triangle" }),

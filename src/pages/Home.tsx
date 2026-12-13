@@ -6,6 +6,10 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
+import { useShallow } from "zustand/react/shallow";
+import { useLaunchPhase } from "@/lib/launchPhase";
+import { LaunchLine } from "@/components/LaunchStatus";
+import { Sk, SkRows } from "@/components/ui/Skeleton";
 import { useSettings } from "@/stores/settings";
 import { useOnboarding } from "@/stores/onboarding";
 import { useContent } from "@/stores/content";
@@ -107,17 +111,18 @@ function useLayout() {
 }
 
 const fileSrc = (p: string) => (isTauri() ? convertFileSrc(p) : p);
-const ago = (unixSecs: number) => formatRelative(new Date(unixSecs * 1000).toISOString());
+const ago = (unixSecs: number) => formatRelative(unixSecs);
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { instances, running, launching, launch, kill } = useInstances();
+  const { instances, loaded, running, launching, launch, kill } = useInstances(useShallow((s) => ({ instances: s.instances, loaded: s.loaded, running: s.running, launching: s.launching, launch: s.launch, kill: s.kill })));
   const offlineName = useSettings((s) => s.offlineName);
   const playable = useMemo(
     () => instances.filter((i) => !i.isTemplate).sort((a, b) => (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? "")),
     [instances],
   );
   const hero = playable[0];
+  const phase = useLaunchPhase(hero?.id);
   const [modal, setModal] = useState<null | "server" | "fps">(null);
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [modCount, setModCount] = useState<number | null>(null);
@@ -160,9 +165,11 @@ export function HomePage() {
     { icon: FolderInput, title: tx("Başka launcher'dan aktar"), run: () => useOnboarding.getState().openWizard() },
   ];
 
+  // Liste gelmeden "hoş geldin" ekranı çıkmasın: yerinde bekleyen iskelet
+  if (!hero && !loaded) return <HomeSkeleton />;
   if (!hero) {
     return (
-      <div className="page hm">
+      <div className="hm">
         <section className="hm-welcome">
           <Logo size={40} />
           <h1>{tx("West Client'a hoş geldin")}</h1>
@@ -231,7 +238,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="page hm">
+    <div className="hm">
       <div className="hm-tools">
         {editing ? (
           <>
@@ -253,12 +260,14 @@ export function HomePage() {
         <div className="hm-strip-text">
           <span className="hm-kicker">{heroRunning ? tx("Şu an oynanıyor") : tx("Kaldığın yerden devam et")}</span>
           <h1 className="truncate">{hero.name}</h1>
-          <span className="hm-facts">
-            {LOADER_LABEL[hero.loader.kind]} {hero.mcVersion}
-            {modCount !== null && modCount > 0 && <> · {tx("{0} mod", modCount)}</>}
-            {hero.totalPlaySecs > 0 && <> · {tx("{0} oynandı", formatDuration(hero.totalPlaySecs))}</>}
-            {hero.lastPlayed && <> · {formatRelative(hero.lastPlayed)}</>}
-          </span>
+          {phase ? <LaunchLine id={hero.id} /> : (
+            <span className="hm-facts">
+              {LOADER_LABEL[hero.loader.kind]} {hero.mcVersion}
+              {modCount !== null && modCount > 0 && <> · {tx("{0} mod", modCount)}</>}
+              {hero.totalPlaySecs > 0 && <> · {tx("{0} oynandı", formatDuration(hero.totalPlaySecs))}</>}
+              {hero.lastPlayed && <> · {formatRelative(hero.lastPlayed)}</>}
+            </span>
+          )}
         </div>
         <div className="hm-strip-actions">
           <NewMenu items={newItems} />
@@ -336,6 +345,21 @@ function Seg({ value, onChange, labels }: { value: Size; onChange: (v: Size) => 
         <button key={v} className={clsx(value === v && "active")} aria-pressed={value === v} onClick={() => onChange(v)}>{tx(labels[v])}</button>
       ))}
     </span>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="hm" aria-busy>
+      <section className="hm-strip skel">
+        <Sk w={64} h={64} r={14} />
+        <div className="hm-strip-text"><Sk w={150} h={11} /><Sk w={260} h={22} /><Sk w={220} h={12} /></div>
+        <Sk w={128} h={42} r={10} />
+      </section>
+      <div className="hm-grid">
+        {[0, 1].map((i) => <div key={i} className="hm-isl sz-m"><div className="hm-card skel"><Sk w={130} h={14} /><SkRows n={3} h={44} /></div></div>)}
+      </div>
+    </div>
   );
 }
 

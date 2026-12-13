@@ -6,6 +6,9 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles/globals.css";
 import "./styles/rota.css";
+import { installGlobalErrorLog } from "./lib/report";
+
+installGlobalErrorLog();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

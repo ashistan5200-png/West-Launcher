@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { isTauri } from "@/lib/ipc";
+import { onRestChange, resting } from "@/lib/rest";
 import { useInstances } from "@/stores/instances";
 import { useSettings } from "@/stores/settings";
 import type { Instance } from "@/lib/types";
@@ -209,10 +210,14 @@ export function AmbientSky({ quiet = false }: { quiet?: boolean }) {
           ctx.fillRect(px, py, q.s + (fx === "petals" ? 1 : 0), q.s);
         }
       }
-      if (!reduce) raf = requestAnimationFrame(draw);
+      // Oyun açıkken ya da pencere gizliyken son kare kalır, döngü durur
+      raf = !reduce && !resting() ? requestAnimationFrame(draw) : 0;
     };
     raf = requestAnimationFrame(draw);
-    return () => { alive = false; cancelAnimationFrame(raf); };
+    const off = onRestChange((r) => {
+      if (!r && alive && !raf && !reduce) raf = requestAnimationFrame(draw);
+    });
+    return () => { alive = false; cancelAnimationFrame(raf); off(); };
   }, [seed, pal, banner, reduce, height, fx, useBanner]);
 
   const motes = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ left: (i * 37 + 11) % 100, delay: -((i * 3.3) % 20), dur: 14 + ((i * 7) % 12), size: 3 + (i % 3) * 2, top: 35 + ((i * 53) % 60) })), []);

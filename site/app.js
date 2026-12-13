@@ -167,6 +167,7 @@
     browse: "Modrinth ve CurseForge'da ara; paketine uyan sürüm ve gerekli kütüphaneler kendiliğinden gelir.",
     skins: "Büyük 3D önizleme, arşiv ve hesap değiştirme aynı sayfada.",
     library: "Bütün paketlerin kapaklarıyla; kodla arkadaşının paketini ekle, şablondan yenisini aç.",
+    palette: "Ctrl+K ile her yerden ara: instance'ı oynat, dünyaya ya da sunucuya gir, sayfaya geç, ayarı bul.",
   };
   $$(".tour-tabs button").forEach((b) => b.addEventListener("click", () => {
     $$(".tour-tabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); });

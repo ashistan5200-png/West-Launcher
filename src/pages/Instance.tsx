@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Paintbrush, Pencil, Boxes, Clock, Copy, FileText, FolderOpen, Globe2, LayoutTemplate, Loader2, MoreVertical, Play, Settings2, Share2, Square, Tag, Timer, Trash2, Folder, Truck, Wrench, MonitorUp } from "lucide-react";
+import { Paintbrush, Pencil, Boxes, Clock, Copy, FileText, FolderOpen, Globe2, LayoutTemplate, Loader2, MoreVertical, Play, Settings2, Share2, Square, Tag, Timer, Trash2, Folder, Truck, Wrench, MonitorUp, Check } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
+import { useShallow } from "zustand/react/shallow";
+import { useLaunchPhase } from "@/lib/launchPhase";
+import { LaunchLine } from "@/components/LaunchStatus";
 import { useSettings } from "@/stores/settings";
 import { useContent } from "@/stores/content";
 import { useAccounts } from "@/stores/accounts";
@@ -34,13 +37,22 @@ const TABS: { id: Tab; label: string; icon: typeof Boxes }[] = [
 export function InstancePage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const { instances, running, launching, logs, lastExit, launch, kill, remove, clone, refresh } = useInstances();
+  // Loglar burada okunmaz (LogsTab kendisi dinler): her log satırında bütün sayfa yeniden çizilmesin
+  const { instances, running, launching, lastExit, launch, kill, remove, clone, refresh } = useInstances(
+    useShallow((s) => ({ instances: s.instances, running: s.running, launching: s.launching, lastExit: s.lastExit, launch: s.launch, kill: s.kill, remove: s.remove, clone: s.clone, refresh: s.refresh })),
+  );
   const offlineName = useSettings((s) => s.offlineName);
+  const loaded = useInstances((s) => s.loaded);
   const inst = instances.find((i) => i.id === id);
   const hunting = useHuntRunning(id);
   const openAshi = useAshi((s) => s.openConfirm);
   const location = useLocation();
-  const [tab, setTab] = useState<Tab>(((location.state as { tab?: Tab } | null)?.tab) ?? "content");
+  const askedTab = (location.state as { tab?: Tab } | null)?.tab;
+  const [tab, setTab] = useState<Tab>(askedTab ?? "content");
+  // Aynı instance açıkken başka sekmeyle gelinirse (komut paleti) o sekmeye geç
+  useEffect(() => {
+    if (askedTab) setTab(askedTab);
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cloneOpen, setCloneOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [appearOpen, setAppearOpen] = useState(false);
@@ -62,6 +74,7 @@ export function InstancePage() {
       setPackUpd(null);
       setNotice(tx("Paket güncellendi. Dünyaların ve ayarların yerinde."));
     } catch (e) {
+      useInstances.getState().clearProgress(id);
       setNotice(errorText(e));
     } finally {
       setPackBusy(false);
@@ -70,7 +83,7 @@ export function InstancePage() {
 
   const [repair, setRepair] = useState<{ busy: boolean; error?: boolean; text: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  if (!inst) return <p className="muted pad">{tx("Instance bulunamadı.")}</p>;
+  if (!inst) return loaded ? <p className="muted pad">{tx("Instance bulunamadı.")}</p> : null;
 
   const isRunning = running[id] !== undefined;
   const isLaunching = !!launching[id];
@@ -120,7 +133,7 @@ export function InstancePage() {
             {inst.importedFrom && <><span className="dot" /><span>↳ {inst.importedFrom}</span></>}
           </div>
           <div className="ihead-line">
-            <span><Clock size={16} /> {inst.lastPlayed ? tx("Son oynama: {0}", formatRelative(inst.lastPlayed).toLowerCase()) : tx("Hiç oynanmadı")}</span>
+            <HeadStatus inst={inst} />
           </div>
         </div>
         <div className="ihead-actions">
@@ -140,7 +153,7 @@ export function InstancePage() {
             trigger={() => <button className="icon-btn" aria-label={tx("Daha fazla")}><MoreVertical size={20} /></button>}
             items={[
               { label: tx("Görünümü düzenle"), icon: <Paintbrush size={14} />, onClick: () => setAppearOpen(true) },
-              { label: tx("Klasörü aç"), icon: <FolderOpen size={14} />, onClick: async () => api.openPath(await api.instancePath(id)) },
+              { label: tx("Klasörü aç"), icon: <FolderOpen size={14} />, onClick: () => void api.instancePath(id).then((p) => api.openPath(p)).catch((e) => setNotice(errorText(e))) },
               { label: tx("Dosyaları onar"), icon: <Wrench size={14} />, disabled: locked || repair?.busy, onClick: () => void runRepair() },
               { label: tx("Ashi Taşıyıcı: başka sürüme taşı"), icon: <Truck size={14} />, disabled: locked, onClick: () => setPortOpen(true) },
               { label: tx("Masaüstüne kısayol ekle"), icon: <MonitorUp size={14} />, onClick: async () => {
@@ -148,7 +161,10 @@ export function InstancePage() {
                 catch (e) { setNotice(errorText(e)); }
               } },
               { label: tx("Klonla"), icon: <Copy size={14} />, onClick: () => setCloneOpen(true) },
-              { label: tx("Şablon oluştur"), icon: <LayoutTemplate size={14} />, onClick: async () => { await api.makeTemplate(id, `${inst.name} şablonu`); await refresh(); } },
+              { label: tx("Şablon oluştur"), icon: <LayoutTemplate size={14} />, onClick: async () => {
+                try { await api.makeTemplate(id, `${inst.name} şablonu`); await refresh(); setNotice(tx("Şablon oluşturuldu; Kütüphane'de bulabilirsin.")); }
+                catch (e) { setNotice(errorText(e)); }
+              } },
               { label: tx("Instance'ı sil"), icon: <Trash2 size={14} />, danger: true, disabled: locked, onClick: () => void del() },
             ]}
           />
@@ -205,7 +221,7 @@ export function InstancePage() {
       {tab === "content" && <ContentTab instanceId={id} locked={locked} />}
       {tab === "files" && <FilesTab instanceId={id} />}
       {tab === "worlds" && <WorldsTab instanceId={id} locked={locked} />}
-      {tab === "logs" && <LogsTab instanceId={id} live={logs[id] ?? []} />}
+      {tab === "logs" && <LogsTab instanceId={id} />}
       {tab === "share" && <ShareTab instance={inst} />}
       {tab === "settings" && <InstanceSettings instance={inst} onDelete={() => void del()} />}
 
@@ -231,9 +247,19 @@ function InstanceSettings({ instance, onDelete }: { instance: Instance; onDelete
     api.previewJvm(instance.id, major).then(setJvm).catch(() => setJvm(null));
   }, [instance.id, instance.mcVersion, instance.memoryMb]);
 
+  // Kaydet: sonucu düğmenin yanında söyler (sessizce başarısız olmasın)
+  const [saveState, setSaveState] = useState<{ busy?: boolean; ok?: boolean; error?: string }>({});
+  const dirty = JSON.stringify(draft) !== JSON.stringify(instance);
   const save = async () => {
-    await api.updateInstance(draft);
-    await refresh();
+    setSaveState({ busy: true });
+    try {
+      await api.updateInstance(draft);
+      await refresh();
+      setSaveState({ ok: true });
+      window.setTimeout(() => setSaveState((s) => (s.ok ? {} : s)), 2000);
+    } catch (e) {
+      setSaveState({ error: errorText(e) });
+    }
   };
 
   return (
@@ -276,9 +302,12 @@ function InstanceSettings({ instance, onDelete }: { instance: Instance; onDelete
           />
         </label>
         <div className="row">
-          <button className="btn btn-primary" onClick={save}>{tx("Kaydet")}</button>
+          <button className="btn btn-primary" disabled={saveState.busy || (!dirty && !saveState.error)} onClick={() => void save()}>
+            {saveState.busy ? <Loader2 size={15} className="spin" /> : saveState.ok ? <Check size={15} /> : null} {saveState.ok ? tx("Kaydedildi") : tx("Kaydet")}
+          </button>
           <button className="btn btn-danger-ghost" onClick={onDelete}><Trash2 size={15} /> {tx("Sil")}</button>
         </div>
+        {saveState.error && <div className="banner banner-error" role="alert">{saveState.error}</div>}
       </section>
 
       <VersionCard instance={instance} />
@@ -431,4 +460,11 @@ function VersionCard({ instance }: { instance: Instance }) {
       </button>
     </section>
   );
+}
+
+/** Başlıktaki son satır: açılış/oyun sürerken canlı durum, yoksa son oynama zamanı */
+function HeadStatus({ inst }: { inst: Instance }) {
+  const ph = useLaunchPhase(inst.id);
+  if (ph) return <LaunchLine id={inst.id} />;
+  return <span><Clock size={16} /> {inst.lastPlayed ? tx("Son oynama: {0}", formatRelative(inst.lastPlayed).toLowerCase()) : tx("Hiç oynanmadı")}</span>;
 }

@@ -6,6 +6,7 @@ import { usePet, type Perch } from "@/stores/pet";
 import { useOnboarding } from "@/stores/onboarding";
 import { tx } from "@/lib/i18n";
 import { petSfx } from "@/lib/petSfx";
+import { resting } from "@/lib/rest";
 
 /**
  * Kenar maskotu: Ashi varsayılan olarak sol altta, Ayarlar'ın üstündeki çizgide oturur.
@@ -20,13 +21,13 @@ const H = 130;
 const CW = 270;
 const CH = 300;
 const ZOOM = (0.88 * H) / CH;
-/** Oturma çizgisi, tuvalin altından bu orana kadar yukarıdadır (Ashi3D oturuş geometrisi) */
-const SEAT = 0.66;
+/** Kenar çizgisinin figür kutusundaki yeri (üstten oran): ahşap basamağın alt kenarı buraya oturur (Ashi3D geometrisi) */
+const SEAT = 0.835;
 const SLEEP_AFTER = 30_000;
 const FACE_FRONT = -0.42;
 
-/** Bir şeyin üstüne oturulabilen öğeler */
-const PERCH_SEL = ".rota-nav, .hm-strip, .hm-card, .card, [data-perch]";
+/** Bir şeyin üstüne oturulabilen öğeler (Oyna şeridi hariç: Ashi asıl düğmeyi kapatmasın) */
+const PERCH_SEL = ".rota-nav, .hm-card, .card, [data-perch]";
 const HOME_SEL = ".rota-side-bottom";
 
 const OUCH_LINES = ["Ah!", "Auu!", "Kafam!"];
@@ -79,7 +80,7 @@ function nearestPerch(px: number, py: number, maxDist = 80): { perch: Perch; spo
     // Kartların üstü, menü düğmelerinden tercih edilir
     const d = Math.hypot(dx, dy) * (el.matches(".rota-nav") ? 1 : 0.75);
     if (d > maxDist || (best && d >= best.d)) return;
-    const sel = ["[data-perch]", ".rota-nav", ".hm-strip", ".hm-card", ".card"].find((s) => el.matches(s));
+    const sel = ["[data-perch]", ".rota-nav", ".hm-card", ".card"].find((s) => el.matches(s));
     if (!sel) return;
     const idx = Array.from(document.querySelectorAll(sel)).indexOf(el);
     if (idx < 0) return;
@@ -230,7 +231,8 @@ function Pet() {
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const el = box.current;
-      if (!el) return;
+      // Oyun açıkken Ashi yerinde durur; konum hesabı da beklesin
+      if (!el || (mode.current === "perched" && resting())) return;
       const tg = target();
       if (!pos.current) pos.current = { x: tg.x, y: tg.y };
       let visible = tg.visible;
@@ -571,7 +573,7 @@ function Pet() {
       <div ref={box} className="ashi-pet" style={{ width: CW, height: CH }}>
         <AshiAvatar mood={mood} facing={FACE_FRONT} width={CW} height={CH} zoom={ZOOM} ledge motion={motion} />
         {mood === "sleep" && (
-          <span className="ashi-zzz" aria-hidden>
+          <span className="ashi-zzz" aria-hidden style={{ left: CW / 2 + 16, top: CH / 2 - 92, right: "auto" }}>
             <i>z</i>
             <i>z</i>
             <i>Z</i>

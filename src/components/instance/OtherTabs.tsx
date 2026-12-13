@@ -18,7 +18,8 @@ import { useContent } from "@/stores/content";
 import { useSettings } from "@/stores/settings";
 
 const fmtSize = (b: number) => (b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const fromUnix = (s: number | null) => (s ? new Date(s * 1000).toISOString() : null);
+/** Unix saniye → formatRelative girdisi (0/boş = hiç) */
+const fromUnix = (s: number | null) => (s ? s : null);
 const errText = (e: unknown) => errorText(e);
 
 // ───────── Dünyalar ─────────
@@ -143,7 +144,37 @@ export function WorldsTab({ instanceId, locked }: { instanceId: string; locked: 
 // ───────── Loglar ─────────
 const level = (l: string) => (/\b(ERROR|FATAL)\b|Exception|^\s+at /.test(l) ? "err" : /\bWARN\b/.test(l) ? "warn" : "");
 
-export function LogsTab({ instanceId, live }: { instanceId: string; live: { line: string; stderr: boolean }[] }) {
+type LogLine = { line: string; stderr: boolean };
+const NO_LINES: LogLine[] = [];
+/** Canlı konsolda en fazla bu kadar satır çizilir (tamamı log dosyasında) */
+const LIVE_CAP = 1500;
+
+/** Canlı loglar: oyun hızlı yazarken saniyede en fazla ~4 kez güncellenir */
+function useLiveLog(instanceId: string): LogLine[] {
+  const [shown, setShown] = useState<LogLine[]>(() => useInstances.getState().logs[instanceId] ?? NO_LINES);
+  useEffect(() => {
+    let timer = 0;
+    let last = 0;
+    const push = () => {
+      timer = 0;
+      last = performance.now();
+      setShown(useInstances.getState().logs[instanceId] ?? NO_LINES);
+    };
+    push();
+    const un = useInstances.subscribe((s, prev) => {
+      if (s.logs[instanceId] === prev.logs[instanceId] || timer) return;
+      timer = window.setTimeout(push, Math.max(0, 250 - (performance.now() - last)));
+    });
+    return () => {
+      un();
+      window.clearTimeout(timer);
+    };
+  }, [instanceId]);
+  return shown;
+}
+
+export function LogsTab({ instanceId }: { instanceId: string }) {
+  const live = useLiveLog(instanceId);
   const [files, setFiles] = useState<LogFile[]>([]);
   const [sel, setSel] = useState<string>("live");
   const [text, setText] = useState<string | null>(null);
@@ -189,8 +220,10 @@ export function LogsTab({ instanceId, live }: { instanceId: string; live: { line
     return f ? src.filter((l) => l.line.toLowerCase().includes(f)) : src;
   }, [sel, live, text, filter]);
 
+  // Alta yapışık kal: kullanıcı yukarı kaydırıp okuyorsa yerinden oynatma
+  const stick = useRef(true);
   useEffect(() => {
-    if (ref.current && sel === "live") ref.current.scrollTop = ref.current.scrollHeight;
+    if (ref.current && sel === "live" && stick.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [lines, sel]);
 
   return (
@@ -221,11 +254,11 @@ export function LogsTab({ instanceId, live }: { instanceId: string; live: { line
             {sharing === "pack" ? <Loader2 size={14} className="spin" /> : <PackageOpen size={14} />} {tx("Hata paketi")}
           </button>
         </div>
-        <div className="console" ref={ref}>
+        <div className="console" ref={ref} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
           {sel !== "live" && text === null ? <Loader2 size={16} className="spin" /> : lines.length === 0 ? (
             <span className="muted">{sel === "live" ? tx("Oyun başlatıldığında loglar burada akacak.") : tx("Eşleşen satır yok.")}</span>
           ) : (
-            lines.slice(-6000).map((l, i) => <div key={i} className={clsx("log-line", l.stderr && "stderr", level(l.line))}>{l.line}</div>)
+            lines.slice(sel === "live" ? -LIVE_CAP : -6000).map((l, i) => <div key={i} className={clsx("log-line", l.stderr && "stderr", level(l.line))}>{l.line}</div>)
           )}
         </div>
       </div>

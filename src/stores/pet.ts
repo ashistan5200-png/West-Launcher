@@ -22,7 +22,8 @@ function load(): { enabled: boolean; sfx: boolean; perch: Perch | null } {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     const p = o.perch;
-    const ok = p && typeof p.sel === "string" && Number.isFinite(p.idx) && Number.isFinite(p.fx);
+    // Eski sürümde Oyna şeridine oturtulduysa eve dönsün (asıl düğmeyi kapatmasın)
+    const ok = p && typeof p.sel === "string" && p.sel !== ".hm-strip" && Number.isFinite(p.idx) && Number.isFinite(p.fx);
     return { enabled: o.enabled !== false, sfx: o.sfx !== false, perch: ok ? { sel: p.sel, idx: p.idx, fx: p.fx } : null };
   } catch {
     return { enabled: true, sfx: true, perch: null };

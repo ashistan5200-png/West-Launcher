@@ -5,6 +5,7 @@ import { ChevronDown, Clock, CloudDownload, Import, PackageOpen, LayoutGrid, Lin
 import { useOnboarding } from "@/stores/onboarding";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
+import { useShallow } from "zustand/react/shallow";
 import { useSettings } from "@/stores/settings";
 import { InstanceIcon } from "@/components/InstanceIcon";
 import { InstanceBanner } from "@/components/InstanceBanner";
@@ -12,6 +13,7 @@ import { CreateInstanceModal } from "@/components/CreateInstanceModal";
 import type { Instance, LoaderKind } from "@/lib/types";
 import { LOADER_LABEL, formatDuration, formatRelative } from "@/lib/format";
 import { tx } from "@/lib/i18n";
+import { Sk } from "@/components/ui/Skeleton";
 import { api, isTauri } from "@/lib/ipc";
 import { errorText } from "@/lib/format";
 import { TrashModal } from "@/components/TrashModal";
@@ -36,6 +38,7 @@ export function LibraryPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const instances = useInstances((s) => s.instances);
+  const loaded = useInstances((s) => s.loaded);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<"grid" | "list">(get(VIEW_KEY, "grid") as "grid" | "list");
@@ -151,7 +154,9 @@ export function LibraryPage() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && !loaded ? (
+        <div className="rota-grid" aria-busy>{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="rota-card skel"><Sk className="sk-cover" /><div className="rota-card-body"><Sk w="60%" h={14} /><Sk w="40%" h={11} /></div></div>)}</div>
+      ) : filtered.length === 0 ? (
         <div className="lib-empty">
           <p className="muted">{instances.length ? tx("Eşleşen instance yok.") : tx("Henüz instance yok.")}</p>
           {!instances.length && <button className="btn btn-primary" onClick={() => setParams({ new: "1" })}><Plus size={15} /> {tx("İlk instance'ını oluştur")}</button>}
@@ -187,7 +192,7 @@ export function LibraryPage() {
 }
 
 function usePlay(i: Instance) {
-  const { running, launching, launch, kill } = useInstances();
+  const { running, launching, launch, kill } = useInstances(useShallow((s) => ({ running: s.running, launching: s.launching, launch: s.launch, kill: s.kill })));
   const offlineName = useSettings((s) => s.offlineName);
   const r = running[i.id] !== undefined, l = !!launching[i.id];
   const toggle = (e: React.MouseEvent) => { e.stopPropagation(); if (r) void kill(i.id); else if (!l) void launch(i.id, offlineName); };
@@ -241,6 +246,8 @@ function FromTemplate({ i }: { i: Instance }) {
           const created = await api.createFromTemplate(i.id, i.name.replace(/ şablonu$/, ""));
           await refresh();
           navigate(`/instance/${created.id}`);
+        } catch (e) {
+          useInstances.setState({ error: errorText(e) });
         } finally {
           setBusy(false);
         }

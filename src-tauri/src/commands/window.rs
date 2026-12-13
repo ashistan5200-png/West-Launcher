@@ -32,3 +32,15 @@ pub fn apply_effect(window: &WebviewWindow, effect: &str) {
 pub fn set_window_effect(window: WebviewWindow, effect: String) {
     apply_effect(&window, &effect);
 }
+
+/// Arayüzde yakalanan hatalar `launcher.log`'a yazılır; böylece "Hata paketi" ve log paylaşımıyla bize ulaşır.
+#[tauri::command]
+pub fn log_frontend(level: String, message: String) {
+    // Uzun yığın izleri günlüğü şişirmesin
+    let msg: String = message.chars().take(4000).collect();
+    match level.as_str() {
+        "error" => tracing::error!("arayüz: {msg}"),
+        "warn" => tracing::warn!("arayüz: {msg}"),
+        _ => tracing::info!("arayüz: {msg}"),
+    }
+}

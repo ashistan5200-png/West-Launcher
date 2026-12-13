@@ -26,6 +26,8 @@ export const api = {
   storageReport: () => invoke<StorageReport>("storage_report"),
   resetSettings: () => invoke<Settings>("reset_settings"),
   setWindowEffect: (effect: string) => invoke<void>("set_window_effect", { effect }),
+  /** Arayüz hatasını launcher.log'a yazar (Hata paketiyle bize ulaşır) */
+  logFrontend: (level: "error" | "warn" | "info", message: string) => invoke<void>("log_frontend", { level, message }),
 
   // sürümler
   listMcVersions: (includeSnapshots = false) => invoke<ManifestEntry[]>("list_mc_versions", { includeSnapshots }),

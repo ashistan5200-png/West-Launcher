@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import { TitleBar } from "@/components/TitleBar";
 import { Sidebar } from "@/components/Sidebar";
 import { ProgressDock } from "@/components/ProgressDock";
@@ -39,6 +39,9 @@ import { AshiSolver } from "@/components/AshiSolver";
 import { useSettings } from "@/stores/settings";
 import { useInstances } from "@/stores/instances";
 import { AmbientSky } from "@/components/AmbientSky";
+import { AppCrash, Boundary, PageCrash, Quiet } from "@/components/ErrorBoundary";
+import { usePalette } from "@/stores/palette";
+import { CommandPalette, PaletteHotkey } from "@/components/CommandPalette";
 
 export default function App() {
   const location = useLocation();
@@ -59,14 +62,17 @@ export default function App() {
   }, [location.pathname]);
   const loadSettings = useSettings((s) => s.load);
   const reduceMotion = useSettings((s) => s.settings.theme.reduceMotion);
-  const { refresh, bindEvents } = useInstances();
+  // Seçicilerle: log satırları ve ilerleme olayları kökü (dolayısıyla bütün arayüzü) yeniden çizdirmesin
+  const refresh = useInstances((s) => s.refresh);
+  const bindEvents = useInstances((s) => s.bindEvents);
   // Oyun açıkken launcher dinlenir: animasyonlar, geçişler ve bulanıklık durur (ekran kartı/işlemci oyuna kalır)
   const gameRunning = useInstances((s) => Object.keys(s.running).length > 0);
   useEffect(() => {
     if (gameRunning) document.documentElement.dataset.game = "1";
     else delete document.documentElement.dataset.game;
   }, [gameRunning]);
-  const { bindEvents: bindAshi, loadSkin } = useAshi();
+  const bindAshi = useAshi((s) => s.bindEvents);
+  const loadSkin = useAshi((s) => s.loadSkin);
 
   useEffect(() => {
     void loadSettings();
@@ -84,64 +90,76 @@ export default function App() {
     };
   }, [loadSettings, refresh, bindEvents, bindAshi, loadSkin]);
 
+  // Yardımcı pencereler çökerse sayfa değişince yeniden denenir
+  const route = location.pathname;
+  // Yeni sayfa en üstten açılsın (içerik alanı tek kaydırma kabı)
+  const contentRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [route]);
+
   return (
     <MotionConfig reducedMotion={reduceMotion ? "always" : "never"} transition={{ type: "spring", stiffness: 420, damping: 34 }}>
-      <div className="shell">
-        <TitleBar />
-        <UpdateBanner />
-        <div className="shell-body">
-          <Sidebar />
-          <main className="content">
-            <AmbientSky quiet={location.pathname !== "/"} />
-            <AnimatePresence mode="wait">
+      <Boundary name="uygulama" fallback={(p) => <AppCrash {...p} />}>
+        <div className="shell">
+          <TitleBar />
+          <Quiet name="güncelleme şeridi"><UpdateBanner /></Quiet>
+          <div className="shell-body">
+            <Sidebar />
+            <main className="content" ref={contentRef}>
+              <Quiet name="gökyüzü"><AmbientSky quiet={route !== "/"} /></Quiet>
+              {/* Yeni sayfa beklemeden gelir (çıkış animasyonu yok), yalnızca yumuşakça belirir */}
               <motion.div
-                key={location.pathname}
+                key={route}
                 className="page"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               >
-                <Routes location={location}>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/library" element={<LibraryPage />} />
-                  <Route path="/instance/:id" element={<InstancePage />} />
-                  <Route path="/browse" element={<BrowsePage />} />
-                  <Route path="/servers" element={<ServersPage />} />
-                  <Route path="/skins" element={<SkinsPage />} />
-                  <Route path="/gallery" element={<GalleryPage />} />
-                  <Route path="/news" element={<NewsPage />} />
-                  <Route path="/account" element={<AccountPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                </Routes>
+                <Boundary name={`sayfa ${route}`} fallback={(p) => <PageCrash {...p} />}>
+                  <Routes location={location}>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/library" element={<LibraryPage />} />
+                    <Route path="/instance/:id" element={<InstancePage />} />
+                    <Route path="/browse" element={<BrowsePage />} />
+                    <Route path="/servers" element={<ServersPage />} />
+                    <Route path="/skins" element={<SkinsPage />} />
+                    <Route path="/gallery" element={<GalleryPage />} />
+                    <Route path="/news" element={<NewsPage />} />
+                    <Route path="/account" element={<AccountPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                  </Routes>
+                </Boundary>
               </motion.div>
-            </AnimatePresence>
-          </main>
+            </main>
+          </div>
+          <div className="dock">
+            <Quiet name="Ashi rıhtımı" resetKey={route}><AshiDock /></Quiet>
+            <Quiet name="içerik bildirimleri" resetKey={route}><ContentToasts /></Quiet>
+            <Quiet name="ilerleme" resetKey={route}><ProgressDock /></Quiet>
+          </div>
+          <Quiet name="Ashi onayı" resetKey={route} notice><AshiConfirmModal /></Quiet>
+          <Quiet name="davet" resetKey={route} notice><InviteHost /></Quiet>
+          <Quiet name="Ashi Çözücü" resetKey={route} notice><AshiSolver /></Quiet>
+          <Quiet name="görsel kırpıcı" resetKey={route} notice><ImageCropperHost /></Quiet>
+          <Quiet name="onay" resetKey={route} notice><ConfirmHost /></Quiet>
+          <Quiet name="imleç izi"><CursorTrail /></Quiet>
+          <Quiet name="Ashi köşe"><AshiPet /></Quiet>
+          <Quiet name="müzik"><BackgroundMusic /></Quiet>
+          <Quiet name="içe aktarma" resetKey={route} notice><ImportWizard /></Quiet>
+          <Quiet name="Ashi turu"><AshiTour /></Quiet>
+          <Quiet name="güncelleme" resetKey={route} notice><UpdateModal /></Quiet>
+          <SetupWizard />
+          <LoginModal />
+          <PaletteHotkey />
+          <Quiet name="komut paleti" resetKey={route} notice onCatch={() => usePalette.getState().hide()}><CommandPalette /></Quiet>
+          <Quiet name="sağ tık menüsü" resetKey={route}><ContextMenu /></Quiet>
+          <LockScreen />
+          <Quiet name="ipuçları"><TooltipLayer /></Quiet>
+          <Quiet name="açılış"><Splash /></Quiet>
+          <ErrorToast />
         </div>
-        <div className="dock">
-          <AshiDock />
-          <ContentToasts />
-          <ProgressDock />
-        </div>
-        <AshiConfirmModal />
-        <InviteHost />
-        <AshiSolver />
-        <ImageCropperHost />
-        <ConfirmHost />
-        <CursorTrail />
-        <AshiPet />
-        <BackgroundMusic />
-        <ImportWizard />
-        <AshiTour />
-        <UpdateModal />
-        <SetupWizard />
-        <LoginModal />
-        <ContextMenu />
-        <LockScreen />
-        <TooltipLayer />
-        <Splash />
-        <ErrorToast />
-      </div>
+      </Boundary>
     </MotionConfig>
   );
 }

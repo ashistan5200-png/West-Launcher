@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { FunctionAnimation, SkinViewer, type PlayerObject } from "skinview3d";
-import { AmbientLight, BoxGeometry, CircleGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFSoftShadowMap, PlaneGeometry, ShadowMaterial, TorusGeometry } from "three";
+import { AmbientLight, BoxGeometry, CanvasTexture, CircleGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, PCFSoftShadowMap, PlaneGeometry, ShadowMaterial, TorusGeometry } from "three";
 import type { AshiMood } from "@/lib/ashi";
 import { useAshi } from "@/stores/ashi";
 import { useSettings } from "@/stores/settings";
+import { onRestChange, resting } from "@/lib/rest";
 import { tx } from "@/lib/i18n";
 
 /**
@@ -87,18 +88,84 @@ const waveArm = (p: PlayerObject, t: number, r: number) => {
   p.skin.rightArm.rotation.z = lerp(p.skin.rightArm.rotation.z, Math.sin(t * 7.5) * 0.45 - 0.25, r);
 };
 
-/** Kenara oturan maskot: bacaklar aşağı sarkar ve ruh haline göre sallanır */
-const SEATED = new Set<AshiMood>(["sit", "sit-wave", "sit-cover", "sit-peek", "sleep", "eat", "scare"]);
-function dangleLegs(p: PlayerObject, mood: AshiMood, t: number, lt: number) {
-  const amp = { sit: 0.34, "sit-wave": 0.5, "sit-cover": 0.12, "sit-peek": 0.2, eat: 0.2, sleep: 0.035, scare: 0.1 }[mood as "sit"] ?? 0.25;
-  const f = mood === "sit-wave" ? 3.6 : mood === "sit-cover" ? 2.2 : 2.1;
-  let base = -0.1;
-  if (mood === "scare") base -= 0.75 * kf(lt, [[0, 0], [0.08, 1], [0.6, 0.35], [1.3, 0]]);
-  const kick = mood === "sit" ? Math.pow(Math.max(0, Math.sin(t * 0.9)), 14) * 0.55 : 0;
+/**
+ * Basamakta oturuş (köşe maskotu). Minecraft bacakları bükülmez; bu yüzden oturuş, bacakların basamağın ön kenarından
+ * öne ve biraz aşağı uzanmasıyla okunur. Ruh haline göre bacaklar sırayla sallanır, ara sıra biri tekme atar.
+ */
+const SEATED = new Set<AshiMood>(["sit", "sit-wave", "sit-cover", "sit-peek", "sleep", "eat", "scare", "land"]);
+/** Basamağın üst yüzü (oyuncu birimi): kalça altı, uyluklar buraya değer */
+const SEAT_Y = -6;
+/** Basamağın ön kenarı: kalça ekseninin hemen önü; bacaklar buradan aşağı uzanır */
+const SEAT_FRONT = 0.6;
+const LEG_FWD = -1.3;
+function seatLegs(p: PlayerObject, mood: AshiMood, t: number, lt: number) {
+  const amp = ({ sit: 0.15, "sit-wave": 0.24, "sit-cover": 0.05, "sit-peek": 0.08, eat: 0.09, sleep: 0.02, scare: 0.06, land: 0 } as Partial<Record<AshiMood, number>>)[mood] ?? 0.12;
+  const f = mood === "sit-wave" ? 3.4 : 1.9;
+  let base = mood === "sleep" ? -1.2 : LEG_FWD;
+  // İrkilince bacaklar havaya kalkar, sonra yavaşça iner
+  if (mood === "scare") base -= 0.55 * kf(lt, [[0, 0], [0.08, 1], [0.6, 0.3], [1.3, 0]]);
+  // Kenara konunca bacaklar bir kez öne savrulup oturur
+  if (mood === "land") base -= 0.35 * kf(lt, [[0, 1], [0.12, 0.2], [0.3, 0]]);
+  const kick = mood === "sit" ? Math.pow(Math.max(0, Math.sin(t * 0.9)), 14) * 0.42 : 0;
   p.skin.leftLeg.rotation.x = base + Math.sin(t * f) * amp;
   p.skin.rightLeg.rotation.x = base + Math.sin(t * f + Math.PI) * amp - kick;
-  p.skin.leftLeg.rotation.z = 0.04;
-  p.skin.rightLeg.rotation.z = -0.04;
+  p.skin.leftLeg.rotation.z = 0.05;
+  p.skin.rightLeg.rotation.z = -0.05;
+}
+
+/**
+ * Ahşap basamak dokusu: özgün piksel tahtalar (4 px'lik tahtalar, aralarında koyu çizgi, ekler, damar).
+ * Tohumlu rastgele: her açılışta aynı görünür.
+ */
+function plankTexture(w: number, h: number, seed: number): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  let s = seed >>> 0;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const tones = [[183, 139, 86], [170, 128, 77], [190, 146, 95], [163, 122, 72]];
+  const joints = [[6], [2, 12], [9], [4, 14]];
+  const put = (x: number, y: number, [r, gg, b]: number[], k = 1) => {
+    if (!g) return;
+    g.fillStyle = `rgb(${Math.round(r * k)},${Math.round(gg * k)},${Math.round(b * k)})`;
+    g.fillRect(x, y, 1, 1);
+  };
+  for (let y = 0; y < h; y++) {
+    const plank = Math.floor(y / 4);
+    const row = y % 4;
+    const base = tones[(plank + seed) % tones.length];
+    let streak = 0;
+    for (let x = 0; x < w; x++) {
+      if (row === 3) put(x, y, [104, 76, 44]);
+      else if (joints[plank % joints.length].includes(x)) put(x, y, [122, 89, 52]);
+      else {
+        if (streak <= 0 && rnd() < 0.16) streak = 2 + Math.floor(rnd() * 4);
+        const k = streak-- > 0 ? 0.88 : row === 0 && rnd() < 0.35 ? 1.07 : 1 + (rnd() - 0.5) * 0.05;
+        put(x, y, base, k);
+      }
+    }
+  }
+  const tex = new CanvasTexture(c);
+  tex.magFilter = NearestFilter;
+  tex.minFilter = NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+/** Oturma basamağı (yarım blok): alt orta noktası pivot; kurulurken aşağıdan büyüyerek belirir */
+function makeSlab(): Group {
+  const top = new MeshStandardMaterial({ map: plankTexture(16, 16, 7), roughness: 0.92, metalness: 0 });
+  const side = new MeshStandardMaterial({ map: plankTexture(16, 8, 3), roughness: 0.92, metalness: 0 });
+  const block = new Mesh(new BoxGeometry(16, 8, 16), [side, side, top, top, side, side]);
+  block.position.y = 4;
+  block.castShadow = true;
+  block.receiveShadow = true;
+  const g = new Group();
+  g.add(block);
+  g.position.set(0, SEAT_Y - 8, SEAT_FRONT - 8);
+  g.visible = false;
+  return g;
 }
 
 const POSES: Record<AshiMood, Pose> = {
@@ -631,24 +698,11 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
 
     const lens = makeLens();
     v.playerObject.skin.rightArm.add(lens);
-    // Oturulan yer: 3B raf (köşe maskotunda). Oturma pozlarında görünür.
-    const shelf = new Group();
-    if (ledge) {
-      const top = new Mesh(new BoxGeometry(24, 1.6, 12), new MeshStandardMaterial({ color: 0x1d222d, roughness: 0.8, metalness: 0.04 }));
-      const edge = new Mesh(new BoxGeometry(24, 0.5, 0.7), new MeshStandardMaterial({ color: 0x566079, roughness: 0.5, metalness: 0.1 }));
-      edge.position.set(0, 0.55, 5.7);
-      shelf.add(top, edge);
-      shelf.traverse((o) => {
-        const m = o as Mesh;
-        if (m.isMesh) {
-          m.castShadow = true;
-          m.receiveShadow = true;
-        }
-      });
-      shelf.position.set(0, -6.4, -5.4);
-      shelf.visible = false;
-      v.playerWrapper.add(shelf);
-    }
+    // Oturulan yer (köşe maskotu): ahşap yarım blok. Oturunca alttan büyüyerek belirir, kaldırılınca kaybolur.
+    const slab = ledge ? makeSlab() : null;
+    if (slab) v.playerWrapper.add(slab);
+    let slabK = 0;
+    let slabV = 0;
     const apple = makeApple();
     v.playerObject.skin.rightArm.add(apple);
     const shadow = makeShadow();
@@ -710,8 +764,11 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       lens.visible = false;
       apple.visible = false;
       POSES[curMood](player, t, { lt: t - moodAt, lens, apple });
-      if (ledge && SEATED.has(curMood)) {
-        dangleLegs(player, curMood, t, t - moodAt);
+      const seated = ledge && SEATED.has(curMood);
+      if (seated) {
+        seatLegs(player, curMood, t, t - moodAt);
+        // Ezilme-uzama basamağa göre: ayaklar değil kalça yerinde kalır
+        player.position.y -= (FOOT + SEAT_Y) * (player.scale.y - 1);
         if (curMood === "sit") {
           // Canlılık: gövde yavaşça sallanır, eller kenarı iter, kafa hafifçe sağa sola eğilir
           player.skin.body.rotation.z += Math.sin(t * 0.8) * 0.035;
@@ -772,10 +829,20 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       // Gölge: yükseldikçe küçülür ve solar
       const lift = Math.max(0, player.position.y);
       const sh = 1 / (1 + lift * 0.09);
-      const grounded = !curMood.startsWith("sit") && curMood !== "sleep" && curMood !== "eat" && curMood !== "scare";
+      const grounded = !ledge && !curMood.startsWith("sit") && curMood !== "sleep" && curMood !== "eat" && curMood !== "scare";
       shadow.visible = grounded;
       floor.visible = grounded;
-      shelf.visible = ledge && !grounded && curMood !== "held";
+      if (slab) {
+        // Basamak: oturunca yaylanarak (hafif aşarak) büyür, kalkınca hızla küçülür
+        const want = seated ? 1 : 0;
+        const [sw, sz] = want ? [19, 0.5] : [32, 1];
+        slabV += (sw * sw * (want - slabK) - 2 * sz * sw * slabV) * dt;
+        slabK += slabV * dt;
+        if (!want && slabK < 0.02) slabK = slabV = 0;
+        const k = Math.max(0, slabK);
+        slab.visible = k > 0.02;
+        slab.scale.set(0.7 + 0.3 * Math.min(1.15, k), k, 0.7 + 0.3 * Math.min(1.15, k));
+      }
       shadow.scale.set(sh, sh, sh);
       (shadow.material as MeshBasicMaterial).opacity = 0.26 * sh;
 
@@ -784,7 +851,18 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
     });
     viewer.current = v;
     const el = canvas.current;
+    // Oyun açıkken ya da pencere gizliyken WebGL döngüsü durur (ilk kareler çizildikten sonra)
+    let restId = requestAnimationFrame(() => {
+      restId = requestAnimationFrame(() => {
+        v.renderPaused = resting();
+      });
+    });
+    const offRest = onRestChange((r) => {
+      v.renderPaused = r;
+    });
     return () => {
+      cancelAnimationFrame(restId);
+      offRest();
       window.removeEventListener("pointermove", onMove);
       el.removeEventListener("click", onClick);
       v.dispose();

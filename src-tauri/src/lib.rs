@@ -123,6 +123,7 @@ pub fn run() {
             commands::settings::storage_report,
             commands::settings::reset_settings,
             commands::window::set_window_effect,
+            commands::window::log_frontend,
             // sürümler
             commands::versions::list_mc_versions,
             commands::versions::list_loader_versions,

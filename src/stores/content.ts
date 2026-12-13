@@ -33,7 +33,7 @@ let toastId = 0;
 const summarize = (hit: ContentHit, r: InstallReport): Toast => {
   const deps = r.installed.filter((i) => i.dependencyOf).length;
   if (r.installed.length === 0 && r.skipped.length) return { id: ++toastId, text: r.skipped[0], tone: "warn" };
-  const text = deps > 0 ? tx("{0} ve {1} bağımlılık kuruldu", hit.title, deps) : `${hit.title} kuruldu`;
+  const text = deps > 0 ? tx("{0} ve {1} bağımlılık kuruldu", hit.title, deps) : tx("{0} kuruldu", hit.title);
   return { id: ++toastId, text: r.warnings.length ? `${text} · ${r.warnings[0]}` : text, tone: r.warnings.length ? "warn" : "ok" };
 };
 
@@ -64,9 +64,13 @@ export const useContent = create<ContentState>((set, get) => ({
     };
     try {
       if (hit.kind === "modpack") {
-        const inst = await api.installModpack(hit);
+        const inst = await api.installModpack(hit).catch((e) => {
+          // Yarıda kalan kurulumun ilerleme kartı takılı kalmasın
+          useInstances.getState().clearProgress(`pack-${hit.id}`);
+          throw e;
+        });
         await useInstances.getState().refresh();
-        push({ id: ++toastId, text: `${inst.name} yeni instance olarak kuruldu`, tone: "ok" });
+        push({ id: ++toastId, text: tx("{0} yeni instance olarak kuruldu", inst.name), tone: "ok" });
       } else {
         if (!instanceId) throw new Error(tx("Önce bir instance seç"));
         const r = await api.installContent(instanceId, hit.source, hit.id, hit.kind);

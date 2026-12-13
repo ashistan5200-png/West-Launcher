@@ -4,7 +4,8 @@ import { useInstances } from "@/stores/instances";
 import { tx } from "@/lib/i18n";
 
 export function ErrorToast() {
-  const { error, clearError } = useInstances();
+  const error = useInstances((s) => s.error);
+  const clearError = useInstances((s) => s.clearError);
   return (
     <AnimatePresence>
       {error && (

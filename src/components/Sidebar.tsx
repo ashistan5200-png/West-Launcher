@@ -18,7 +18,8 @@ const NAV = [
 /** Sol gezinme: sayfalar, son instance'lar (adlarıyla), en altta Ayarlar. Dar pencerede simgelere iner. */
 export function Sidebar() {
   const navigate = useNavigate();
-  const { instances, running } = useInstances();
+  const instances = useInstances((s) => s.instances);
+  const running = useInstances((s) => s.running);
   const recent = instances
     .filter((i) => !i.isTemplate)
     .sort((a, b) => (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? ""))

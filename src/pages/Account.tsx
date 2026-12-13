@@ -36,7 +36,7 @@ export function AccountPage() {
 
   if (loaded && !account) {
     return (
-      <div className="page acc-page">
+      <div className="acc-page">
         <div className="acc-gate">
           <h1>{tx("West hesabı")}</h1>
           <p className="muted">{tx("Profilin ve ayarların tek hesapta; her bilgisayarda aynı.")}</p>
@@ -45,7 +45,7 @@ export function AccountPage() {
       </div>
     );
   }
-  if (!account) return <div className="page acc-page"><p className="muted"><Loader2 size={14} className="spin" /> {tx("Yükleniyor…")}</p></div>;
+  if (!account) return <div className="acc-page"><p className="muted"><Loader2 size={14} className="spin" /> {tx("Yükleniyor…")}</p></div>;
 
   const name = me?.display_name || account.username;
   const resetPassword = async () => {
@@ -68,7 +68,7 @@ export function AccountPage() {
   };
 
   return (
-    <div className="page acc-page">
+    <div className="acc-page">
       <section className="acc-hero">
         <div className="acc-banner">{me?.banner_url ? <img src={me.banner_url} alt="" /> : <div className="acc-banner-ph" />}</div>
         <div className="acc-hero-body">
