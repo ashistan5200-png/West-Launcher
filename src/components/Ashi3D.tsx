@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { FunctionAnimation, SkinViewer, type PlayerObject } from "skinview3d";
-import { BoxGeometry, CircleGeometry, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, TorusGeometry, DoubleSide } from "three";
+import { AmbientLight, BoxGeometry, CircleGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFSoftShadowMap, PlaneGeometry, ShadowMaterial, TorusGeometry } from "three";
 import type { AshiMood } from "@/lib/ashi";
 import { useAshi } from "@/stores/ashi";
 import { useSettings } from "@/stores/settings";
@@ -503,15 +503,53 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
     if (!canvas.current) return;
     let v: SkinViewer;
     try {
-      v = new SkinViewer({ canvas: canvas.current, width, height, pixelRatio: "match-device", fov: 38, zoom: 0.95 });
+      v = new SkinViewer({ canvas: canvas.current, width, height, pixelRatio: "match-device", fov: 38, zoom: 0.88 });
     } catch {
       return; // WebGL yoksa maskot sessizce gizlenir
     }
     v.controls.enableZoom = false;
     v.controls.enablePan = false;
     v.controls.enableRotate = interactive;
-    v.globalLight.intensity = 2.6;
-    v.cameraLight.intensity = 0.9;
+    // ── Gerçek 3D hissi: yönlü ışıklar, kenar (rim) ışığı, öz gölge, hafif yukarıdan bakış ──
+    v.globalLight.intensity = 0.55;
+    (v.globalLight as AmbientLight).color.set(0xb9c4ff);
+    v.cameraLight.intensity = 0.12;
+    const sky = new HemisphereLight(0xcfd9ff, 0x2b2340, 0.9);
+    const key = new DirectionalLight(0xfff0dc, 2.9);
+    key.position.set(-30, 96, 58);
+    key.castShadow = true;
+    key.shadow.mapSize.set(512, 512);
+    key.shadow.camera.left = -34;
+    key.shadow.camera.right = 34;
+    key.shadow.camera.top = 40;
+    key.shadow.camera.bottom = -40;
+    key.shadow.camera.near = 10;
+    key.shadow.camera.far = 220;
+    key.shadow.bias = -0.0015;
+    key.shadow.normalBias = 0.35;
+    key.shadow.radius = 3;
+    const rim = new DirectionalLight(0x7fa8ff, 2.4);
+    rim.position.set(60, 28, -70);
+    const warm = new DirectionalLight(0xffb27a, 0.7);
+    warm.position.set(55, -20, 40);
+    v.scene.add(sky, key, key.target, rim, warm);
+    v.renderer.shadowMap.enabled = true;
+    v.renderer.shadowMap.type = PCFSoftShadowMap;
+    v.playerObject.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const mat = m.material as MeshStandardMaterial;
+      if (mat && "roughness" in mat) {
+        mat.roughness = 0.62;
+        mat.metalness = 0.04;
+      }
+    });
+    // Hafif yukarıdan bakış: model kameraya göre eğilmiş görünür, derinlik artar
+    const dist = v.camera.position.length();
+    v.camera.position.set(0, dist * 0.2, dist * 0.98);
+    v.controls.update();
     v.playerWrapper.rotation.y = facingRef.current; // varsayılan 3/4 bakış — daha sevimli
 
     const lens = makeLens();
@@ -520,6 +558,11 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
     v.playerObject.skin.rightArm.add(apple);
     const shadow = makeShadow();
     v.playerWrapper.add(shadow);
+    const floor = new Mesh(new PlaneGeometry(90, 90), new ShadowMaterial({ opacity: 0.3 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -FOOT - 0.25;
+    floor.receiveShadow = true;
+    v.scene.add(floor);
 
     // İmleç takibi: kafa, imlecin Ashi'ye göre yönüne bakar (kısa süre hareketsizse merkeze döner)
     const look = { x: 0, y: 0, at: -100 };
@@ -615,7 +658,9 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       // Gölge: yükseldikçe küçülür ve solar
       const lift = Math.max(0, player.position.y);
       const sh = 1 / (1 + lift * 0.09);
-      shadow.visible = !curMood.startsWith("sit") && curMood !== "sleep" && curMood !== "eat";
+      const grounded = !curMood.startsWith("sit") && curMood !== "sleep" && curMood !== "eat";
+      shadow.visible = grounded;
+      floor.visible = grounded;
       shadow.scale.set(sh, sh, sh);
       (shadow.material as MeshBasicMaterial).opacity = 0.26 * sh;
 
