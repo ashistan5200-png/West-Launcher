@@ -364,6 +364,26 @@ const POSES: Record<AshiMood, Pose> = {
     c.apple.scale.setScalar(Math.max(0.2, sz) * smooth(0.2, 0.5, u));
   },
 
+  // Korkma: uyandırılınca irkilir — sıçrar, kollar havaya, kafa geriye, sonra titreyerek yatışır
+  scare: (p, _t, c) => {
+    const u = c.lt;
+    const k = Math.max(0, 1 - u / 1.3);
+    const burst = kf(u, [[0, 0], [0.07, 1], [0.4, 0.65], [1.3, 0.15]]);
+    const jit = Math.sin(u * 60) * 0.07 * k;
+    p.skin.rightLeg.rotation.x = -Math.PI / 2 + burst * 0.25;
+    p.skin.leftLeg.rotation.x = -Math.PI / 2 + burst * 0.25;
+    p.skin.leftArm.rotation.x = Math.PI * 0.8 * burst;
+    p.skin.rightArm.rotation.x = Math.PI * 0.8 * burst;
+    p.skin.leftArm.rotation.z = 0.7 * burst + jit;
+    p.skin.rightArm.rotation.z = -0.7 * burst - jit;
+    p.skin.head.rotation.x = -0.38 * burst;
+    p.skin.head.rotation.y = jit * 2;
+    p.skin.body.rotation.x = -0.2 * burst;
+    p.rotation.z = jit * 0.6;
+    p.position.y += 6 * kf(u, [[0, 0], [0.09, 1], [0.38, 0]]);
+    squash(p, 1 + 0.14 * kf(u, [[0, 0], [0.07, 1], [0.3, 0]]));
+  },
+
   // Üzgün: kafa önde, omuzlar düşük; zaman zaman iç çeker, kafasını yavaşça sallar
   sad: (p, t) => {
     const sigh = Math.pow(Math.max(0, Math.sin(t * 0.55)), 3);
@@ -438,6 +458,7 @@ const SPRING: Partial<Record<AshiMood, [number, number]>> = {
   sad: [8, 1],
   sleep: [6, 1],
   eat: [14, 0.8],
+  scare: [34, 0.45],
   held: [18, 0.55],
   think: [10, 0.9],
 };
@@ -486,9 +507,11 @@ interface Props {
   height?: number;
   /** Fareyle çevrilebilsin mi */
   interactive?: boolean;
+  /** Oturulan yeri 3B bir çıkıntı (raf) olarak çiz */
+  ledge?: boolean;
 }
 
-export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150, interactive = false }: Props) {
+export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150, interactive = false, ledge = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewer = useRef<SkinViewer | null>(null);
   const moodRef = useRef(mood);
@@ -511,11 +534,11 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
     v.controls.enablePan = false;
     v.controls.enableRotate = interactive;
     // ── Gerçek 3D hissi: yönlü ışıklar, kenar (rim) ışığı, öz gölge, hafif yukarıdan bakış ──
-    v.globalLight.intensity = 0.55;
+    v.globalLight.intensity = 1.25;
     (v.globalLight as AmbientLight).color.set(0xb9c4ff);
-    v.cameraLight.intensity = 0.12;
-    const sky = new HemisphereLight(0xcfd9ff, 0x2b2340, 0.9);
-    const key = new DirectionalLight(0xfff0dc, 2.9);
+    v.cameraLight.intensity = 0.45;
+    const sky = new HemisphereLight(0xe3eaff, 0x4a4468, 1.7);
+    const key = new DirectionalLight(0xfff3e2, 3.5);
     key.position.set(-30, 96, 58);
     key.castShadow = true;
     key.shadow.mapSize.set(512, 512);
@@ -554,6 +577,24 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
 
     const lens = makeLens();
     v.playerObject.skin.rightArm.add(lens);
+    // Oturulan yer: 3B raf (köşe maskotunda). Oturma pozlarında görünür.
+    const shelf = new Group();
+    if (ledge) {
+      const top = new Mesh(new BoxGeometry(28, 2.4, 14), new MeshStandardMaterial({ color: 0x5b667f, roughness: 0.7, metalness: 0.08 }));
+      const lip = new Mesh(new BoxGeometry(28, 2.4, 1.2), new MeshStandardMaterial({ color: 0x7d8aa8, roughness: 0.55, metalness: 0.1 }));
+      lip.position.set(0, 0, 7.8);
+      shelf.add(top, lip);
+      shelf.traverse((o) => {
+        const m = o as Mesh;
+        if (m.isMesh) {
+          m.castShadow = true;
+          m.receiveShadow = true;
+        }
+      });
+      shelf.position.set(0, -7.9, 0.5);
+      shelf.visible = false;
+      v.playerWrapper.add(shelf);
+    }
     const apple = makeApple();
     v.playerObject.skin.rightArm.add(apple);
     const shadow = makeShadow();
@@ -658,9 +699,10 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       // Gölge: yükseldikçe küçülür ve solar
       const lift = Math.max(0, player.position.y);
       const sh = 1 / (1 + lift * 0.09);
-      const grounded = !curMood.startsWith("sit") && curMood !== "sleep" && curMood !== "eat";
+      const grounded = !curMood.startsWith("sit") && curMood !== "sleep" && curMood !== "eat" && curMood !== "scare";
       shadow.visible = grounded;
       floor.visible = grounded;
+      shelf.visible = ledge && !grounded && curMood !== "held";
       shadow.scale.set(sh, sh, sh);
       (shadow.material as MeshBasicMaterial).opacity = 0.26 * sh;
 
@@ -675,13 +717,13 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       v.dispose();
       viewer.current = null;
     };
-  }, [width, height, interactive]);
+  }, [width, height, interactive, ledge]);
 
   useEffect(() => {
     const v = viewer.current;
     if (!v) return;
     void v.loadSkin(skin.dataUrl, { model: skin.slim ? "slim" : "default" });
-  }, [skin, width, height, interactive]);
+  }, [skin, width, height, interactive, ledge]);
 
   useEffect(() => {
     if (viewer.current?.animation) viewer.current.animation.paused = reduceMotion;

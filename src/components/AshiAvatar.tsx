@@ -13,6 +13,8 @@ interface Props {
   width?: number;
   height?: number;
   interactive?: boolean;
+  /** Oturulan yeri 3B bir çıkıntı olarak çiz (köşe maskotu) */
+  ledge?: boolean;
 }
 
 export function AshiAvatar(props: Props) {

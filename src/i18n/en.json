@@ -2289,7 +2289,6 @@
  "Hızlı açılış": "Fast start",
  "Oyun yaklaşık 2 saniye daha çabuk açılır, ama oyun sırasında FPS belirgin biçimde düşer. Yalnızca açılış süresi senin için FPS'ten önemliyse aç.": "The game opens about 2 seconds sooner, but FPS drops noticeably while playing. Turn it on only if start-up time matters more to you than FPS.",
  "Ashi köşede otursun": "Ashi sits in the corner",
- "Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur.": "Ashi sits at the bottom left; grab her with the mouse and drop her on cards and buttons. She looks around, eats apples and falls asleep if you leave her alone.",
  "Ha? Uyumuyordum!": "Huh? I wasn't sleeping!",
  "Altın elma bitti!": "Golden apple gone!",
  "Yaşasın!": "Hooray!",
@@ -2297,5 +2296,10 @@
  "Beni istediğin kenara oturtabilirsin.": "You can put me on any edge you like.",
  "Bir altın elma fena olmazdı.": "A golden apple wouldn't hurt.",
  "Oyna'ya basmayı unutma!": "Don't forget to press Play!",
- "Buradan manzara güzel.": "Nice view from here."
+ "Buradan manzara güzel.": "Nice view from here.",
+ "Ashi sesleri": "Ashi sounds",
+ "Ashi zıplarken, elma yerken ya da korkarken küçük sesler çıkarır.": "Ashi makes small sounds when hopping, eating or getting scared.",
+ "Aaah!": "Aaah!",
+ "Ödümü patlattın!": "You scared me to death!",
+ "Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur (tıklayınca uyanır).": "Ashi sits at the bottom left; grab her with the mouse and drop her on cards and buttons. She looks around, eats apples and falls asleep if you leave her alone (click to wake her)."
 }

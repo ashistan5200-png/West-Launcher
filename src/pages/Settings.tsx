@@ -618,6 +618,8 @@ function AppearanceTab() {
   const t = settings.theme;
   const petOn = usePet((p) => p.enabled);
   const setPetOn = usePet((p) => p.setEnabled);
+  const petSfx = usePet((p) => p.sfx);
+  const setPetSfx = usePet((p) => p.setSfx);
   return (
     <>
       <Group>
@@ -642,8 +644,11 @@ function AppearanceTab() {
         <Row title={tx("İmleç parçacıkları")} desc={tx("Fare geçtiği yerde, altındaki renge göre parlayan küçük pikseller bırakır.")}>
           <Toggle label={tx("İmleç parçacıkları")} on={t.cursorTrail ?? true} onChange={(cursorTrail) => updateTheme({ cursorTrail })} />
         </Row>
-        <Row title={tx("Ashi köşede otursun")} desc={tx("Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur.")}>
+        <Row title={tx("Ashi köşede otursun")} desc={tx("Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur (tıklayınca uyanır).")}>
           <Toggle label={tx("Ashi köşede otursun")} on={petOn} onChange={setPetOn} />
+        </Row>
+        <Row title={tx("Ashi sesleri")} desc={tx("Ashi zıplarken, elma yerken ya da korkarken küçük sesler çıkarır.")}>
+          <Toggle label={tx("Ashi sesleri")} on={petSfx} onChange={setPetSfx} />
         </Row>
       </Group>
 

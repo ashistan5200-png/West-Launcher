@@ -5,6 +5,7 @@ import type { AshiMood } from "@/lib/ashi";
 import { usePet, type Perch } from "@/stores/pet";
 import { useOnboarding } from "@/stores/onboarding";
 import { tx } from "@/lib/i18n";
+import { petSfx } from "@/lib/petSfx";
 
 /**
  * Kenar maskotu: Ashi varsayılan olarak sol altta, Ayarlar'ın üstündeki çizgide oturur.
@@ -19,8 +20,6 @@ const H = 96;
 const SEAT = 0.71;
 const SLEEP_AFTER = 30_000;
 const FACE_FRONT = -0.42;
-const FACE_RIGHT = 0.7;
-const FACE_LEFT = -1.05;
 
 /** Bir şeyin üstüne oturulabilen öğeler */
 const PERCH_SEL = ".rota-nav, .hm-strip, .hm-card, .card, [data-perch]";
@@ -118,7 +117,6 @@ function Pet() {
   const lostSince = useRef(0);
 
   const [mood, setMood] = useState<AshiMood>("sit");
-  const [facing, setFacing] = useState(FACE_FRONT);
   const [dragging, setDragging] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
   const [hint, setHint] = useState<{ edges: { left: number; top: number; width: number }[]; best: { x: number; y: number } | null }>({ edges: [], best: null });
@@ -173,6 +171,7 @@ function Pet() {
     fly.current = { sx: cur.x, sy: cur.y, t0: performance.now(), d: Math.min(0.95, 0.42 + dist / 1500), arc: Math.min(150, Math.max(36, dist * 0.28)) };
     mode.current = "fly";
     asleep.current = false;
+    petSfx.hop();
     set("jump");
   }, [set, target]);
 
@@ -202,6 +201,7 @@ function Pet() {
           pos.current.x = tg.x;
           pos.current.y = tg.y;
           set("land");
+          petSfx.land();
           later(() => {
             if (moodRef.current === "land") set("sit");
           }, 260);
@@ -230,45 +230,41 @@ function Pet() {
     lostSince.current = 0;
   }, [location.pathname]);
 
-  // Kullanıcı hareketi: uyandır, imleci takip et
+  // Kullanıcı hareketi: uyku sayacını sıfırlar (uyuyan Ashi'yi yalnızca tıklamak uyandırır)
   useEffect(() => {
-    const wake = () => {
-      lastInput.current = Date.now();
-      if (asleep.current) {
-        asleep.current = false;
-        set("wave");
-        say(tx("Ha? Uyumuyordum!"), 2200);
-        busyUntil.current = Date.now() + 1500;
-        later(() => {
-          if (moodRef.current === "wave") set("sit");
-        }, 1400);
-      }
+    const seen = () => {
+      if (!asleep.current) lastInput.current = Date.now();
     };
     const move = (e: PointerEvent) => {
       pointer.current = { x: e.clientX, y: e.clientY };
-      wake();
-      // Yakındaysa imlece döner
-      if (mode.current === "perched" && pos.current) {
-        const dx = e.clientX - pos.current.x;
-        const dy = e.clientY - (pos.current.y - H * 0.4);
-        const near = Math.hypot(dx, dy) < 260;
-        setFacing((f) => {
-          if (!near) return f === FACE_FRONT ? f : FACE_FRONT;
-          const want = dx > 24 ? FACE_RIGHT : dx < -24 ? FACE_LEFT : FACE_FRONT;
-          return want;
-        });
-      }
+      seen();
     };
     window.addEventListener("pointermove", move, { passive: true });
-    window.addEventListener("pointerdown", wake, { passive: true });
-    window.addEventListener("keydown", wake);
-    window.addEventListener("wheel", wake, { passive: true });
+    window.addEventListener("pointerdown", seen, { passive: true });
+    window.addEventListener("keydown", seen);
+    window.addEventListener("wheel", seen, { passive: true });
     return () => {
       window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerdown", wake);
-      window.removeEventListener("keydown", wake);
-      window.removeEventListener("wheel", wake);
+      window.removeEventListener("pointerdown", seen);
+      window.removeEventListener("keydown", seen);
+      window.removeEventListener("wheel", seen);
     };
+  }, []);
+
+  /** Uyuyan Ashi'yi uyandır: irkilir, sonra toparlanır */
+  const startle = useCallback(() => {
+    asleep.current = false;
+    lastInput.current = Date.now();
+    busyUntil.current = Date.now() + 2200;
+    set("scare");
+    petSfx.scare();
+    say(tx("Aaah!"), 1100);
+    later(() => {
+      if (moodRef.current === "scare") {
+        set("sit");
+        say(tx("Ödümü patlattın!"), 2200);
+      }
+    }, 1400);
   }, [set, say, later]);
 
   // Boştayken rastgele olaylar + uyku
@@ -282,6 +278,7 @@ function Pet() {
       if (now - lastInput.current > SLEEP_AFTER) {
         asleep.current = true;
         set("sleep");
+        petSfx.yawn();
         return;
       }
     }, 1000);
@@ -295,9 +292,11 @@ function Pet() {
         if (r < 0.4) {
           busyUntil.current = Date.now() + 4200;
           set("eat");
+          [850, 1800, 2750].forEach((ms) => later(() => moodRef.current === "eat" && petSfx.munch(), ms));
           later(() => {
             if (moodRef.current === "eat") {
               set("sit-wave");
+              petSfx.yum();
               say(tx("Altın elma bitti!"), 1800);
               later(() => moodRef.current === "sit-wave" && set("sit"), 1500);
             }
@@ -305,6 +304,7 @@ function Pet() {
         } else if (r < 0.75) {
           busyUntil.current = Date.now() + 2600;
           set("sit-wave");
+          petSfx.hello();
           later(() => moodRef.current === "sit-wave" && set("sit"), 2400);
         } else {
           say(tx(LINES[Math.floor(Math.random() * LINES.length)]), 2600);
@@ -335,6 +335,7 @@ function Pet() {
       d.moved = true;
       mode.current = "drag";
       asleep.current = false;
+      petSfx.pickup();
       busyUntil.current = Date.now() + 1e9;
       setDragging(true);
       set("held");
@@ -357,18 +358,23 @@ function Pet() {
       /* yok say */
     }
     if (!d.moved) {
+      if (mode.current === "perched" && asleep.current) {
+        startle();
+        return;
+      }
       // Tıklama: kol sallar + söz söyler
       if (mode.current === "perched") {
-        asleep.current = false;
         busyUntil.current = Date.now() + 1800;
         const dbl = Date.now() - lastClick.current < 380;
         lastClick.current = Date.now();
         if (dbl) {
           set("sit-wave");
+          petSfx.hello();
           say(tx("Yaşasın!"), 1500);
           later(() => moodRef.current === "sit-wave" && set("sit"), 1800);
         } else {
           set("sit-wave");
+          petSfx.hello();
           say(tx(LINES[Math.floor(Math.random() * LINES.length)]), 2400);
           later(() => moodRef.current === "sit-wave" && set("sit"), 1600);
         }
@@ -398,7 +404,7 @@ function Pet() {
         {bubble}
       </div>
       <div ref={box} className="ashi-pet" style={{ width: W, height: H }}>
-        <AshiAvatar mood={mood} facing={facing} width={W} height={H} />
+        <AshiAvatar mood={mood} facing={FACE_FRONT} width={W} height={H} ledge />
         {mood === "sleep" && (
           <span className="ashi-zzz" aria-hidden>
             <i>z</i>

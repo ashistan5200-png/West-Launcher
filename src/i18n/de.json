@@ -2297,7 +2297,6 @@
  "Hızlı açılış": "Schneller Start",
  "Oyun yaklaşık 2 saniye daha çabuk açılır, ama oyun sırasında FPS belirgin biçimde düşer. Yalnızca açılış süresi senin için FPS'ten önemliyse aç.": "Das Spiel startet etwa 2 Sekunden früher, aber die FPS sinken im Spiel deutlich. Nur aktivieren, wenn dir die Startzeit wichtiger ist als die FPS.",
  "Ashi köşede otursun": "Ashi sitzt in der Ecke",
- "Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur.": "Ashi sitzt unten links; zieh sie mit der Maus und setz sie auf Karten und Schaltflächen. Sie schaut sich um, isst Äpfel und schläft ein, wenn du lange nichts machst.",
  "Ha? Uyumuyordum!": "Hä? Ich habe nicht geschlafen!",
  "Altın elma bitti!": "Goldener Apfel aufgegessen!",
  "Yaşasın!": "Hurra!",
@@ -2305,5 +2304,10 @@
  "Beni istediğin kenara oturtabilirsin.": "Du kannst mich auf jede Kante setzen.",
  "Bir altın elma fena olmazdı.": "Ein goldener Apfel wäre nicht schlecht.",
  "Oyna'ya basmayı unutma!": "Vergiss nicht, auf Spielen zu drücken!",
- "Buradan manzara güzel.": "Schöne Aussicht von hier."
+ "Buradan manzara güzel.": "Schöne Aussicht von hier.",
+ "Ashi sesleri": "Ashi-Geräusche",
+ "Ashi zıplarken, elma yerken ya da korkarken küçük sesler çıkarır.": "Ashi macht beim Hüpfen, Essen oder Erschrecken kleine Geräusche.",
+ "Aaah!": "Aaah!",
+ "Ödümü patlattın!": "Du hast mich zu Tode erschreckt!",
+ "Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur (tıklayınca uyanır).": "Ashi sitzt unten links; zieh sie mit der Maus und setz sie auf Karten und Schaltflächen. Sie schaut sich um, isst Äpfel und schläft ein, wenn du lange nichts machst (Klick weckt sie)."
 }
