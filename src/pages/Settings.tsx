@@ -14,6 +14,7 @@ import { useSettings } from "@/stores/settings";
 import { useInstances } from "@/stores/instances";
 import { errorText } from "@/lib/format";
 import { useOnboarding } from "@/stores/onboarding";
+import { usePet } from "@/stores/pet";
 import { useUpdate } from "@/stores/update";
 import { PasswordField } from "@/components/SetupWizard";
 import { askConfirm } from "@/components/ConfirmDialog";
@@ -615,6 +616,8 @@ function AdvancedTab() {
 function AppearanceTab() {
   const { settings, updateTheme } = useSettings();
   const t = settings.theme;
+  const petOn = usePet((p) => p.enabled);
+  const setPetOn = usePet((p) => p.setEnabled);
   return (
     <>
       <Group>
@@ -638,6 +641,9 @@ function AppearanceTab() {
         </Row>
         <Row title={tx("İmleç parçacıkları")} desc={tx("Fare geçtiği yerde, altındaki renge göre parlayan küçük pikseller bırakır.")}>
           <Toggle label={tx("İmleç parçacıkları")} on={t.cursorTrail ?? true} onChange={(cursorTrail) => updateTheme({ cursorTrail })} />
+        </Row>
+        <Row title={tx("Ashi köşede otursun")} desc={tx("Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur.")}>
+          <Toggle label={tx("Ashi köşede otursun")} on={petOn} onChange={setPetOn} />
         </Row>
       </Group>
 

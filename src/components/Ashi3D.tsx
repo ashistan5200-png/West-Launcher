@@ -23,6 +23,7 @@ interface Ctx {
   /** Bu ruh halinin başlangıcından bu yana geçen süre (sn) */
   lt: number;
   lens: Group;
+  apple: Group;
 }
 type Pose = (p: PlayerObject, t: number, c: Ctx) => void;
 
@@ -213,6 +214,13 @@ const POSES: Record<AshiMood, Pose> = {
     p.skin.leftLeg.rotation.x = -Math.PI / 2 + Math.sin(t * 1.7 + 1.4) * 0.12;
     p.skin.head.rotation.y = Math.sin(t * 0.6) * 0.2;
     p.skin.head.rotation.z = Math.sin(t * 0.4) * 0.05;
+    // Ara sıra etrafa göz gezdirir: kafa bir yana döner, bekler, öbür yana geçer
+    const g = t % 9;
+    if (g > 5 && g < 8) {
+      const e = kf((g - 5) / 3, [[0, 0], [0.18, 1], [0.5, 1], [0.62, -1], [0.85, -1], [1, 0]]);
+      p.skin.head.rotation.y += e * 0.5;
+      p.skin.head.rotation.x += Math.abs(e) * 0.05;
+    }
     p.skin.rightArm.rotation.x = -0.25 + Math.sin(t * 1.7) * 0.03;
     p.skin.leftArm.rotation.x = -0.25;
     p.skin.body.rotation.y = Math.sin(t * 0.5) * 0.05;
@@ -304,6 +312,58 @@ const POSES: Record<AshiMood, Pose> = {
     squash(p, 1 - 0.13 * e);
   },
 
+  // Yakalanmış: tutulup taşınırken kollar havada, bacaklar sallanır, hafif uzar
+  held: (p, t) => {
+    const f = Math.sin(t * 7);
+    p.skin.leftArm.rotation.x = Math.PI * 0.82 + f * 0.12;
+    p.skin.rightArm.rotation.x = Math.PI * 0.82 - f * 0.12;
+    p.skin.leftArm.rotation.z = 0.35 + Math.sin(t * 5) * 0.1;
+    p.skin.rightArm.rotation.z = -0.35 - Math.sin(t * 5 + 1) * 0.1;
+    p.skin.leftLeg.rotation.x = Math.sin(t * 6) * 0.35;
+    p.skin.rightLeg.rotation.x = -Math.sin(t * 6) * 0.35;
+    p.skin.head.rotation.x = -0.1;
+    p.skin.head.rotation.z = Math.sin(t * 3) * 0.08;
+    p.rotation.z = Math.sin(t * 4.5) * 0.07;
+    squash(p, 1.07);
+  },
+
+  // Uyku: oturur, kafa düşük, eller dizde; yavaş nefes, ara sıra kafası düşüp toparlanır
+  sleep: (p, t) => {
+    const b = Math.sin(t * 1.3);
+    const nod = Math.pow(Math.max(0, Math.sin(t * 0.37)), 12);
+    p.skin.rightLeg.rotation.x = -Math.PI / 2;
+    p.skin.leftLeg.rotation.x = -Math.PI / 2;
+    p.skin.head.rotation.x = 0.62 + b * 0.03 + nod * 0.18;
+    p.skin.head.rotation.y = 0.12;
+    p.skin.head.rotation.z = 0.1;
+    p.skin.body.rotation.x = 0.14 + b * 0.015;
+    p.skin.rightArm.rotation.x = -0.6;
+    p.skin.leftArm.rotation.x = -0.6;
+    p.position.y += b * 0.15 - 0.4;
+    squash(p, 1 + b * 0.008);
+  },
+
+  // Altın elma yer: kolu kaldırır, ısırır, çiğner; elma her ısırıkta küçülür
+  eat: (p, t, c) => {
+    const u = c.lt;
+    const r = smooth(0, 0.5, u);
+    const per = 0.95;
+    const bites = Math.min(3, Math.floor(Math.max(0, u - 0.5) / per));
+    const ph = (Math.max(0, u - 0.5) % per) / per;
+    const toMouth = kf(ph, [[0, 0.4], [0.18, 1], [0.32, 1], [0.5, 0.3], [1, 0.4]]);
+    const chew = ph > 0.2 && ph < 0.8 && bites < 3 ? Math.sin(u * 24) * 0.05 : 0;
+    p.skin.rightLeg.rotation.x = -Math.PI / 2 + Math.sin(t * 1.7) * 0.06;
+    p.skin.leftLeg.rotation.x = -Math.PI / 2 + Math.sin(t * 1.7 + 1.4) * 0.06;
+    p.skin.rightArm.rotation.x = lerp(-0.25, -1.75 - 0.4 * toMouth, r);
+    p.skin.rightArm.rotation.z = lerp(-0.04, 0.45, r);
+    p.skin.leftArm.rotation.x = -0.25;
+    p.skin.head.rotation.x = 0.06 + chew + toMouth * 0.08 * r;
+    p.skin.head.rotation.y = -0.08;
+    c.apple.visible = u > 0.2 && bites < 3;
+    const sz = 1 - bites * 0.3 - (bites < 3 ? Math.min(1, ph / 0.2) * 0.0 : 0);
+    c.apple.scale.setScalar(Math.max(0.2, sz) * smooth(0.2, 0.5, u));
+  },
+
   // Üzgün: kafa önde, omuzlar düşük; zaman zaman iç çeker, kafasını yavaşça sallar
   sad: (p, t) => {
     const sigh = Math.pow(Math.max(0, Math.sin(t * 0.55)), 3);
@@ -337,6 +397,18 @@ function makeLens(): Group {
   return g;
 }
 
+/** Altın elma: parlak sarı küp + minik yaprak */
+function makeApple(): Group {
+  const g = new Group();
+  const body = new Mesh(new BoxGeometry(3.4, 3.4, 3.4), new MeshLambertMaterial({ color: 0xf2c230, emissive: 0x6b4a00 }));
+  const leaf = new Mesh(new BoxGeometry(0.8, 1.1, 0.8), new MeshLambertMaterial({ color: 0x4caf50 }));
+  leaf.position.y = 2.2;
+  g.add(body, leaf);
+  g.position.set(0, -12.2, -0.2);
+  g.visible = false;
+  return g;
+}
+
 /** Zemin gölgesi: ayakların altında yumuşak, yükseldikçe küçülüp solan koyu daire */
 function makeShadow(): Mesh {
   const m = new Mesh(
@@ -364,12 +436,15 @@ const SPRING: Partial<Record<AshiMood, [number, number]>> = {
   "sit-wave": [16, 0.6],
   celebrate: [20, 0.6],
   sad: [8, 1],
+  sleep: [6, 1],
+  eat: [14, 0.8],
+  held: [18, 0.55],
   think: [10, 0.9],
 };
 const SPRING_DEFAULT: [number, number] = [14, 0.85];
 
 /** Hangi ruh hallerinde kafa imleci izler (0 = izlemez, 1 = tam) */
-const LOOK: Partial<Record<AshiMood, number>> = { idle: 1, sit: 1, "sit-wave": 0.6, wave: 0.55, think: 0.3, sad: 0.25 };
+const LOOK: Partial<Record<AshiMood, number>> = { idle: 1, sit: 1, eat: 0.25, "sit-wave": 0.6, wave: 0.55, think: 0.3, sad: 0.25 };
 
 const PARTS = (p: PlayerObject) => [p.skin.head, p.skin.body, p.skin.rightArm, p.skin.leftArm, p.skin.rightLeg, p.skin.leftLeg];
 const CHANNELS = 6 * 3 + 3 + 3 + 3;
@@ -441,6 +516,8 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
 
     const lens = makeLens();
     v.playerObject.skin.rightArm.add(lens);
+    const apple = makeApple();
+    v.playerObject.skin.rightArm.add(apple);
     const shadow = makeShadow();
     v.playerWrapper.add(shadow);
 
@@ -493,7 +570,8 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
 
       reset(player);
       lens.visible = false;
-      POSES[curMood](player, t, { lt: t - moodAt, lens });
+      apple.visible = false;
+      POSES[curMood](player, t, { lt: t - moodAt, lens, apple });
 
       // İmleci izleme (poz sonrası, kafaya eklenir)
       const gain = LOOK[curMood] ?? 0;
@@ -537,7 +615,7 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       // Gölge: yükseldikçe küçülür ve solar
       const lift = Math.max(0, player.position.y);
       const sh = 1 / (1 + lift * 0.09);
-      shadow.visible = !curMood.startsWith("sit");
+      shadow.visible = !curMood.startsWith("sit") && curMood !== "sleep" && curMood !== "eat";
       shadow.scale.set(sh, sh, sh);
       (shadow.material as MeshBasicMaterial).opacity = 0.26 * sh;
 

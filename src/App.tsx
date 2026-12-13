@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { ProgressDock } from "@/components/ProgressDock";
 import { ErrorToast } from "@/components/ErrorToast";
 import { AshiDock } from "@/components/AshiDock";
+import { AshiPet } from "@/components/AshiPet";
 import { AshiConfirmModal } from "@/components/AshiConfirmModal";
 import { useAshi } from "@/stores/ashi";
 import { HomePage } from "@/pages/Home";
@@ -128,6 +129,7 @@ export default function App() {
         <ImageCropperHost />
         <ConfirmHost />
         <CursorTrail />
+        <AshiPet />
         <BackgroundMusic />
         <ImportWizard />
         <AshiTour />
