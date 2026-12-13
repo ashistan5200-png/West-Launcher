@@ -17,6 +17,7 @@ import { PasswordField } from "@/components/SetupWizard";
 import { SETTINGS_INDEX, SETTINGS_TABS, type SettingsTab } from "./settingsIndex";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { setWestPhotoOn, westPhotoOn } from "@/lib/westphoto";
+import { setSkyMode, useSkyMode } from "@/lib/sky";
 import { getLang, LANGS, setLang, tx, type Lang } from "@/lib/i18n";
 
 const TABS = SETTINGS_TABS;
@@ -598,9 +599,13 @@ function AppearanceTab() {
   const setPetOn = usePet((p) => p.setEnabled);
   const petSfx = usePet((p) => p.sfx);
   const setPetSfx = usePet((p) => p.setSfx);
+  const sky = useSkyMode();
   return (
     <>
       <Group>
+        <Row title={tx("Gökyüzü")} desc={tx("Arka plandaki piksel gökyüzü. Otomatik, günün saatine göre değişir.")}>
+          <Seg value={sky} options={[["auto", tx("Otomatik")], ["dusk", tx("Gün batımı")], ["night", tx("Gece")], ["dawn", tx("Şafak")], ["day", tx("Gündüz")]]} onChange={(m) => setSkyMode(m)} />
+        </Row>
         <Row title={tx("Vurgu rengi")}>
           <div className="swatches">
             {ACCENT_PRESETS.map((c) => (

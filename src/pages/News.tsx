@@ -9,6 +9,7 @@ import { formatCount, errorText } from "@/lib/format";
 import type { AssetDiff, ManifestEntry, ModUpdate, NewSound, NewTexture, PatchNote } from "@/lib/types";
 import { ContentIcon } from "@/components/ContentIcon";
 import { locale, tx } from "@/lib/i18n";
+import { PageHead } from "@/components/PageHead";
 
 type Tab = "minecraft" | "mods" | "assets";
 const dateTR = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
@@ -35,16 +36,11 @@ function sanitize(html: string): string {
 export function NewsPage() {
   const [tab, setTab] = useState<Tab>("minecraft");
   return (
-    <div className="rota-page">
-      <header className="rota-page-head">
-        <div>
-          <h1>{tx("Haberler")}</h1>
-          <p>{tx("Minecraft sürüm notları, kurduğun modların güncellemeleri ve yeni içerikler")}</p>
-        </div>
-      </header>
-      <div className="rota-tabs" role="tablist">
+    <div className="rota-page ux-page">
+      <PageHead title={tx("Haberler")} sub={tx("Minecraft sürüm notları, kurduğun modların güncellemeleri ve yeni içerikler")} />
+      <div className="ix-tabs" role="tablist">
         {([["minecraft", tx("Minecraft")], ["mods", tx("Mod güncellemeleri")], ["assets", tx("Yeni bloklar ve sesler")]] as const).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={clsx(tab === id && "active")} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} role="tab" aria-selected={tab === id} className={clsx("ix-tab", tab === id && "on")} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
       {tab === "minecraft" && <PatchNotes />}
@@ -68,7 +64,7 @@ function PatchNotes() {
 
   return (
     <>
-      <div className="rota-chips">
+      <div className="ux-chips">
         {(["all", "release", "snapshot"] as const).map((f) => (
           <button key={f} className={clsx(filter === f && "active")} onClick={() => setFilter(f)}>
             {f === "all" ? tx("Tümü") : f === "release" ? tx("Tam sürümler") : tx("Snapshot'lar")}

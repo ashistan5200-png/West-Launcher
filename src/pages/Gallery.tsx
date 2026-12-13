@@ -11,6 +11,7 @@ import { ScreenshotEditor } from "@/components/ScreenshotEditor";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
 import { formatBytes, formatDate, toDate } from "@/lib/format";
+import { PageHead } from "@/components/PageHead";
 
 const src = (p: string) => (isTauri() ? convertFileSrc(p) : p);
 
@@ -55,22 +56,16 @@ export function GalleryPage() {
   const editing = g.items.find((s) => s.path === g.editing) ?? null;
 
   return (
-    <div className="rota-page">
-      <header className="rota-page-head">
-        <div>
-          <h1>{tx("Galeri")}</h1>
-          <p>{g.items.length === 0 ? tx("Oyunda F2 ile çektiğin ekran görüntüleri") : tx("{0} ekran görüntüsü", g.items.length)}</p>
-        </div>
-        <div className="rota-actions">
+    <div className="rota-page ux-page">
+      <PageHead title={tx("Galeri")} sub={g.items.length === 0 ? tx("Oyunda F2 ile çektiğin ekran görüntüleri") : tx("{0} ekran görüntüsü", g.items.length)}>
           {g.instance && (
             <button className="btn btn-ghost" onClick={async () => api.openPath(await api.screenshotsFolder(g.instance!))}><FolderOpen size={15} /> {tx("Klasörü aç")}</button>
           )}
           <button className="icon-btn" title={tx("Yenile")} onClick={() => g.load()}><RefreshCw size={15} className={clsx(g.loading && "spin")} /></button>
-        </div>
-      </header>
+      </PageHead>
 
-      <div className="rota-toolbar">
-        <label className="rota-search grow">
+      <div className="ux-bar">
+        <label className="ux-search">
           <Search size={14} />
           <input placeholder={tx("Dosya adı veya instance ara")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
@@ -78,7 +73,7 @@ export function GalleryPage() {
           <option value="">{tx("Tüm instance'lar")}</option>
           {instances.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
         </select>
-        <div className="rota-seg" role="group" aria-label={tx("Görünüm")}>
+        <div className="ux-seg" role="group" aria-label={tx("Görünüm")}>
           <button className={clsx(layout === "grid" && "active")} onClick={() => setLayout("grid")} title={tx("Izgara")} aria-pressed={layout === "grid"}><Grid3x3 size={14} /></button>
           <button className={clsx(layout === "list" && "active")} onClick={() => setLayout("list")} title={tx("Liste")} aria-pressed={layout === "list"}><List size={14} /></button>
         </div>
