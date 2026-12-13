@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
-  ArrowLeft, ArrowRight, Check, Compass, Download, Eye, EyeOff, FolderInput, Gauge, Globe2, LayoutDashboard, Loader2, MonitorUp, Play, Plus, RefreshCw, RotateCcw, Server, Square, Wifi, WifiOff,
+  ArrowLeft, ArrowRight, Check, Compass, Download, Eye, EyeOff, FolderInput, Gauge, Globe2, LayoutDashboard, Loader2, MonitorUp, Play, Plus, RefreshCw, RotateCcw, Server, SlidersHorizontal, Square, Wifi, WifiOff,
 } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
@@ -11,6 +11,7 @@ import { useLaunchPhase } from "@/lib/launchPhase";
 import { LaunchLine } from "@/components/LaunchStatus";
 import { Sk, SkRows } from "@/components/ui/Skeleton";
 import { useSettings } from "@/stores/settings";
+import { useAccounts } from "@/stores/accounts";
 import { useOnboarding } from "@/stores/onboarding";
 import { useContent } from "@/stores/content";
 import { InstanceBanner } from "@/components/InstanceBanner";
@@ -122,6 +123,7 @@ export function HomePage() {
     [instances],
   );
   const hero = playable[0];
+  const greet = useGreeting();
   const phase = useLaunchPhase(hero?.id);
   const [modal, setModal] = useState<null | "server" | "fps">(null);
   const [summary, setSummary] = useState<HomeSummary | null>(null);
@@ -169,8 +171,8 @@ export function HomePage() {
   if (!hero && !loaded) return <HomeSkeleton />;
   if (!hero) {
     return (
-      <div className="hm">
-        <section className="hm-welcome">
+      <div className="hx">
+        <section className="hx-welcome ux-card">
           <Logo size={40} />
           <h1>{tx("West Client'a hoş geldin")}</h1>
           <p>{tx("Bir instance oluştur ya da başka bir launcher'daki paketlerini taşı. Her instance kendi modlarını, dünyalarını ve ayarlarını tutar.")}</p>
@@ -204,21 +206,21 @@ export function HomePage() {
       case "worlds": return (
       <Card title={tx("Kaldığın dünyalar")} onHide={() => hide("worlds")} action={<button className="btn-link" onClick={() => navigate(`/instance/${hero.id}`, { state: { tab: "worlds" } })}>{tx("Tümü")} <ArrowRight size={13} /></button>}>
             {!summary ? <Rows n={3} /> : summary.worlds.length === 0 ? (
-              <p className="hm-empty">{tx("Henüz dünya yok. Oyna'ya bas ve bir dünya oluştur; burada görünür.")}</p>
+              <p className="hx-empty">{tx("Henüz dünya yok. Oyna'ya bas ve bir dünya oluştur; burada görünür.")}</p>
             ) : (
-              <ul className="hm-list">
+              <ul className="hx-list">
                 {summary.worlds.map((w) => {
                   const inst = byId(w.instanceId);
                   const busy = !!launching[w.instanceId], on = running[w.instanceId] !== undefined;
                   return (
-                    <li key={`${w.instanceId}/${w.folder}`} className="hm-row">
-                      {w.icon ? <img className="hm-ico" src={w.icon} alt="" /> : <span className="hm-ico ph"><Globe2 size={15} /></span>}
-                      <span className="hm-row-text">
+                    <li key={`${w.instanceId}/${w.folder}`} className="hx-row">
+                      {w.icon ? <img className="hx-ico" src={w.icon} alt="" /> : <span className="hx-ico ph"><Globe2 size={16} /></span>}
+                      <span className="hx-row-text">
                         <strong className="truncate">{w.folder}</strong>
                         <span className="truncate">{w.instanceName} · {ago(w.lastPlayed)}</span>
                       </span>
-                      <button className="btn btn-ghost btn-sm hm-go" disabled={!inst || busy || on} onClick={() => inst && void play(inst, `world:${w.folder}`)}>
-                        {busy ? <Loader2 size={13} className="spin" /> : <Play size={12} fill="currentColor" />} {tx("Gir")}
+                      <button className="hx-go" disabled={!inst || busy || on} onClick={() => inst && void play(inst, `world:${w.folder}`)}>
+                        {busy ? <Loader2 size={14} className="spin" /> : <Play size={13} fill="currentColor" />} <span>{tx("Gir")}</span>
                       </button>
                     </li>
                   );
@@ -238,66 +240,76 @@ export function HomePage() {
   };
 
   return (
-    <div className="hm">
-      <div className="hm-tools">
-        {editing ? (
-          <>
-            <span className="hm-tools-lab">{tx("Profil boyutu")}</span>
-            <Seg value={layout.profile} onChange={setProfile} labels={PROFILE_LABEL} />
-            <button className="btn btn-ghost btn-sm" onClick={reset}><RotateCcw size={13} /> {tx("Sıfırla")}</button>
-            <button className="btn btn-primary btn-sm" onClick={() => setEditing(false)}><Check size={13} /> {tx("Bitti")}</button>
-          </>
-        ) : (
-          <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)} title={tx("Adacıkların yerini, boyutunu ve profil resmini ayarla")}><LayoutDashboard size={13} /> {tx("Düzenle")}</button>
-        )}
-      </div>
-      {/* ── Oyna şeridi ── */}
-      <section className={clsx("hm-strip", heroRunning && "live")}>
-        <InstanceBanner instance={hero} className="hm-strip-bg" />
-        <button className="hm-strip-icon" onClick={() => navigate(`/instance/${hero.id}`)} aria-label={tx("{0} instance'ını aç", hero.name)}>
-          <InstanceIcon instance={hero} size={PROFILE_PX[layout.profile]} />
-        </button>
-        <div className="hm-strip-text">
-          <span className="hm-kicker">{heroRunning ? tx("Şu an oynanıyor") : tx("Kaldığın yerden devam et")}</span>
-          <h1 className="truncate">{hero.name}</h1>
-          {phase ? <LaunchLine id={hero.id} /> : (
-            <span className="hm-facts">
-              {LOADER_LABEL[hero.loader.kind]} {hero.mcVersion}
-              {modCount !== null && modCount > 0 && <> · {tx("{0} mod", modCount)}</>}
-              {hero.totalPlaySecs > 0 && <> · {tx("{0} oynandı", formatDuration(hero.totalPlaySecs))}</>}
-              {hero.lastPlayed && <> · {formatRelative(hero.lastPlayed)}</>}
-            </span>
+    <div className="hx">
+      <header className="hx-head">
+        <div>
+          <span className="ux-eyebrow">{new Date().toLocaleDateString(getLang(), { weekday: "long", day: "numeric", month: "long" })}</span>
+          <h1 className="ux-h1">{greet}</h1>
+        </div>
+        <div className="hx-tools">
+          {editing ? (
+            <>
+              <span className="hx-tools-lab">{tx("Profil boyutu")}</span>
+              <Seg value={layout.profile} onChange={setProfile} labels={PROFILE_LABEL} />
+              <button className="btn btn-ghost btn-sm" onClick={reset}><RotateCcw size={13} /> {tx("Sıfırla")}</button>
+              <button className="btn btn-primary btn-sm" onClick={() => setEditing(false)}><Check size={13} /> {tx("Bitti")}</button>
+            </>
+          ) : (
+            <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)} title={tx("Adacıkların yerini, boyutunu ve profil resmini ayarla")}><LayoutDashboard size={13} /> {tx("Düzenle")}</button>
           )}
         </div>
-        <div className="hm-strip-actions">
-          <NewMenu items={newItems} />
-          <button className="btn btn-ghost" onClick={() => navigate(`/instance/${hero.id}`)}>{tx("Modlar ve ayarlar")}</button>
-          <button className={clsx("btn hm-play", heroRunning ? "btn-danger" : "btn-primary")} disabled={heroLaunching} onClick={() => play(hero)}>
-            {heroLaunching ? <Loader2 size={17} className="spin" /> : heroRunning ? <Square size={14} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-            {heroLaunching ? tx("Hazırlanıyor…") : heroRunning ? tx("Durdur") : tx("Oyna")}
+      </header>
+
+      {/* ── Sahne: devam et ── */}
+      <section className={clsx("hx-hero ux-card", heroRunning && "live")}>
+        <InstanceBanner instance={hero} className="hx-hero-bg" />
+        <div className="hx-hero-fade" />
+        <div className="hx-hero-body">
+          <button className="hx-hero-icon" onClick={() => navigate(`/instance/${hero.id}`)} aria-label={tx("{0} instance'ını aç", hero.name)}>
+            <InstanceIcon instance={hero} size={PROFILE_PX[layout.profile]} />
           </button>
+          <div className="hx-hero-text">
+            <span className="hx-kicker"><i className="hx-dot" />{heroRunning ? tx("Şu an oynanıyor") : tx("Kaldığın yerden devam et")}</span>
+            <h2 className="hx-title truncate">{hero.name}</h2>
+            {phase ? <LaunchLine id={hero.id} /> : (
+              <span className="hx-facts">
+                <span>{LOADER_LABEL[hero.loader.kind]} {hero.mcVersion}</span>
+                {modCount !== null && modCount > 0 && <span>{tx("{0} mod", modCount)}</span>}
+                {hero.totalPlaySecs > 0 && <span>{tx("{0} oynandı", formatDuration(hero.totalPlaySecs))}</span>}
+                {hero.lastPlayed && <span>{formatRelative(hero.lastPlayed)}</span>}
+              </span>
+            )}
+          </div>
+          <div className="hx-hero-actions">
+            <NewMenu items={newItems} />
+            <button className="hx-round" onClick={() => navigate(`/instance/${hero.id}`)} title={tx("Modlar ve ayarlar")} aria-label={tx("Modlar ve ayarlar")}><SlidersHorizontal size={18} /></button>
+            <button className={clsx("hx-play", heroRunning && "stop")} disabled={heroLaunching} onClick={() => play(hero)}>
+              {heroLaunching ? <Loader2 size={20} className="spin" /> : heroRunning ? <Square size={16} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+              {heroLaunching ? tx("Hazırlanıyor…") : heroRunning ? tx("Durdur") : tx("Oyna")}
+            </button>
+          </div>
         </div>
       </section>
 
       {/* ── Mod güncellemeleri (yalnızca varsa) ── */}
       {(updates.length > 0 || updating !== "idle") && (
-        <div className={clsx("hm-notice", updating === "done" && "ok")} role="status">
+        <div className={clsx("hx-notice", updating === "done" && "ok")} role="status">
           <RefreshCw size={15} className={clsx(updating === "busy" && "spin")} />
           <span className="grow">
             {updating === "done" ? tx("Modlar güncellendi.") : updating === "busy" ? tx("Güncelleniyor…") : updating !== "idle" ? updating : tx("{0} için {1} mod güncellemesi var", hero.name, updates.length)}
           </span>
           {updates.length > 0 && updating !== "busy" && !heroRunning && <button className="btn btn-ghost btn-sm" onClick={() => void updateAll()}>{tx("Tümünü güncelle")}</button>}
-          {updates.length > 0 && heroRunning && <span className="hm-muted">{tx("Oyun kapanınca güncelleyebilirsin")}</span>}
+          {updates.length > 0 && heroRunning && <span className="hx-muted">{tx("Oyun kapanınca güncelleyebilirsin")}</span>}
         </div>
       )}
 
       {/* ── Adacıklar: sıra, boyut ve gizleme "Düzenle" ile ayarlanır ── */}
-      <div className="hm-grid">
+      <div className="hx-grid">
         {layout.order.filter((k) => !hidden.includes(k)).map((k, i, vis) => (
-          <div key={k} className={clsx("hm-isl", `sz-${sizeOf(k)}`, editing && "editing")}>
+          <div key={k} className={clsx("hx-isl", `sz-${sizeOf(k)}`, editing && "editing")}>
             {editing && (
-              <div className="hm-isl-bar">
-                <span className="hm-isl-ctl">
+              <div className="hx-isl-bar">
+                <span className="hx-isl-ctl">
                   <button className="icon-btn" disabled={i === 0} onClick={() => move(k, -1)} title={tx("Öne al")} aria-label={tx("{0}: öne al", tx(ISLAND_LABEL[k]))}><ArrowLeft size={14} /></button>
                   <button className="icon-btn" disabled={i === vis.length - 1} onClick={() => move(k, 1)} title={tx("Sona al")} aria-label={tx("{0}: sona al", tx(ISLAND_LABEL[k]))}><ArrowRight size={14} /></button>
                   <Seg value={sizeOf(k)} onChange={(v) => setSize(k, v)} labels={SIZE_LABEL} />
@@ -310,7 +322,7 @@ export function HomePage() {
         ))}
       </div>
       {hidden.length > 0 && (
-        <p className="hm-hidden">
+        <p className="hx-hidden">
           <EyeOff size={13} /> {tx("Gizli: {0}", hidden.map((k) => tx(ISLAND_LABEL[k])).join(", "))}
           {editing && hidden.map((k) => <button key={k} className="btn-link" onClick={() => show(k)}><Eye size={13} /> {tx(ISLAND_LABEL[k])}</button>)}
           {!editing && <button className="btn-link" onClick={showAll}><Eye size={13} /> {tx("Hepsini göster")}</button>}
@@ -321,16 +333,26 @@ export function HomePage() {
   );
 }
 
+/** Günün saatine göre karşılama: "İyi akşamlar, Ashi" */
+function useGreeting(): string {
+  const name = useAccounts((s) => s.accounts.find((a) => a.active)?.username) ?? useSettings.getState().offlineName;
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return tx("Günaydın, {0}", name);
+  if (h >= 12 && h < 18) return tx("İyi günler, {0}", name);
+  if (h >= 18 && h < 23) return tx("İyi akşamlar, {0}", name);
+  return tx("İyi geceler, {0}", name);
+}
+
 // ───────── Parçalar ─────────
 
 function Card({ title, action, onHide, className, children }: { title: string; action?: ReactNode; onHide?: () => void; className?: string; children: ReactNode }) {
   return (
-    <section className={clsx("hm-card", className)}>
-      <header className="hm-card-head">
-        <h2>{title}</h2>
-        <span className="hm-card-acts">
+    <section className={clsx("hx-card ux-card", className)}>
+      <header className="hx-card-head">
+        <h3>{title}</h3>
+        <span className="hx-card-acts">
           {action}
-          {onHide && <button className="hm-hide" onClick={onHide} title={tx("Ana sayfada gizle")} aria-label={tx("{0}: gizle", title)}><EyeOff size={13} /></button>}
+          {onHide && <button className="hx-hide" onClick={onHide} title={tx("Ana sayfada gizle")} aria-label={tx("{0}: gizle", title)}><EyeOff size={13} /></button>}
         </span>
       </header>
       {children}
@@ -340,7 +362,7 @@ function Card({ title, action, onHide, className, children }: { title: string; a
 
 function Seg({ value, onChange, labels }: { value: Size; onChange: (v: Size) => void; labels: Record<Size, string> }) {
   return (
-    <span className="rota-seg hm-seg" role="group">
+    <span className="ux-seg" role="group">
       {(["s", "m", "l"] as Size[]).map((v) => (
         <button key={v} className={clsx(value === v && "active")} aria-pressed={value === v} onClick={() => onChange(v)}>{tx(labels[v])}</button>
       ))}
@@ -350,21 +372,23 @@ function Seg({ value, onChange, labels }: { value: Size; onChange: (v: Size) => 
 
 function HomeSkeleton() {
   return (
-    <div className="hm" aria-busy>
-      <section className="hm-strip skel">
-        <Sk w={64} h={64} r={14} />
-        <div className="hm-strip-text"><Sk w={150} h={11} /><Sk w={260} h={22} /><Sk w={220} h={12} /></div>
-        <Sk w={128} h={42} r={10} />
+    <div className="hx" aria-busy>
+      <section className="hx-hero ux-card skel">
+        <div className="hx-hero-body">
+          <Sk w={84} h={84} r={22} />
+          <div className="hx-hero-text"><Sk w={150} h={11} /><Sk w={280} h={30} /><Sk w={220} h={12} /></div>
+          <Sk w={140} h={52} r={999} />
+        </div>
       </section>
-      <div className="hm-grid">
-        {[0, 1].map((i) => <div key={i} className="hm-isl sz-m"><div className="hm-card skel"><Sk w={130} h={14} /><SkRows n={3} h={44} /></div></div>)}
+      <div className="hx-grid">
+        {[0, 1].map((i) => <div key={i} className="hx-isl sz-m"><div className="hx-card ux-card skel"><Sk w={130} h={14} /><SkRows n={3} h={52} /></div></div>)}
       </div>
     </div>
   );
 }
 
 function Rows({ n }: { n: number }) {
-  return <div className="hm-skel">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div>;
+  return <div className="hx-skel">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div>;
 }
 
 function NewMenu({ items }: { items: { icon: typeof Play; title: string; run: () => void }[] }) {
@@ -383,15 +407,15 @@ function NewMenu({ items }: { items: { icon: typeof Play; title: string; run: ()
     };
   }, [open]);
   return (
-    <div className="hm-new" ref={ref}>
-      <button className="btn btn-ghost hm-new-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={tx("Yeni…")}>
-        <Plus size={16} /> {tx("Yeni")}
+    <div className="hx-new" ref={ref}>
+      <button className="hx-round" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={tx("Yeni…")} aria-label={tx("Yeni…")}>
+        <Plus size={18} />
       </button>
       {open && (
-        <div className="hm-menu" role="menu">
+        <div className="hx-menu" role="menu">
           {items.map((it) => (
             <button key={it.title} role="menuitem" onClick={() => { setOpen(false); it.run(); }}>
-              <it.icon size={15} /> {it.title}
+              <it.icon size={16} /> {it.title}
             </button>
           ))}
         </div>
@@ -420,30 +444,30 @@ function ServersCard({ servers, running, launching, onJoin, onBrowse, onHide }: 
   return (
     <Card title={tx("Sunucuların")} onHide={onHide} action={<button className="btn-link" onClick={onBrowse}>{tx("Keşfet")} <ArrowRight size={13} /></button>}>
       {!servers ? <Rows n={3} /> : servers.length === 0 ? (
-        <p className="hm-empty">{tx("Kayıtlı sunucu yok. Sunucular sayfasından birine bağlan; burada canlı durumunu görürsün.")}</p>
+        <p className="hx-empty">{tx("Kayıtlı sunucu yok. Sunucular sayfasından birine bağlan; burada canlı durumunu görürsün.")}</p>
       ) : (
-        <ul className="hm-list">
+        <ul className="hx-list">
           {servers.map((s) => {
             const p = probe[s.address];
             const busy = !!launching[s.instanceId], on = running[s.instanceId] !== undefined;
             return (
-              <li key={s.address} className="hm-row">
-                {(p && p !== "down" && p.favicon) || s.icon ? <img className="hm-ico px" src={(p && p !== "down" && p.favicon) || s.icon!} alt="" /> : <span className="hm-ico ph"><Server size={15} /></span>}
-                <span className="hm-row-text">
+              <li key={s.address} className="hx-row">
+                {(p && p !== "down" && p.favicon) || s.icon ? <img className="hx-ico px" src={(p && p !== "down" && p.favicon) || s.icon!} alt="" /> : <span className="hx-ico ph"><Server size={16} /></span>}
+                <span className="hx-row-text">
                   <strong className="truncate">{s.name || s.address}</strong>
-                  <span className="hm-srv-meta">
-                    {p === undefined ? <span className="hm-muted">{tx("Yoklanıyor…")}</span>
-                      : p === "down" ? <span className="hm-off"><WifiOff size={12} /> {tx("Yanıt vermiyor")}</span>
+                  <span className="hx-srv-meta">
+                    {p === undefined ? <span className="hx-muted">{tx("Yoklanıyor…")}</span>
+                      : p === "down" ? <span className="hx-off"><WifiOff size={12} /> {tx("Yanıt vermiyor")}</span>
                       : <>
-                          <span className="hm-on">{tx("{0} oyuncu", p.online.toLocaleString(getLang()))}</span>
-                          <span className={clsx("hm-ping", pingTone(p.pingMs))}><Wifi size={12} /> {p.pingMs} ms</span>
+                          <span className="hx-on">{tx("{0} oyuncu", p.online.toLocaleString(getLang()))}</span>
+                          <span className={clsx("hx-ping", pingTone(p.pingMs))}><Wifi size={12} /> {p.pingMs} ms</span>
                         </>}
-                    <span className="truncate hm-muted">{s.instanceName}</span>
+                    <span className="truncate hx-muted">{s.instanceName}</span>
                   </span>
                 </span>
                 <button className="icon-btn" title={tx("Masaüstüne kısayol")} aria-label={tx("Masaüstüne kısayol")} onClick={() => void api.createShortcut(s.instanceId, s.address).then((f) => useContent.getState().notify(tx("Kısayol masaüstüne eklendi: {0}", f.split(/[\\/]/).pop() ?? f))).catch((e) => useContent.getState().notify(errorText(e), "error"))}><MonitorUp size={14} /></button>
-                <button className="btn btn-ghost btn-sm hm-go" disabled={busy || on || p === "down"} onClick={() => onJoin(s.instanceId, s.address)}>
-                  {busy ? <Loader2 size={13} className="spin" /> : <Play size={12} fill="currentColor" />} {tx("Katıl")}
+                <button className="hx-go" aria-label={tx("Katıl")} title={tx("Katıl")} disabled={busy || on || p === "down"} onClick={() => onJoin(s.instanceId, s.address)}>
+                  {busy ? <Loader2 size={14} className="spin" /> : <Play size={13} fill="currentColor" />} <span>{tx("Katıl")}</span>
                 </button>
               </li>
             );
@@ -462,13 +486,13 @@ function WeekCard({ week, onHide }: { week: HomeSummary["week"] | null; onHide: 
     return out;
   }, []);
   return (
-    <Card title={tx("Bu hafta")} onHide={onHide} className="hm-week">
-      <div className="hm-big">{week ? (week.total > 0 ? formatDuration(week.total) : tx("Henüz oynamadın")) : "…"}</div>
-      <span className="hm-sub">{week?.topInstance ? tx("En çok: {0}", week.topInstance) : tx("Son 7 gün")}</span>
-      <div className="hm-bars" aria-hidden>
+    <Card title={tx("Bu hafta")} onHide={onHide} className="hx-week">
+      <div className="hx-big">{week ? (week.total > 0 ? formatDuration(week.total) : tx("Henüz oynamadın")) : "…"}</div>
+      <span className="hx-sub">{week?.topInstance ? tx("En çok: {0}", week.topInstance) : tx("Son 7 gün")}</span>
+      <div className="hx-bars" aria-hidden>
         {labels.map((l, i) => (
           <span key={i} className={clsx(i === 6 && "today")}>
-            <i style={{ height: Math.max(3, Math.round(((week?.days[i] ?? 0) / max) * 52)) }} className={clsx((week?.days[i] ?? 0) === 0 && "zero")} />
+            <i style={{ height: Math.max(6, Math.round(((week?.days[i] ?? 0) / max) * 56)) }} className={clsx((week?.days[i] ?? 0) === 0 && "zero")} />
             <em>{l}</em>
           </span>
         ))}
@@ -487,21 +511,21 @@ function PerfMini({ instance, onFix, onOpen, onHide }: { instance: Instance; onF
   return (
     <Card title={tx("Son oturum")} onHide={onHide} action={<button className="btn-link" onClick={onOpen}>{tx("Ayrıntı")} <ArrowRight size={13} /></button>}>
       {!rep ? <Rows n={2} /> : !last ? (
-        <p className="hm-empty">{tx("Bir oyun oturumundan sonra FPS ve takılmalar burada görünür.")}</p>
+        <p className="hx-empty">{tx("Bir oyun oturumundan sonra FPS ve takılmalar burada görünür.")}</p>
       ) : (
         <>
-          <div className="hm-perf">
+          <div className="hx-perf">
             <span><b>{Math.round(last.fpsAvg)}</b><em>{tx("ort. FPS")}</em></span>
             <span><b>{Math.round(last.fpsLow1)}</b><em>{tx("en kötü %1")}</em></span>
             <span><b>{last.stutters}</b><em>{tx("takılma")}</em></span>
           </div>
           {issue ? (
-            <div className={clsx("hm-issue", issue.tone)}>
+            <div className={clsx("hx-issue", issue.tone)}>
               <span className="grow">{issue.title}</span>
               {issue.action === "fps-pack" && <button className="btn btn-ghost btn-sm" onClick={onFix}>{tx("Düzelt")}</button>}
               {issue.action && issue.action !== "fps-pack" && <button className="btn btn-ghost btn-sm" onClick={onOpen}>{tx("Düzelt")}</button>}
             </div>
-          ) : <span className="hm-sub">{tx("Sorun görünmüyor")}</span>}
+          ) : <span className="hx-sub">{tx("Sorun görünmüyor")}</span>}
         </>
       )}
     </Card>
@@ -515,11 +539,11 @@ function NewsMini({ onOpen, onHide }: { onOpen: () => void; onHide: () => void }
   }, []);
   return (
     <Card title={tx("Minecraft'ta yeni")} onHide={onHide}>
-      {n === undefined ? <Rows n={2} /> : !n ? <p className="hm-empty">{tx("Haberler şu an alınamadı.")}</p> : (
-        <button className="hm-news" onClick={onOpen}>
-          {n.image ? <img src={n.image} alt="" loading="lazy" /> : <span className="hm-news-ph" />}
-          <span className="hm-row-text">
-            <span>{n.kind === "snapshot" ? tx("Snapshot") : tx("Sürüm")} {n.version}</span>
+      {n === undefined ? <Rows n={2} /> : !n ? <p className="hx-empty">{tx("Haberler şu an alınamadı.")}</p> : (
+        <button className="hx-news" onClick={onOpen}>
+          {n.image ? <img src={n.image} alt="" loading="lazy" /> : <span className="hx-news-ph" />}
+          <span className="hx-row-text">
+            <span className="hx-news-kind">{n.kind === "snapshot" ? tx("Snapshot") : tx("Sürüm")} {n.version}</span>
             <strong className="clamp-2">{n.title}</strong>
           </span>
         </button>
@@ -534,14 +558,14 @@ function ShotsCard({ onOpen, onHide }: { onOpen: () => void; onHide: () => void 
     if (isTauri()) void api.listScreenshots(null).then((s) => setShots(s.slice(0, 8))).catch(() => setShots([]));
   }, []);
   return (
-    <Card title={tx("Son ekran görüntüleri")} onHide={onHide} className="hm-shots-card" action={<button className="btn-link" onClick={onOpen}>{tx("Galeri")} <ArrowRight size={13} /></button>}>
+    <Card title={tx("Son ekran görüntüleri")} onHide={onHide} className="hx-shots-card" action={<button className="btn-link" onClick={onOpen}>{tx("Galeri")} <ArrowRight size={13} /></button>}>
       {!shots ? <Rows n={1} /> : shots.length === 0 ? (
-        <p className="hm-empty">{tx("Oyunda F2'ye bas; çektiğin görüntüler burada belirir.")}</p>
+        <p className="hx-empty">{tx("Oyunda F2'ye bas; çektiğin görüntüler burada belirir.")}</p>
       ) : (
-        <div className="hm-shots">
+        <div className="hx-shots">
           {shots.map((s) => (
             <button key={s.path} onClick={onOpen} title={`${s.instanceName} · ${s.file}`}>
-              {s.thumb ? <img src={fileSrc(s.thumb)} alt="" loading="lazy" decoding="async" /> : <span className="hm-news-ph" />}
+              {s.thumb ? <img src={fileSrc(s.thumb)} alt="" loading="lazy" decoding="async" /> : <span className="hx-news-ph" />}
             </button>
           ))}
         </div>
@@ -562,20 +586,20 @@ function PacksCard({ onHide }: { onHide: () => void }) {
       .catch(() => setPacks([]));
   }, []);
   return (
-    <Card title={tx("Öne çıkan modpack'ler")} onHide={onHide} className="hm-packs-card">
-      {!packs ? <Rows n={3} /> : packs.length === 0 ? <p className="hm-empty">{tx("Modpack'ler şu an alınamadı.")}</p> : (
-        <ul className="hm-list">
+    <Card title={tx("Öne çıkan modpack'ler")} onHide={onHide} className="hx-packs-card">
+      {!packs ? <Rows n={3} /> : packs.length === 0 ? <p className="hx-empty">{tx("Modpack'ler şu an alınamadı.")}</p> : (
+        <ul className="hx-list">
           {packs.map((h) => {
             const busy = !!installing[`${h.source}:${h.id}`];
             return (
-              <li key={h.id} className="hm-row">
-                {h.icon ? <img className="hm-ico" src={h.icon} alt="" loading="lazy" /> : <span className="hm-ico ph"><Compass size={15} /></span>}
-                <span className="hm-row-text">
+              <li key={h.id} className="hx-row">
+                {h.icon ? <img className="hx-ico" src={h.icon} alt="" loading="lazy" /> : <span className="hx-ico ph"><Compass size={16} /></span>}
+                <span className="hx-row-text">
                   <strong className="truncate">{h.title}</strong>
                   <span className="truncate">{tx("{0} indirme", formatCount(h.downloads))} · {h.description}</span>
                 </span>
-                <button className="btn btn-ghost btn-sm hm-go" disabled={busy} onClick={() => void install(h, null)}>
-                  {busy ? <Loader2 size={13} className="spin" /> : <Download size={13} />} {tx("Kur")}
+                <button className="hx-go" disabled={busy} onClick={() => void install(h, null)}>
+                  {busy ? <Loader2 size={14} className="spin" /> : <Download size={14} />} <span>{tx("Kur")}</span>
                 </button>
               </li>
             );

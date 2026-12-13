@@ -2372,5 +2372,9 @@
  "{0} mod yükleniyor": "Loading {0} mods",
  "Minecraft başlatılıyor": "Starting Minecraft",
  "Oyun açılıyor · {0} mod": "Starting game · {0} mods",
- "Oyun açılıyor…": "Starting game…"
+ "Oyun açılıyor…": "Starting game…",
+ "Günaydın, {0}": "Good morning, {0}",
+ "İyi günler, {0}": "Good afternoon, {0}",
+ "İyi akşamlar, {0}": "Good evening, {0}",
+ "İyi geceler, {0}": "Good night, {0}"
 }

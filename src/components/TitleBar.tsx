@@ -27,7 +27,7 @@ export function TitleBar() {
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="titlebar-brand" data-tauri-drag-region>
-        <Logo size={20} />
+        <Logo size={26} />
         <span className="wordmark" data-tauri-drag-region>{tx("West")}<b>{tx("Client")}</b></span>
       </div>
       <div className="titlebar-mid" data-tauri-drag-region>

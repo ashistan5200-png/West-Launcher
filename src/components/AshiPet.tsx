@@ -27,8 +27,8 @@ const SLEEP_AFTER = 30_000;
 const FACE_FRONT = -0.42;
 
 /** Bir şeyin üstüne oturulabilen öğeler (Oyna şeridi hariç: Ashi asıl düğmeyi kapatmasın) */
-const PERCH_SEL = ".rota-nav, .hm-card, .card, [data-perch]";
-const HOME_SEL = ".rota-side-bottom";
+const PERCH_SEL = ".ux-nav, .ux-card, .hm-card, .card, [data-perch]";
+const HOME_SEL = ".ux-side-bottom";
 
 const OUCH_LINES = ["Ah!", "Auu!", "Kafam!"];
 const HOLD_LINES = ["Bırak beni!", "Yeter ama!", "İndir beni!", "Bıraaak!"];
@@ -78,9 +78,9 @@ function nearestPerch(px: number, py: number, maxDist = 80): { perch: Perch; spo
     const dx = px < r.left ? r.left - px : px > r.right ? px - r.right : 0;
     const dy = Math.abs(py - r.top);
     // Kartların üstü, menü düğmelerinden tercih edilir
-    const d = Math.hypot(dx, dy) * (el.matches(".rota-nav") ? 1 : 0.75);
+    const d = Math.hypot(dx, dy) * (el.matches(".ux-nav") ? 1 : 0.75);
     if (d > maxDist || (best && d >= best.d)) return;
-    const sel = ["[data-perch]", ".rota-nav", ".hm-card", ".card"].find((s) => el.matches(s));
+    const sel = ["[data-perch]", ".ux-nav", ".ux-card", ".hm-card", ".card"].find((s) => el.matches(s));
     if (!sel) return;
     const idx = Array.from(document.querySelectorAll(sel)).indexOf(el);
     if (idx < 0) return;

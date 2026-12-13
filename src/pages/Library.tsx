@@ -114,66 +114,67 @@ export function LibraryPage() {
   const filters: Filter[] = (["all", "fabric", "quilt", "forge", "neoforge", "vanilla", "templates"] as Filter[]).filter((f) => f === "all" || (counts[f] ?? 0) > 0);
 
   return (
-    <div className="lib">
-      <header className="rota-page-head">
+    <div className="lx">
+      <header className="lx-head">
         <div>
-          <h1>{tx("Kütüphane")}</h1>
-          <span className="muted small">{tx("{0} instance · toplam {1}", counts.all, formatDuration(instances.reduce((s, i) => s + i.totalPlaySecs, 0)))}</span>
+          <span className="ux-eyebrow">{tx("{0} instance · toplam {1}", counts.all, formatDuration(instances.reduce((s, i) => s + i.totalPlaySecs, 0)))}</span>
+          <h1 className="ux-h1">{tx("Kütüphane")}</h1>
         </div>
-        <div className="rota-actions">
-          <button className="btn btn-ghost btn-sm" onClick={() => useOnboarding.getState().openWizard()} title={tx("Modrinth App, CurseForge, Prism, MultiMC veya resmi launcher'dan")}>
-            <Import size={15} /> {tx("Aktar")}
-          </button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setJoin(true)} title={tx("Arkadaşının senkron kodundan paket kur")}><Link2 size={15} /> {tx("Kodla ekle")}</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setCloud(true)} title={tx("West hesabındaki paket ve dünya yedeklerini bu bilgisayara al")}><CloudDownload size={15} /> {tx("Buluttan geri yükle")}</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setTrash(true)} title={tx("Sildiğin paketler 30 gün burada saklanır")}><Trash2 size={15} /> {tx("Çöp Kutusu")}</button>
-          <button className="btn btn-primary btn-sm" onClick={() => setParams({ new: "1" })}><Plus size={15} /> {tx("Yeni instance")}</button>
+        <div className="lx-actions">
+          <div className="lx-tools">
+            <button className="lx-tool" onClick={() => useOnboarding.getState().openWizard()} title={tx("Modrinth App, CurseForge, Prism, MultiMC veya resmi launcher'dan")}><Import size={15} /><span>{tx("Aktar")}</span></button>
+            <button className="lx-tool" onClick={() => setJoin(true)} title={tx("Arkadaşının senkron kodundan paket kur")}><Link2 size={15} /><span>{tx("Kodla ekle")}</span></button>
+            <button className="lx-tool" onClick={() => setCloud(true)} title={tx("West hesabındaki paket ve dünya yedeklerini bu bilgisayara al")}><CloudDownload size={15} /><span>{tx("Buluttan geri yükle")}</span></button>
+            <button className="lx-tool" onClick={() => setTrash(true)} title={tx("Sildiğin paketler 30 gün burada saklanır")}><Trash2 size={15} /><span>{tx("Çöp Kutusu")}</span></button>
+          </div>
+          <button className="btn btn-primary lx-new" onClick={() => setParams({ new: "1" })}><Plus size={17} /> {tx("Yeni instance")}</button>
         </div>
       </header>
 
-      <div className="lib-bar">
-        <div className="search lib-search"><Search size={15} /><input placeholder={tx("Ad, sürüm ya da grup ara…")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-        <div className="lib-filters">
+      <div className="lx-bar">
+        <label className="lx-search"><Search size={16} /><input placeholder={tx("Ad, sürüm ya da grup ara…")} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <div className="lx-filters">
           {filters.map((f) => (
-            <button key={f} className={clsx("fchip", filter === f && "on")} onClick={() => setFilter(f)}>
-              {f === "all" ? tx("Tümü") : f === "templates" ? tx("Şablonlar") : LOADER_LABEL[f]} <span className="lib-count">{counts[f] ?? 0}</span>
+            <button key={f} className={clsx("lx-chip", filter === f && "on")} onClick={() => setFilter(f)}>
+              {f === "all" ? tx("Tümü") : f === "templates" ? tx("Şablonlar") : LOADER_LABEL[f]} <span className="lx-count">{counts[f] ?? 0}</span>
             </button>
           ))}
         </div>
-        <span className="grow" />
-        <select className="bf-select lib-sort" value={sort} onChange={(e) => { setSort(e.target.value as Sort); put(SORT_KEY, e.target.value); }}>
+        <div className="lx-end">
+        <select className="lx-sort" value={sort} onChange={(e) => { setSort(e.target.value as Sort); put(SORT_KEY, e.target.value); }}>
           <option value="recent">{tx("Son oynanan")}</option>
           <option value="name">{tx("Ada göre")}</option>
           <option value="played">{tx("En çok oynanan")}</option>
           <option value="created">{tx("En yeni eklenen")}</option>
           <option value="version">{tx("Minecraft sürümü")}</option>
         </select>
-        <div className="segmented mini lib-view">
-          <button className={clsx(view === "grid" && "active")} title={tx("Kutucuk")} onClick={() => { setView("grid"); put(VIEW_KEY, "grid"); }}><LayoutGrid size={14} /></button>
-          <button className={clsx(view === "list" && "active")} title={tx("Liste")} onClick={() => { setView("list"); put(VIEW_KEY, "list"); }}><List size={14} /></button>
+        <div className="ux-seg lx-view">
+          <button className={clsx(view === "grid" && "active")} title={tx("Kutucuk")} aria-label={tx("Kutucuk")} onClick={() => { setView("grid"); put(VIEW_KEY, "grid"); }}><LayoutGrid size={14} /></button>
+          <button className={clsx(view === "list" && "active")} title={tx("Liste")} aria-label={tx("Liste")} onClick={() => { setView("list"); put(VIEW_KEY, "list"); }}><List size={14} /></button>
+        </div>
         </div>
       </div>
 
       {filtered.length === 0 && !loaded ? (
-        <div className="rota-grid" aria-busy>{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="rota-card skel"><Sk className="sk-cover" /><div className="rota-card-body"><Sk w="60%" h={14} /><Sk w="40%" h={11} /></div></div>)}</div>
+        <div className="lx-grid" aria-busy>{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="lx-card skel"><Sk className="sk-cover" /><div className="lx-card-body"><Sk w="60%" h={14} /><Sk w="40%" h={11} /></div></div>)}</div>
       ) : filtered.length === 0 ? (
-        <div className="lib-empty">
-          <p className="muted">{instances.length ? tx("Eşleşen instance yok.") : tx("Henüz instance yok.")}</p>
+        <div className="lx-empty ux-card">
+          <p>{instances.length ? tx("Eşleşen instance yok.") : tx("Henüz instance yok.")}</p>
           {!instances.length && <button className="btn btn-primary" onClick={() => setParams({ new: "1" })}><Plus size={15} /> {tx("İlk instance'ını oluştur")}</button>}
         </div>
       ) : (
         groups.map(([g, list]) => (
-          <section key={g || "_"} className="lib-group">
+          <section key={g || "_"} className="lx-group">
             {grouped && (
-              <button className="lib-group-head" onClick={() => setClosed((c) => { const n = new Set(c); if (n.has(g)) n.delete(g); else n.add(g); return n; })}>
-                <ChevronDown size={15} className={clsx(closed.has(g) && "rot")} /> {g || tx("Grupsuz")} <span className="muted small">{list.length}</span>
+              <button className="lx-group-head" onClick={() => setClosed((c) => { const n = new Set(c); if (n.has(g)) n.delete(g); else n.add(g); return n; })}>
+                <ChevronDown size={15} className={clsx(closed.has(g) && "rot")} /> {g || tx("Grupsuz")} <span className="lx-count">{list.length}</span>
               </button>
             )}
             {!closed.has(g) && (view === "grid"
-              ? <div className="rota-grid">{list.map((i) => <Tile key={i.id} i={i} />)}</div>
+              ? <div className="lx-grid">{list.map((i) => <Tile key={i.id} i={i} />)}</div>
               : (
-                <div className="lib-table">
-                  <div className="lib-tr lib-th"><span /><span>{tx("Ad")}</span><span>{tx("Yükleyici")}</span><span>{tx("Sürüm")}</span><span>{tx("Oyun süresi")}</span><span>{tx("Son oynama")}</span><span /></div>
+                <div className="lx-table ux-card">
+                  <div className="lx-tr lx-th"><span /><span>{tx("Ad")}</span><span>{tx("Yükleyici")}</span><span>{tx("Sürüm")}</span><span>{tx("Oyun süresi")}</span><span>{tx("Son oynama")}</span><span /></div>
                   {list.map((i) => <Row key={i.id} i={i} />)}
                 </div>
               ))}
@@ -203,7 +204,7 @@ function PlayBtn({ i, cls }: { i: Instance; cls: string }) {
   const { r, l, toggle } = usePlay(i);
   return (
     <button className={clsx(cls, r && "stop")} disabled={l} onClick={toggle} aria-label={r ? tx("Durdur") : tx("Oyna")}>
-      {l ? <Loader2 size={15} className="spin" /> : r ? <Square size={12} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
+      {l ? <Loader2 size={16} className="spin" /> : r ? <Square size={13} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
     </button>
   );
 }
@@ -212,18 +213,20 @@ function Tile({ i }: { i: Instance }) {
   const navigate = useNavigate();
   const { r } = usePlay(i);
   return (
-    <div className={clsx("rota-card", r && "running")}>
-      <button className="rota-card-cover" onClick={() => navigate(`/instance/${i.id}`)} aria-label={tx("{0} instance'ını aç", i.name)}>
-        <InstanceBanner instance={i} className="rota-cover-img" />
+    <div className={clsx("lx-card", r && "running")}>
+      <button className="lx-cover" onClick={() => navigate(`/instance/${i.id}`)} aria-label={tx("{0} instance'ını aç", i.name)}>
+        <InstanceBanner instance={i} className="lx-cover-img" />
+        <span className="lx-cover-fade" />
+        <span className={`lx-badge ${i.loader.kind}`}>{LOADER_LABEL[i.loader.kind]}</span>
+        {r && <span className="lx-live"><i />{tx("Oynanıyor")}</span>}
       </button>
-      <div className="rota-card-body">
-        <div className="grow">
+      <div className="lx-card-body">
+        <InstanceIcon instance={i} size={46} />
+        <div className="lx-card-text">
           <strong className="truncate">{i.name}</strong>
-          <span className="muted small truncate">
-            {LOADER_LABEL[i.loader.kind]} {i.mcVersion} · {r ? tx("Oynanıyor") : i.totalPlaySecs > 0 ? formatDuration(i.totalPlaySecs) : formatRelative(i.lastPlayed)}
-          </span>
+          <span className="truncate">{i.mcVersion} · {r ? tx("Oynanıyor") : i.totalPlaySecs > 0 ? formatDuration(i.totalPlaySecs) : formatRelative(i.lastPlayed)}</span>
         </div>
-        {i.isTemplate ? <FromTemplate i={i} /> : <PlayBtn i={i} cls="rota-mini" />}
+        {i.isTemplate ? <FromTemplate i={i} /> : <PlayBtn i={i} cls="lx-play" />}
       </div>
     </div>
   );
@@ -236,7 +239,7 @@ function FromTemplate({ i }: { i: Instance }) {
   const [busy, setBusy] = useState(false);
   return (
     <button
-      className="rota-mini"
+      className="lx-play"
       title={tx("Bu şablondan yeni instance oluştur")}
       aria-label={tx("Bu şablondan yeni instance oluştur")}
       disabled={busy}
@@ -262,14 +265,14 @@ function Row({ i }: { i: Instance }) {
   const navigate = useNavigate();
   const { r } = usePlay(i);
   return (
-    <div className={clsx("lib-tr", r && "running")} onClick={() => navigate(`/instance/${i.id}`)}>
-      <InstanceIcon instance={i} size={28} />
+    <div className={clsx("lx-tr", r && "running")} onClick={() => navigate(`/instance/${i.id}`)}>
+      <InstanceIcon instance={i} size={32} />
       <strong className="truncate">{i.name}</strong>
-      <span><span className={`loader-badge ${i.loader.kind}`}>{LOADER_LABEL[i.loader.kind]}</span></span>
-      <span className="muted">{i.mcVersion}</span>
-      <span className="muted">{i.totalPlaySecs > 0 ? formatDuration(i.totalPlaySecs) : "—"}</span>
-      <span className="muted"><Clock size={12} /> {formatRelative(i.lastPlayed)}</span>
-      <PlayBtn i={i} cls="lib-play inline" />
+      <span><span className={`lx-badge flat ${i.loader.kind}`}>{LOADER_LABEL[i.loader.kind]}</span></span>
+      <span className="lx-dim">{i.mcVersion}</span>
+      <span className="lx-dim">{i.totalPlaySecs > 0 ? formatDuration(i.totalPlaySecs) : "—"}</span>
+      <span className="lx-dim"><Clock size={12} /> {formatRelative(i.lastPlayed)}</span>
+      <PlayBtn i={i} cls="lx-play sm" />
     </div>
   );
 }

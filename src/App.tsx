@@ -38,7 +38,7 @@ import { ContentToasts } from "@/components/ContentToasts";
 import { AshiSolver } from "@/components/AshiSolver";
 import { useSettings } from "@/stores/settings";
 import { useInstances } from "@/stores/instances";
-import { AmbientSky } from "@/components/AmbientSky";
+import { Sky } from "@/components/Sky";
 import { AppCrash, Boundary, PageCrash, Quiet } from "@/components/ErrorBoundary";
 import { usePalette } from "@/stores/palette";
 import { CommandPalette, PaletteHotkey } from "@/components/CommandPalette";
@@ -102,12 +102,12 @@ export default function App() {
     <MotionConfig reducedMotion={reduceMotion ? "always" : "never"} transition={{ type: "spring", stiffness: 420, damping: 34 }}>
       <Boundary name="uygulama" fallback={(p) => <AppCrash {...p} />}>
         <div className="shell">
+          <Quiet name="gökyüzü"><Sky /></Quiet>
           <TitleBar />
           <Quiet name="güncelleme şeridi"><UpdateBanner /></Quiet>
           <div className="shell-body">
             <Sidebar />
             <main className="content" ref={contentRef}>
-              <Quiet name="gökyüzü"><AmbientSky quiet={route !== "/"} /></Quiet>
               {/* Yeni sayfa beklemeden gelir (çıkış animasyonu yok), yalnızca yumuşakça belirir */}
               <motion.div
                 key={route}
