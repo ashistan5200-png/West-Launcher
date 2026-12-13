@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gizlilik ve KVKK — West Client</title>
+<meta name="description" content="West Client hangi verileri işler, nerede saklar ve haklarını nasıl kullanırsın.">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="doc-page">
+<main class="doc">
+  <a class="brand" href="./"><img src="assets/icon-256.png" alt=""> West <b>Client</b></a>
+  <h1>Gizlilik ve KVKK aydınlatma metni</h1>
+  <p class="muted">Son güncelleme: Aralık 2026 · Sürüm 0.7</p>
+
+  <p>West Client, bilgisayarında çalışan ücretsiz ve açık kaynak bir Minecraft launcher'ıdır. Çoğu özelliği hesap açmadan, internet dışında hiçbir veri göndermeden çalışır. Bu sayfa, hangi durumda hangi verinin işlendiğini sade bir dille anlatır.</p>
+
+  <h2>Yalnızca bilgisayarında kalanlar</h2>
+  <ul>
+    <li>Instance'lar, dünyalar, modlar, ekran görüntüleri, ayarlar ve loglar bilgisayarında durur; West sunucularına gönderilmez.</li>
+    <li>Microsoft hesabıyla girişte oturum anahtarları bilgisayarındaki bir dosyada tutulur ve arayüze gönderilmez. West Client Microsoft şifreni görmez ve kaydetmez.</li>
+    <li>Arayüz hataları yalnızca bilgisayarındaki <code>launcher.log</code> dosyasına yazılır.</li>
+  </ul>
+
+  <h2>West hesabı açarsan</h2>
+  <p>West hesabı isteğe bağlıdır. Açarsan şu veriler Supabase üzerindeki West veritabanında tutulur:</p>
+  <ul>
+    <li><b>Kimlik:</b> kullanıcı adın ve e-posta adresin. Şifren yalnızca Supabase Auth'ta, geri çözülemeyen biçimde saklanır.</li>
+    <li><b>Profil ve sosyal özellikler:</b> kullandıysan profil bilgilerin, gönderilerin, takip/engel listen, mesajların, hikâyelerin ve çevrimiçi durumun. Çevrimiçi durumunu yalnızca karşılıklı takipleştiğin kişiler görür; "görünmez" seçersen kimse görmez.</li>
+    <li><b>Bulut yedeği:</b> yedeklemeyi sen başlatırsan paket listesi, ayarlar ve dünyalar yalnızca senin görebileceğin bir depoya yüklenir (hesap başına en fazla 250 MB).</li>
+    <li><b>Birlikte oyna:</b> Discord daveti için oluşturulan geçici davet kodu ve sunucu adresi.</li>
+  </ul>
+
+  <h2>Üçüncü taraflar</h2>
+  <ul>
+    <li><b>Microsoft / Mojang:</b> giriş, skin ve sürüm indirmeleri.</li>
+    <li><b>Modrinth ve CurseForge:</b> mod, modpack ve skin arama ve indirme.</li>
+    <li><b>mclo.gs:</b> yalnızca "Logu paylaş"a bastığında log metni yüklenir; herkese açık, tahmin edilmesi zor bir bağlantı üretilir. Paylaşmadan önce içeriği gözden geçir.</li>
+    <li><b>Discord:</b> Ayarlardaki "Discord'da göster" açıksa ve Discord uygulaman çalışıyorsa durumun Discord'a yazılır; "Birlikte oyna" düğmesi açıksa paketin mod listesi ve sunucu adresi 7 günlük bir davetle paylaşılır. İstediğinde kapatabilirsin.</li>
+    <li><b>GitHub:</b> güncelleme denetimi ve indirme dosyaları.</li>
+    <li><b>Google Fonts:</b> bu sitedeki yazı tipi.</li>
+  </ul>
+
+  <h2>Çerezler ve takip</h2>
+  <p>Bu sitede reklam ya da izleme çerezi yoktur. Launcher'da reklam, analitik ya da kullanım istatistiği toplanmaz.</p>
+
+  <h2>KVKK kapsamında haklarının kullanımı</h2>
+  <p>6698 sayılı KVKK'nın 11. maddesi uyarınca; verinin işlenip işlenmediğini öğrenme, işlendiyse bilgi isteme, düzeltilmesini ya da silinmesini isteme haklarına sahipsin. West hesabın ve ona bağlı verilerin silinmesini istersen <a class="amber" href="https://github.com/ashistan5200-png/West-Launcher/issues" target="_blank" rel="noopener">GitHub Issues</a> üzerinden başvurabilirsin. Başvuruya e-posta adresini, şifreni ya da başka kişisel bilgini yazma; kullanıcı adın yeterlidir, hesabın sana ait olduğunu doğrulamak için seni ayrıca yönlendiririz.</p>
+  <p>Veri sorumlusu, West Client'ın geliştiricisidir. Veriler hizmetin sunulması ve hesabının işleyişi amacıyla, sözleşmenin ifası ve meşru menfaat hukuki sebepleriyle işlenir; üçüncü kişilere yalnızca yukarıda sayılan hizmetler için aktarılır.</p>
+
+  <p class="muted">Bu metin yazılımın gerçek davranışına göre hazırlanmıştır; yeni bir veri işleme özelliği eklendiğinde güncellenir.</p>
+  <p><a class="btn btn-ghost" href="./">Ana sayfaya dön</a></p>
+</main>
+</body>
+</html>

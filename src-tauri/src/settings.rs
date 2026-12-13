@@ -182,7 +182,17 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Ayar dosyası hiç yoksa (yeni kurulum) optimizasyon modları açık başlar; mevcut kullanıcıların seçimi değişmez.
+    fn fresh() -> Self {
+        let mut s = Self::default();
+        s.accessibility.perf_mods = true;
+        s
+    }
+
     pub fn load(path: &Path) -> Self {
+        if !path.exists() {
+            return Self::fresh();
+        }
         std::fs::read(path)
             .ok()
             .and_then(|b| serde_json::from_slice::<Self>(&b).ok())
@@ -202,5 +212,25 @@ impl Settings {
 
     pub fn save(&self, path: &Path) -> Result<()> {
         crate::util::write_json_atomic(path, self)
+    }
+}
+
+#[cfg(test)]
+mod load_tests {
+    use super::*;
+
+    #[test]
+    fn fresh_install_enables_perf_mods_but_existing_choice_stays() {
+        let dir = std::env::temp_dir().join(format!("west-settings-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let _ = std::fs::remove_file(&path);
+        assert!(Settings::load(&path).accessibility.perf_mods, "yeni kurulumda açık olmalı");
+
+        let mut s = Settings::default();
+        s.accessibility.perf_mods = false;
+        s.save(&path).unwrap();
+        assert!(!Settings::load(&path).accessibility.perf_mods, "kullanıcının kapalı seçimi korunmalı");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -49,6 +49,8 @@ interface InstancesState {
   bindEvents: () => Promise<() => void>;
 }
 
+let refreshSeq = 0;
+
 export const useInstances = create<InstancesState>((set, get) => ({
   instances: [],
   loaded: false,
@@ -63,8 +65,11 @@ export const useInstances = create<InstancesState>((set, get) => ({
 
   refresh: async () => {
     if (!isTauri()) return set({ loaded: true });
+    // Üst üste gelen yenilemelerde eski yanıt yenisinin üzerine yazmasın
+    const mine = ++refreshSeq;
     try {
       const [instances, running] = await Promise.all([api.listInstances(), api.running()]);
+      if (mine !== refreshSeq) return;
       const live = Array.isArray(running) ? running : [];
       set((s) => {
         // Launcher oyun açıkken başladıysa: oturum süresi Rust'tan, oyun büyük ihtimalle çoktan hazır

@@ -323,3 +323,13 @@ html, body { overflow-x: clip; }
 .shot-frame img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; }
 .shot-bar { width: min(1200px, 100%); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .shot-bar .muted { margin-right: auto; font-size: 14px; }
+
+/* Yasal metin sayfası */
+.doc-page { min-height: 100vh; background: var(--bg); color: var(--text); }
+.doc { max-width: 760px; margin: 0 auto; padding: 48px 16px 72px; display: flex; flex-direction: column; gap: 14px; line-height: 1.65; }
+.doc h1 { font-size: clamp(28px, 5vw, 38px); letter-spacing: -0.02em; margin: 18px 0 0; }
+.doc h2 { font-size: 20px; margin: 22px 0 0; }
+.doc ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.doc p { margin: 0; }
+.doc code { background: var(--card2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .9em; }
+.doc .btn { align-self: flex-start; }
