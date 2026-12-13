@@ -87,6 +87,20 @@ const waveArm = (p: PlayerObject, t: number, r: number) => {
   p.skin.rightArm.rotation.z = lerp(p.skin.rightArm.rotation.z, Math.sin(t * 7.5) * 0.45 - 0.25, r);
 };
 
+/** Kenara oturan maskot: bacaklar aşağı sarkar ve ruh haline göre sallanır */
+const SEATED = new Set<AshiMood>(["sit", "sit-wave", "sit-cover", "sit-peek", "sleep", "eat", "scare"]);
+function dangleLegs(p: PlayerObject, mood: AshiMood, t: number, lt: number) {
+  const amp = { sit: 0.34, "sit-wave": 0.5, "sit-cover": 0.12, "sit-peek": 0.2, eat: 0.2, sleep: 0.035, scare: 0.1 }[mood as "sit"] ?? 0.25;
+  const f = mood === "sit-wave" ? 3.6 : mood === "sit-cover" ? 2.2 : 2.1;
+  let base = -0.1;
+  if (mood === "scare") base -= 0.75 * kf(lt, [[0, 0], [0.08, 1], [0.6, 0.35], [1.3, 0]]);
+  const kick = mood === "sit" ? Math.pow(Math.max(0, Math.sin(t * 0.9)), 14) * 0.55 : 0;
+  p.skin.leftLeg.rotation.x = base + Math.sin(t * f) * amp;
+  p.skin.rightLeg.rotation.x = base + Math.sin(t * f + Math.PI) * amp - kick;
+  p.skin.leftLeg.rotation.z = 0.04;
+  p.skin.rightLeg.rotation.z = -0.04;
+}
+
 const POSES: Record<AshiMood, Pose> = {
   // Boşta: nefes + ağırlık aktarma + göz gezdirme; her ikinci turda gerinme
   idle: (p, t) => {
@@ -620,10 +634,10 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
     // Oturulan yer: 3B raf (köşe maskotunda). Oturma pozlarında görünür.
     const shelf = new Group();
     if (ledge) {
-      const top = new Mesh(new BoxGeometry(24, 1.8, 12), new MeshStandardMaterial({ color: 0x2c3240, roughness: 0.75, metalness: 0.05 }));
-      const lip = new Mesh(new BoxGeometry(24, 1.8, 0.8), new MeshStandardMaterial({ color: 0x4a5368, roughness: 0.6, metalness: 0.08 }));
-      lip.position.set(0, 0, 6.4);
-      shelf.add(top, lip);
+      const top = new Mesh(new BoxGeometry(24, 1.6, 12), new MeshStandardMaterial({ color: 0x1d222d, roughness: 0.8, metalness: 0.04 }));
+      const edge = new Mesh(new BoxGeometry(24, 0.5, 0.7), new MeshStandardMaterial({ color: 0x566079, roughness: 0.5, metalness: 0.1 }));
+      edge.position.set(0, 0.55, 5.7);
+      shelf.add(top, edge);
       shelf.traverse((o) => {
         const m = o as Mesh;
         if (m.isMesh) {
@@ -631,7 +645,7 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
           m.receiveShadow = true;
         }
       });
-      shelf.position.set(0, -7.3, 0.5);
+      shelf.position.set(0, -6.4, -5.4);
       shelf.visible = false;
       v.playerWrapper.add(shelf);
     }
@@ -696,6 +710,17 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       lens.visible = false;
       apple.visible = false;
       POSES[curMood](player, t, { lt: t - moodAt, lens, apple });
+      if (ledge && SEATED.has(curMood)) {
+        dangleLegs(player, curMood, t, t - moodAt);
+        if (curMood === "sit") {
+          // Canlılık: gövde yavaşça sallanır, eller kenarı iter, kafa hafifçe sağa sola eğilir
+          player.skin.body.rotation.z += Math.sin(t * 0.8) * 0.035;
+          player.skin.head.rotation.z += Math.sin(t * 0.8 + 0.6) * 0.05;
+          player.skin.leftArm.rotation.x += Math.sin(t * 2.1) * 0.08;
+          player.skin.rightArm.rotation.x += Math.sin(t * 2.1 + 1.7) * 0.08;
+          player.position.y += Math.abs(Math.sin(t * 1.05)) * 0.18;
+        }
+      }
 
       // Tutulup savrulurken: sarkaç gibi sağa sola yatar (kafa tutuş noktasında kalır)
       if (motion && (curMood === "held" || curMood === "struggle" || curMood === "ouch")) {

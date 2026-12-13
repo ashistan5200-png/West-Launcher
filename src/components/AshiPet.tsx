@@ -14,14 +14,14 @@ import { petSfx } from "@/lib/petSfx";
  * 30 sn hiçbir şey yapılmazsa uyur.
  */
 
-const W = 76;
-const H = 96;
+const W = 104;
+const H = 130;
 /** Tuval figürden büyük: savrulurken, zıplarken, kol çırparken hiçbir yeri kesilmez */
-const CW = 200;
-const CH = 220;
+const CW = 270;
+const CH = 300;
 const ZOOM = (0.88 * H) / CH;
 /** Oturma çizgisi, tuvalin altından bu orana kadar yukarıdadır (Ashi3D oturuş geometrisi) */
-const SEAT = 0.71;
+const SEAT = 0.66;
 const SLEEP_AFTER = 30_000;
 const FACE_FRONT = -0.42;
 
@@ -61,7 +61,7 @@ function spotOf(el: HTMLElement | null, fx: number): Spot | null {
 
 function homeSpot(): Spot {
   const el = document.querySelector<HTMLElement>(HOME_SEL);
-  const s = spotOf(el, 0.5);
+  const s = spotOf(el, 0.74);
   if (s) return { ...s, visible: true };
   return { x: 60, y: window.innerHeight - 56, visible: true };
 }
@@ -543,6 +543,17 @@ function Pet() {
     flyTo();
   };
   const lastClick = useRef(0);
+  const lastHover = useRef(0);
+  /** Fare üstüne gelince Ashi selam verir (9 sn'de bir) */
+  const onEnter = () => {
+    const now = Date.now();
+    if (mode.current !== "perched" || asleep.current || moodRef.current !== "sit" || now - lastHover.current < 9000 || now < busyUntil.current) return;
+    lastHover.current = now;
+    busyUntil.current = now + 1800;
+    set("sit-wave");
+    petSfx.hello();
+    later(() => moodRef.current === "sit-wave" && set("sit"), 1700);
+  };
 
   return (
     <>
@@ -569,6 +580,7 @@ function Pet() {
         <div
           className="ashi-pet-hit"
           style={{ cursor: dragging ? "grabbing" : "grab", left: CW / 2 - W * 0.36, top: CH / 2 - H * 0.46, width: W * 0.72, height: H * 0.76 }}
+          onPointerEnter={onEnter}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
