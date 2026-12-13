@@ -2376,5 +2376,6 @@
  "Günaydın, {0}": "Good morning, {0}",
  "İyi günler, {0}": "Good afternoon, {0}",
  "İyi akşamlar, {0}": "Good evening, {0}",
- "İyi geceler, {0}": "Good night, {0}"
+ "İyi geceler, {0}": "Good night, {0}",
+ "otomatik": "automatic"
 }

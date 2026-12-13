@@ -118,40 +118,38 @@ export function InstancePage() {
   };
 
   return (
-    <div className="stack ipage">
-      <header className="ihead">
-        <InstanceBanner instance={inst} className="ihead-art" wide />
-        <div className="ihead-shade" />
-        <button className="ihead-edit" onClick={() => setAppearOpen(true)} title={tx("Profil fotoğrafı, banner ve ad")}><Pencil size={14} /> {tx("Görünümü düzenle")}</button>
-        <InstanceIcon instance={inst} size={76} />
-        <div className="grow ihead-text">
-          <h1 className="truncate">{inst.name}</h1>
-          <div className="ihead-line">
-            <span><Tag size={16} /> {LOADER_LABEL[inst.loader.kind]} {inst.mcVersion}</span>
-            <span className="dot" />
-            <span><Timer size={16} /> {formatDuration(inst.totalPlaySecs)}</span>
-            {inst.importedFrom && <><span className="dot" /><span>↳ {inst.importedFrom}</span></>}
+    <div className="ix">
+      <header className={clsx("ix-hero", (isRunning || isLaunching) && "live")}>
+        <InstanceBanner instance={inst} className="ix-hero-art" wide />
+        <div className="ix-hero-fade" />
+        <button className="ix-edit" onClick={() => setAppearOpen(true)} title={tx("Profil fotoğrafı, banner ve ad")}><Pencil size={13} /> {tx("Görünümü düzenle")}</button>
+        <div className="ix-hero-body">
+          <div className="ix-icon"><InstanceIcon instance={inst} size={88} /></div>
+          <div className="ix-text">
+            <h1 className="ix-title truncate">{inst.name}</h1>
+            <div className="ix-facts">
+              <span><Tag size={13} /> {LOADER_LABEL[inst.loader.kind]} {inst.mcVersion}</span>
+              <span><Timer size={13} /> {formatDuration(inst.totalPlaySecs)}</span>
+              {inst.importedFrom && <span>↳ {inst.importedFrom}</span>}
+              <HeadStatus inst={inst} />
+            </div>
           </div>
-          <div className="ihead-line">
-            <HeadStatus inst={inst} />
-          </div>
-        </div>
-        <div className="ihead-actions">
-          <button
-            className={clsx("btn ihead-play", isRunning ? "btn-danger" : "btn-primary")}
-            disabled={isLaunching || hunting}
-            title={hunting ? tx("Ashi bu instance'ta suçlu avında") : undefined}
-            onClick={() => (isRunning ? kill(id) : launch(id, offlineName))}
-          >
-            {isLaunching ? <Loader2 size={20} className="spin" /> : isRunning ? <Square size={17} fill="currentColor" /> : <Play size={20} />}
-            {hunting ? tx("Ashi avda") : isRunning ? tx("Durdur") : tx("Oyna")}
-          </button>
-          <button className={clsx("round-btn", tab === "settings" && "on")} title={tx("Instance ayarları")} onClick={() => setTab(tab === "settings" ? "content" : "settings")}>
-            <Settings2 size={20} />
-          </button>
-          <Menu
-            trigger={() => <button className="icon-btn" aria-label={tx("Daha fazla")}><MoreVertical size={20} /></button>}
-            items={[
+          <div className="ix-actions">
+            <button
+              className={clsx("ix-play", isRunning && "stop")}
+              disabled={isLaunching || hunting}
+              title={hunting ? tx("Ashi bu instance'ta suçlu avında") : undefined}
+              onClick={() => (isRunning ? kill(id) : launch(id, offlineName))}
+            >
+              {isLaunching ? <Loader2 size={20} className="spin" /> : isRunning ? <Square size={17} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+              {hunting ? tx("Ashi avda") : isRunning ? tx("Durdur") : tx("Oyna")}
+            </button>
+            <button className={clsx("round-btn", tab === "settings" && "on")} title={tx("Instance ayarları")} aria-label={tx("Instance ayarları")} onClick={() => setTab(tab === "settings" ? "content" : "settings")}>
+              <Settings2 size={19} />
+            </button>
+            <Menu
+              trigger={() => <button className="round-btn" aria-label={tx("Daha fazla")}><MoreVertical size={19} /></button>}
+              items={[
               { label: tx("Görünümü düzenle"), icon: <Paintbrush size={14} />, onClick: () => setAppearOpen(true) },
               { label: tx("Klasörü aç"), icon: <FolderOpen size={14} />, onClick: () => void api.instancePath(id).then((p) => api.openPath(p)).catch((e) => setNotice(errorText(e))) },
               { label: tx("Dosyaları onar"), icon: <Wrench size={14} />, disabled: locked || repair?.busy, onClick: () => void runRepair() },
@@ -167,7 +165,8 @@ export function InstancePage() {
               } },
               { label: tx("Instance'ı sil"), icon: <Trash2 size={14} />, danger: true, disabled: locked, onClick: () => void del() },
             ]}
-          />
+            />
+          </div>
         </div>
       </header>
 
@@ -210,10 +209,10 @@ export function InstancePage() {
 
       <PerfCard instance={inst} onOpenSettings={() => setTab("settings")} refreshKey={isRunning} />
 
-      <nav className="pill-tabs" role="tablist">
+      <nav className="ix-tabs" role="tablist">
         {TABS.map(({ id: t, label, icon: Icon }) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={clsx("pill-tab", tab === t && "on")} onClick={() => setTab(t)}>
-            <Icon size={18} /> {label}
+          <button key={t} role="tab" aria-selected={tab === t} className={clsx("ix-tab", tab === t && "on")} onClick={() => setTab(t)}>
+            <Icon size={16} /> {label}
           </button>
         ))}
       </nav>
@@ -263,20 +262,23 @@ function InstanceSettings({ instance, onDelete }: { instance: Instance; onDelete
   };
 
   return (
-    <div className="settings-grid">
-      <section className="card stack">
+    <div className="ix-set">
+      <section className="card ix-sec">
         <h3>{tx("Genel")}</h3>
         <label className="field">
           <span>{tx("Ad")}</span>
           <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </label>
         <label className="field">
-          <span>{tx("Bellek")} {draft.memoryMb ? `${draft.memoryMb} MB` : "(otomatik)"}</span>
-          <input
-            type="range" min={1024} max={maxMem} step={256}
-            value={draft.memoryMb ?? jvm?.memoryMb ?? 4096}
-            onChange={(e) => setDraft({ ...draft, memoryMb: Number(e.target.value) })}
-          />
+          <span>{tx("Bellek")}</span>
+          <div className="ix-mem">
+            <input
+              type="range" min={1024} max={maxMem} step={256} disabled={draft.memoryMb === null}
+              value={draft.memoryMb ?? jvm?.memoryMb ?? 4096}
+              onChange={(e) => setDraft({ ...draft, memoryMb: Number(e.target.value) })}
+            />
+            <b>{draft.memoryMb ? `${draft.memoryMb} MB` : tx("otomatik")}</b>
+          </div>
         </label>
         <label className="check">
           <input type="checkbox" checked={draft.memoryMb === null} onChange={(e) => setDraft({ ...draft, memoryMb: e.target.checked ? null : 4096 })} />
@@ -301,7 +303,7 @@ function InstanceSettings({ instance, onDelete }: { instance: Instance; onDelete
             onChange={(e) => setDraft({ ...draft, extraJvmArgs: e.target.value.split(/\s+/).filter(Boolean) })}
           />
         </label>
-        <div className="row">
+        <div className="ix-save">
           <button className="btn btn-primary" disabled={saveState.busy || (!dirty && !saveState.error)} onClick={() => void save()}>
             {saveState.busy ? <Loader2 size={15} className="spin" /> : saveState.ok ? <Check size={15} /> : null} {saveState.ok ? tx("Kaydedildi") : tx("Kaydet")}
           </button>
@@ -314,7 +316,7 @@ function InstanceSettings({ instance, onDelete }: { instance: Instance; onDelete
 
       <CompanionCard instanceId={instance.id} />
 
-      <section className="card stack">
+      <section className="card ix-sec">
         <h3>{tx("JVM Optimizatörü")}</h3>
         {jvm ? (
           <>
@@ -364,7 +366,7 @@ function CompanionCard({ instanceId }: { instanceId: string }) {
   };
   const c = info.config;
   return (
-    <section className="card stack">
+    <section className="card ix-sec">
       <h3>{tx("West Companion")} <span className="muted tiny">{tx("oyun içi")}</span></h3>
       {!info.compatible ? (
         <p className="muted small">{tx("West Companion şimdilik Fabric 26.2, Fabric 1.21.11 ve 1.21.1 (Fabric/NeoForge) instance'larında çalışır. Diğer sürümler sırayla ekleniyor.")}</p>
@@ -395,11 +397,12 @@ function VersionCard({ instance }: { instance: Instance }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { setMc(instance.mcVersion); setKind(instance.loader.kind); setLv(instance.loader.version); }, [instance]);
-  useEffect(() => { api.listMcVersions(snapshots).then(setMcList).catch(() => setMcList([])); }, [snapshots]);
+  useEffect(() => { api.listMcVersions(snapshots).then((l) => setMcList(l ?? [])).catch(() => setMcList([])); }, [snapshots]);
   useEffect(() => {
     if (kind === "vanilla") { setLoaderList([]); setLv(null); return; }
     setLoaderList(null);
     api.listLoaderVersions(kind, mc).then((l) => {
+      l = l ?? [];
       setLoaderList(l);
       // Seçili sürüm bu listede yoksa en son kararlı sürümü öner
       setLv((cur) => (cur && l.some((x) => x.version === cur) ? cur : (l.find((x) => x.stable) ?? l[0])?.version ?? null));
@@ -422,7 +425,7 @@ function VersionCard({ instance }: { instance: Instance }) {
 
   const releases = mcList.filter((v) => snapshots || v.type === "release");
   return (
-    <section className="card stack">
+    <section className="card ix-sec">
       <h3>{tx("Sürüm")}</h3>
       <label className="field">
         <span>{tx("Minecraft sürümü")}</span>
@@ -465,6 +468,6 @@ function VersionCard({ instance }: { instance: Instance }) {
 /** Başlıktaki son satır: açılış/oyun sürerken canlı durum, yoksa son oynama zamanı */
 function HeadStatus({ inst }: { inst: Instance }) {
   const ph = useLaunchPhase(inst.id);
-  if (ph) return <LaunchLine id={inst.id} />;
-  return <span><Clock size={16} /> {inst.lastPlayed ? tx("Son oynama: {0}", formatRelative(inst.lastPlayed).toLowerCase()) : tx("Hiç oynanmadı")}</span>;
+  if (ph) return <span className="plain"><LaunchLine id={inst.id} /></span>;
+  return <span className="plain"><Clock size={13} /> {inst.lastPlayed ? tx("Son oynama: {0}", formatRelative(inst.lastPlayed).toLowerCase()) : tx("Hiç oynanmadı")}</span>;
 }
