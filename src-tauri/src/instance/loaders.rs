@@ -84,6 +84,12 @@ pub fn neoforge_mc_version(nv: &str) -> Option<String> {
     Some(if minor == "0" { format!("1.{major}") } else { format!("1.{major}.{minor}") })
 }
 
+/// Instance'a sabitlenmiş loader sürümü; boş/boşluk dizesi "sabitlenmemiş" sayılır
+/// (aksi halde `.../loader/1.21.1//profile/json` gibi geçersiz bir adres oluşur).
+fn pinned_version(inst: &Instance) -> Option<String> {
+    inst.loader.version.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(String::from)
+}
+
 /// Instance'ın loader'ını kurar ve başlatılabilir sürüm kimliğini döndürür.
 pub async fn install_loader(http: &Http, paths: &Paths, inst: &Instance, java: Option<&Path>, progress: ProgressFn) -> Result<String> {
     let mc = &inst.mc_version;
@@ -95,8 +101,8 @@ pub async fn install_loader(http: &Http, paths: &Paths, inst: &Instance, java: O
     let id = match inst.loader.kind {
         LoaderKind::Vanilla => mc.clone(),
         LoaderKind::Fabric | LoaderKind::Quilt => {
-            let lv = match &inst.loader.version {
-                Some(v) => v.clone(),
+            let lv = match pinned_version(inst) {
+                Some(v) => v,
                 None => list_versions(http, inst.loader.kind, mc)
                     .await?
                     .into_iter()
@@ -112,8 +118,8 @@ pub async fn install_loader(http: &Http, paths: &Paths, inst: &Instance, java: O
         }
         LoaderKind::Forge | LoaderKind::NeoForge => {
             let java = java.ok_or_else(|| AppError::msg(crate::i18n::t("Forge kurulumu için Java gerekli")))?;
-            let lv = match &inst.loader.version {
-                Some(v) => v.clone(),
+            let lv = match pinned_version(inst) {
+                Some(v) => v,
                 None => list_versions(http, inst.loader.kind, mc)
                     .await?
                     .into_iter()
