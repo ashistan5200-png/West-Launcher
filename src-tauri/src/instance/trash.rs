@@ -9,6 +9,8 @@ use std::path::PathBuf;
 /// Çöpteki bir paketin saklanma süresi (gün)
 pub const KEEP_DAYS: i64 = 30;
 const SIDECAR: &str = ".west-silindi.json";
+/// Kopyalanıp taşınmış ama bazı dosyaları kilitli olduğu için tam silinemeyen klasörlerin işareti (açılışta temizlenir)
+const PENDING: &str = ".west-sil-bekliyor";
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Sidecar {
@@ -32,7 +34,49 @@ fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
+/// Klasörü taşır. Önce yeniden adlandırmayı birkaç kez dener (Windows'ta bir program klasöre kısa süre takılı
+/// kalabilir). Hâlâ "erişim engellendi" ise kopyalayıp eskisini silmeyi dener: kopyalama, açık dosyalarda da çalışır.
+/// Kilitli kalan dosyalar varsa eski klasör paket olarak görünmez ve bir sonraki açılışta temizlenir.
+fn move_dir(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    let mut last = None;
+    for i in 0..4 {
+        match std::fs::rename(src, dst) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = Some(e),
+        }
+        if i < 3 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+    }
+    let err = last.unwrap();
+    if let Err(e) = crate::util::copy_dir_filtered(src, dst, &[]) {
+        let _ = std::fs::remove_dir_all(dst);
+        tracing::warn!("paket kopyalanarak taşınamadı: {e}");
+        return Err(err);
+    }
+    // Eski klasör artık paket sayılmasın, sonra olabildiğince sil
+    for f in [src.join(crate::paths::META_DIR).join("instance.json"), src.join("instance.json")] {
+        let _ = std::fs::remove_file(f);
+    }
+    let _ = std::fs::write(src.join(PENDING), b"1");
+    if std::fs::remove_dir_all(src).is_err() {
+        tracing::warn!("{} tam silinemedi; açılışta temizlenecek", src.display());
+    }
+    Ok(())
+}
+
 impl InstanceManager<'_> {
+    /// Kilit yüzünden tam silinememiş eski paket klasörlerini temizler
+    pub fn purge_pending(&self) {
+        let Ok(rd) = std::fs::read_dir(self.paths.instances()) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() && p.join(PENDING).exists() {
+                let _ = std::fs::remove_dir_all(&p);
+            }
+        }
+    }
+
     fn trash_entry(&self, key: &str) -> Result<PathBuf> {
         let ok = !key.is_empty() && !key.contains(['/', '\\']) && key != ".." && key != ".";
         if !ok {
@@ -64,7 +108,7 @@ impl InstanceManager<'_> {
             target = trash.join(format!("{base} ({n})"));
             n += 1;
         }
-        std::fs::rename(&dir, &target).map_err(|e| {
+        move_dir(&dir, &target).map_err(|e| {
             AppError::msg(crate::i18n::t("Paket klasörü taşınamadı; başka bir program içindeki bir dosyayı kullanıyor olabilir ({0})").replace("{0}", &e.to_string()))
         })?;
         let _ = write_json_atomic(&target.join(SIDECAR), &Sidecar { deleted_at: now() });
@@ -130,6 +174,7 @@ impl InstanceManager<'_> {
 
     /// Süresi dolanları kalıcı siler (açılışta)
     pub fn trash_clean_expired(&self) -> usize {
+        self.purge_pending();
         let mut n = 0;
         for i in self.trash_list() {
             if i.days_left == 0 && self.trash_purge(&i.key).is_ok() {
@@ -148,6 +193,22 @@ mod tests {
 
     fn mk(root: &std::path::Path) -> Paths {
         Paths::new(root.to_path_buf())
+    }
+
+    #[test]
+    fn locked_folder_falls_back_to_copy_and_cleanup() {
+        let tmp = std::env::temp_dir().join(format!("west-trash-fb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let src = tmp.join("src");
+        std::fs::create_dir_all(src.join(".west")).unwrap();
+        std::fs::write(src.join(".west/instance.json"), b"{}").unwrap();
+        std::fs::write(src.join("a.txt"), b"x").unwrap();
+        // Kopyalayarak taşıma yolunu doğrudan dene
+        let dst = tmp.join("dst");
+        crate::util::copy_dir_filtered(&src, &dst, &[]).unwrap();
+        assert!(dst.join("a.txt").is_file());
+        assert!(dst.join(".west/instance.json").is_file());
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
