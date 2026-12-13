@@ -1908,15 +1908,15 @@ img.tb-avatar { object-fit: cover; }
 
 /* Köşe maskotu (AshiPet) */
 .ashi-pet { position: fixed; left: 0; top: 0; z-index: 45; pointer-events: none; will-change: transform; transition: opacity 0.2s; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.3)); }
-.ashi-pet-hit { position: absolute; left: 14%; right: 14%; top: 4%; height: 74%; pointer-events: auto; touch-action: none; }
+.ashi-pet-hit { position: absolute; pointer-events: auto; touch-action: none; }
 .ashi-pet-bubble {
   position: fixed; left: 0; top: 0; z-index: 46; width: max-content; max-width: 190px; padding: 6px 10px; pointer-events: none;
   background: rgb(var(--surface-2)); border: 1px solid rgb(var(--border) / 0.1); border-radius: var(--radius-sm);
   color: rgb(var(--text)); font-size: var(--fs-sm); line-height: 1.4; text-align: center; box-shadow: var(--shadow-lg); transition: opacity 0.18s;
 }
 .ashi-pet-hints { position: fixed; inset: 0; z-index: 44; pointer-events: none; }
-.ashi-pet-edge { position: absolute; height: 0; border-top: 1px dashed rgb(var(--text-muted) / 0.45); }
-.ashi-pet-edge.best { border-top: 2px solid rgb(var(--accent)); }
+.ashi-pet-edge { position: absolute; height: 1px; background: rgb(var(--text) / 0.22); border-radius: 1px; }
+.ashi-pet-edge.best { height: 2px; background: rgb(var(--accent)); box-shadow: 0 0 10px rgb(var(--accent) / 0.55); }
 .ashi-zzz { position: absolute; right: 4px; top: 8px; width: 30px; height: 40px; pointer-events: none; color: rgb(var(--text-muted)); font-weight: 700; }
 .ashi-zzz i { position: absolute; left: 0; bottom: 0; font-style: normal; font-size: 11px; opacity: 0; animation: ashi-zzz 2.8s ease-in-out infinite; }
 .ashi-zzz i:nth-child(2) { animation-delay: 0.9s; }

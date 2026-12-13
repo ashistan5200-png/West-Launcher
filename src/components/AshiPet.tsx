@@ -16,6 +16,10 @@ import { petSfx } from "@/lib/petSfx";
 
 const W = 76;
 const H = 96;
+/** Tuval figürden büyük: savrulurken, zıplarken, kol çırparken hiçbir yeri kesilmez */
+const CW = 200;
+const CH = 220;
+const ZOOM = (0.88 * H) / CH;
 /** Oturma çizgisi, tuvalin altından bu orana kadar yukarıdadır (Ashi3D oturuş geometrisi) */
 const SEAT = 0.71;
 const SLEEP_AFTER = 30_000;
@@ -86,13 +90,17 @@ function nearestPerch(px: number, py: number, maxDist = 80): { perch: Perch; spo
   return b ? { perch: b.perch, spot: b.spot } : null;
 }
 
-function edges(): { left: number; top: number; width: number }[] {
-  const out: { left: number; top: number; width: number }[] = [];
+/** Sürüklerken imlece yakın (≈240 px) kenarlar: temiz, az sayıda ipucu */
+function edges(px: number, py: number): { left: number; top: number; width: number }[] {
+  const out: { left: number; top: number; width: number; d: number }[] = [];
   document.querySelectorAll<HTMLElement>(PERCH_SEL).forEach((el) => {
     const r = el.getBoundingClientRect();
-    if (r.width >= 40 && r.top >= 38 && r.top <= window.innerHeight - 6) out.push({ left: r.left, top: r.top, width: r.width });
+    if (r.width < 40 || r.top < 38 || r.top > window.innerHeight - 6) return;
+    const dx = px < r.left ? r.left - px : px > r.right ? px - r.right : 0;
+    const d = Math.hypot(dx, py - r.top);
+    if (d < 240) out.push({ left: r.left, top: r.top, width: r.width, d });
   });
-  return out;
+  return out.sort((a, b) => a.d - b.d).slice(0, 4);
 }
 
 type Mode = "perched" | "drag" | "fly" | "throw";
@@ -315,13 +323,13 @@ function Pet() {
         ph.recoilY *= Math.exp(-dt * 11);
         const swinging = mode.current === "drag" || mode.current === "throw";
         const vxs = mode.current === "throw" ? ph.vx : ph.rvx;
-        const targetTilt = swinging ? Math.max(-0.85, Math.min(0.85, -vxs * 0.0017)) : 0;
+        const targetTilt = swinging ? Math.max(-0.6, Math.min(0.6, -vxs * 0.0012)) : 0;
         ph.tiltV += (80 * (targetTilt - motion.current.tilt) - 7 * ph.tiltV) * dt;
         motion.current.tilt += ph.tiltV * dt;
         if (!swinging && Math.abs(motion.current.tilt) < 0.002 && Math.abs(ph.tiltV) < 0.01) motion.current.tilt = 0;
       }
-      const x = Math.round(pos.current.x - W / 2);
-      const y = Math.round(pos.current.y - H * SEAT);
+      const x = Math.round(pos.current.x - CW / 2);
+      const y = Math.round(pos.current.y - (CH / 2 + (SEAT - 0.5) * H));
       el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
       el.style.opacity = visible ? "1" : "0";
       el.style.visibility = visible ? "visible" : "hidden";
@@ -478,7 +486,7 @@ function Pet() {
       // Seçili nokta: Ashi'nin oturacağı yer (imleç + ofset) üzerinden en yakın kenar
       const c = nearestPerch(e.clientX, e.clientY + 8);
       d.cand = c;
-      setHint({ edges: edges(), best: c ? { x: c.spot.x, y: c.spot.y } : null });
+      setHint({ edges: edges(e.clientX, e.clientY), best: c ? { x: c.spot.x, y: c.spot.y } : null });
     }
   };
   const onUp = (e: React.PointerEvent) => {
@@ -549,8 +557,8 @@ function Pet() {
       <div ref={bubbleEl} className="ashi-pet-bubble" style={{ opacity: bubble ? 1 : 0 }} aria-live="polite">
         {bubble}
       </div>
-      <div ref={box} className="ashi-pet" style={{ width: W, height: H }}>
-        <AshiAvatar mood={mood} facing={FACE_FRONT} width={W} height={H} ledge motion={motion} />
+      <div ref={box} className="ashi-pet" style={{ width: CW, height: CH }}>
+        <AshiAvatar mood={mood} facing={FACE_FRONT} width={CW} height={CH} zoom={ZOOM} ledge motion={motion} />
         {mood === "sleep" && (
           <span className="ashi-zzz" aria-hidden>
             <i>z</i>
@@ -560,7 +568,7 @@ function Pet() {
         )}
         <div
           className="ashi-pet-hit"
-          style={{ cursor: dragging ? "grabbing" : "grab" }}
+          style={{ cursor: dragging ? "grabbing" : "grab", left: CW / 2 - W * 0.36, top: CH / 2 - H * 0.46, width: W * 0.72, height: H * 0.76 }}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}

@@ -16,6 +16,7 @@ interface Props {
   /** Oturulan yeri 3B bir çıkıntı olarak çiz (köşe maskotu) */
   ledge?: boolean;
   motion?: { current: { tilt: number } };
+  zoom?: number;
 }
 
 export function AshiAvatar(props: Props) {

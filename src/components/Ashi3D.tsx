@@ -547,9 +547,11 @@ interface Props {
   ledge?: boolean;
   /** Dışarıdan sürülen hareket: tutulup savrulurken gövdenin eğimi (rad) */
   motion?: { current: { tilt: number } };
+  /** Kamera yakınlığı (tuval büyükse küçült) */
+  zoom?: number;
 }
 
-export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150, interactive = false, ledge = false, motion }: Props) {
+export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150, interactive = false, ledge = false, motion, zoom = 0.88 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewer = useRef<SkinViewer | null>(null);
   const moodRef = useRef(mood);
@@ -564,7 +566,7 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
     if (!canvas.current) return;
     let v: SkinViewer;
     try {
-      v = new SkinViewer({ canvas: canvas.current, width, height, pixelRatio: "match-device", fov: 38, zoom: 0.88 });
+      v = new SkinViewer({ canvas: canvas.current, width, height, pixelRatio: "match-device", fov: 38, zoom });
     } catch {
       return; // WebGL yoksa maskot sessizce gizlenir
     }
@@ -618,9 +620,9 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
     // Oturulan yer: 3B raf (köşe maskotunda). Oturma pozlarında görünür.
     const shelf = new Group();
     if (ledge) {
-      const top = new Mesh(new BoxGeometry(28, 2.4, 14), new MeshStandardMaterial({ color: 0x5b667f, roughness: 0.7, metalness: 0.08 }));
-      const lip = new Mesh(new BoxGeometry(28, 2.4, 1.2), new MeshStandardMaterial({ color: 0x7d8aa8, roughness: 0.55, metalness: 0.1 }));
-      lip.position.set(0, 0, 7.8);
+      const top = new Mesh(new BoxGeometry(24, 1.8, 12), new MeshStandardMaterial({ color: 0x2c3240, roughness: 0.75, metalness: 0.05 }));
+      const lip = new Mesh(new BoxGeometry(24, 1.8, 0.8), new MeshStandardMaterial({ color: 0x4a5368, roughness: 0.6, metalness: 0.08 }));
+      lip.position.set(0, 0, 6.4);
       shelf.add(top, lip);
       shelf.traverse((o) => {
         const m = o as Mesh;
@@ -629,7 +631,7 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
           m.receiveShadow = true;
         }
       });
-      shelf.position.set(0, -7.9, 0.5);
+      shelf.position.set(0, -7.3, 0.5);
       shelf.visible = false;
       v.playerWrapper.add(shelf);
     }
@@ -763,13 +765,13 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       v.dispose();
       viewer.current = null;
     };
-  }, [width, height, interactive, ledge]);
+  }, [width, height, interactive, ledge, zoom]);
 
   useEffect(() => {
     const v = viewer.current;
     if (!v) return;
     void v.loadSkin(skin.dataUrl, { model: skin.slim ? "slim" : "default" });
-  }, [skin, width, height, interactive, ledge]);
+  }, [skin, width, height, interactive, ledge, zoom]);
 
   useEffect(() => {
     if (viewer.current?.animation) viewer.current.animation.paused = reduceMotion;
