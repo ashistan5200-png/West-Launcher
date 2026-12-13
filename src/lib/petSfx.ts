@@ -94,6 +94,18 @@ export const petSfx = {
     tone(1250, 0.2, { to: 2400, gain: 0.03, type: "square", delay: 0.02 });
     noise(0.1, { gain: 0.04, freq: 3000 });
   },
+  /** Duvara çarpma: "ah!" + tok vuruş */
+  ouch: () => {
+    tone(560, 0.16, { to: 230, gain: 0.07, type: "triangle" });
+    tone(420, 0.12, { to: 180, gain: 0.04, type: "square", delay: 0.02 });
+    noise(0.07, { gain: 0.08, freq: 400 });
+  },
+  /** Debelenme: kısa, tiz çırpınma sesleri */
+  struggle: () => {
+    tone(780, 0.07, { to: 1250, gain: 0.04, type: "square" });
+    tone(700, 0.07, { to: 1150, gain: 0.04, type: "square", delay: 0.11 });
+    tone(820, 0.08, { to: 1350, gain: 0.04, type: "square", delay: 0.22 });
+  },
   /** Uykuya dalış: alçalan esneme */
   yawn: () => tone(420, 0.7, { to: 190, gain: 0.03, type: "sine" }),
 };

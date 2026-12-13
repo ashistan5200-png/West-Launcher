@@ -25,6 +25,9 @@ const FACE_FRONT = -0.42;
 const PERCH_SEL = ".rota-nav, .hm-strip, .hm-card, .card, [data-perch]";
 const HOME_SEL = ".rota-side-bottom";
 
+const OUCH_LINES = ["Ah!", "Auu!", "Kafam!"];
+const HOLD_LINES = ["Bırak beni!", "Yeter ama!", "İndir beni!", "Bıraaak!"];
+
 const LINES = [
   "Merhaba!",
   "Beni istediğin kenara oturtabilirsin.",
@@ -69,7 +72,8 @@ function nearestPerch(px: number, py: number, maxDist = 80): { perch: Perch; spo
     // Aynı öğe birden fazla seçiciyle eşleşebilir; ilk eşleşen seçiciyi kullan
     const dx = px < r.left ? r.left - px : px > r.right ? px - r.right : 0;
     const dy = Math.abs(py - r.top);
-    const d = Math.hypot(dx, dy);
+    // Kartların üstü, menü düğmelerinden tercih edilir
+    const d = Math.hypot(dx, dy) * (el.matches(".rota-nav") ? 1 : 0.75);
     if (d > maxDist || (best && d >= best.d)) return;
     const sel = ["[data-perch]", ".rota-nav", ".hm-strip", ".hm-card", ".card"].find((s) => el.matches(s));
     if (!sel) return;
@@ -91,7 +95,7 @@ function edges(): { left: number; top: number; width: number }[] {
   return out;
 }
 
-type Mode = "perched" | "drag" | "fly";
+type Mode = "perched" | "drag" | "fly" | "throw";
 
 export function AshiPet() {
   const enabled = usePet((s) => s.enabled);
@@ -115,6 +119,10 @@ function Pet() {
   const lastInput = useRef(Date.now());
   const busyUntil = useRef(0);
   const lostSince = useRef(0);
+  const motion = useRef({ tilt: 0 });
+  const phys = useRef({ tiltV: 0, rvx: 0, rvy: 0, px: 0, py: 0, vx: 0, vy: 0, t0: 0, lastHit: 0, recoilX: 0, recoilY: 0, last: 0 });
+  const holdIds = useRef<number[]>([]);
+  const struggling = useRef(false);
 
   const [mood, setMood] = useState<AshiMood>("sit");
   const [dragging, setDragging] = useState(false);
@@ -163,6 +171,38 @@ function Pet() {
     return homeSpot();
   }, []);
 
+  const bounds = () => ({
+    minX: W / 2 + 2,
+    maxX: window.innerWidth - W / 2 - 2,
+    minY: 40 + H * SEAT,
+    maxY: window.innerHeight - H * (1 - SEAT) - 2,
+  });
+  const dragMood = (): AshiMood => (struggling.current ? "struggle" : "held");
+
+  /** Duvara çarpma: "ah!", kafasını tutar */
+  const ouch = useCallback((speed: number, nx: number, ny: number) => {
+    const now = performance.now();
+    if (now - phys.current.lastHit < 900 || speed < 230) return;
+    phys.current.lastHit = now;
+    phys.current.recoilX = nx * Math.min(14, speed / 60);
+    phys.current.recoilY = ny * Math.min(14, speed / 60);
+    petSfx.ouch();
+    set("ouch");
+    say(tx(OUCH_LINES[Math.floor(Math.random() * OUCH_LINES.length)]), 1300);
+    later(() => {
+      if (moodRef.current === "ouch") set(mode.current === "drag" ? dragMood() : "held");
+    }, 1100);
+  }, [set, say, later]);
+
+  const clearHold = useCallback(() => {
+    holdIds.current.forEach((i) => {
+      window.clearTimeout(i);
+      window.clearInterval(i);
+    });
+    holdIds.current = [];
+    struggling.current = false;
+  }, []);
+
   /** Hedefe zıplayarak git (uçuş), sonra in */
   const flyTo = useCallback(() => {
     const cur = pos.current ?? homeSpot();
@@ -171,9 +211,10 @@ function Pet() {
     fly.current = { sx: cur.x, sy: cur.y, t0: performance.now(), d: Math.min(0.95, 0.42 + dist / 1500), arc: Math.min(150, Math.max(36, dist * 0.28)) };
     mode.current = "fly";
     asleep.current = false;
+    clearHold();
     petSfx.hop();
     set("jump");
-  }, [set, target]);
+  }, [set, target, clearHold]);
 
   // Her kare konumu uygula
   useEffect(() => {
@@ -208,8 +249,76 @@ function Pet() {
         }
       } else if (mode.current === "drag" && drag.current) {
         visible = true;
-        pos.current.x = pointer.current.x - drag.current.gx;
-        pos.current.y = pointer.current.y - drag.current.gy;
+        const bd = bounds();
+        const ph = phys.current;
+        const dt = Math.min(0.05, Math.max(0.001, (now - (ph.last || now)) / 1000));
+        const rx = pointer.current.x - drag.current.gx;
+        const ry = pointer.current.y - drag.current.gy;
+        ph.rvx += ((rx - ph.px) / dt - ph.rvx) * 0.3;
+        ph.rvy += ((ry - ph.py) / dt - ph.rvy) * 0.3;
+        ph.px = rx;
+        ph.py = ry;
+        const cx = Math.min(bd.maxX, Math.max(bd.minX, rx));
+        const cy = Math.min(bd.maxY, Math.max(bd.minY, ry));
+        // Duvara çarpma: içeri doğru hızlı itildiyse
+        if (rx < bd.minX) ouch(Math.abs(ph.rvx), 1, 0);
+        else if (rx > bd.maxX) ouch(Math.abs(ph.rvx), -1, 0);
+        if (ry < bd.minY) ouch(Math.abs(ph.rvy), 0, 1);
+        else if (ry > bd.maxY) ouch(Math.abs(ph.rvy), 0, -1);
+        pos.current.x = cx + ph.recoilX;
+        pos.current.y = cy + ph.recoilY;
+      } else if (mode.current === "throw") {
+        visible = true;
+        const bd = bounds();
+        const ph = phys.current;
+        const dt = Math.min(0.033, Math.max(0.001, (now - (ph.last || now)) / 1000));
+        ph.vy += 2300 * dt;
+        pos.current.x += ph.vx * dt;
+        pos.current.y += ph.vy * dt;
+        if (pos.current.x < bd.minX) {
+          pos.current.x = bd.minX;
+          ouch(Math.abs(ph.vx), 1, 0);
+          ph.vx = Math.abs(ph.vx) * 0.5;
+        } else if (pos.current.x > bd.maxX) {
+          pos.current.x = bd.maxX;
+          ouch(Math.abs(ph.vx), -1, 0);
+          ph.vx = -Math.abs(ph.vx) * 0.5;
+        }
+        if (pos.current.y < bd.minY) {
+          pos.current.y = bd.minY;
+          ouch(Math.abs(ph.vy), 0, 1);
+          ph.vy = Math.abs(ph.vy) * 0.5;
+        }
+        let rest = false;
+        if (pos.current.y > bd.maxY) {
+          pos.current.y = bd.maxY;
+          if (ph.vy > 380) ouch(ph.vy, 0, -1);
+          ph.vy = -ph.vy * 0.4;
+          ph.vx *= 0.8;
+          rest = Math.abs(ph.vy) < 160;
+        }
+        if (rest || now - ph.t0 > 1800) {
+          // Dinlen: en yakın kenara zıplayarak git (kart > menü)
+          const c = nearestPerch(pos.current.x, pos.current.y, 99999);
+          usePet.getState().setPerch(c ? c.perch : null);
+          perchEls.current = { el: null, key: "" };
+          setHint({ edges: [], best: null });
+          flyTo();
+        }
+      }
+      // Recoil sönümü, sarkaç eğimi
+      {
+        const ph = phys.current;
+        const dt = Math.min(0.05, Math.max(0.001, (now - (ph.last || now)) / 1000));
+        ph.last = now;
+        ph.recoilX *= Math.exp(-dt * 11);
+        ph.recoilY *= Math.exp(-dt * 11);
+        const swinging = mode.current === "drag" || mode.current === "throw";
+        const vxs = mode.current === "throw" ? ph.vx : ph.rvx;
+        const targetTilt = swinging ? Math.max(-0.85, Math.min(0.85, -vxs * 0.0017)) : 0;
+        ph.tiltV += (80 * (targetTilt - motion.current.tilt) - 7 * ph.tiltV) * dt;
+        motion.current.tilt += ph.tiltV * dt;
+        if (!swinging && Math.abs(motion.current.tilt) < 0.002 && Math.abs(ph.tiltV) < 0.01) motion.current.tilt = 0;
       }
       const x = Math.round(pos.current.x - W / 2);
       const y = Math.round(pos.current.y - H * SEAT);
@@ -222,7 +331,7 @@ function Pet() {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [target, set, later]);
+  }, [target, set, later, ouch, flyTo]);
 
   // Sayfa değişince hedefi yeniden çöz
   useEffect(() => {
@@ -340,6 +449,30 @@ function Pet() {
       setDragging(true);
       set("held");
       setBubble(null);
+      const ph = phys.current;
+      ph.rvx = 0;
+      ph.rvy = 0;
+      ph.px = pointer.current.x - d.gx;
+      ph.py = pointer.current.y - d.gy;
+      ph.last = performance.now();
+      clearHold();
+      // Uzun süre tutulursa: debelenir, "bırak beni!"
+      holdIds.current.push(
+        window.setTimeout(() => {
+          if (mode.current !== "drag") return;
+          struggling.current = true;
+          if (moodRef.current === "held") set("struggle");
+          petSfx.struggle();
+          say(tx(HOLD_LINES[0]), 1800);
+          holdIds.current.push(
+            window.setInterval(() => {
+              if (mode.current !== "drag") return;
+              petSfx.struggle();
+              say(tx(HOLD_LINES[Math.floor(Math.random() * HOLD_LINES.length)]), 1600);
+            }, 2600),
+          );
+        }, 3500),
+      );
     }
     if (d.moved) {
       // Seçili nokta: Ashi'nin oturacağı yer (imleç + ofset) üzerinden en yakın kenar
@@ -382,6 +515,19 @@ function Pet() {
       return;
     }
     setDragging(false);
+    clearHold();
+    const ph = phys.current;
+    const speed = Math.hypot(ph.rvx, ph.rvy);
+    if (speed > 750) {
+      // Fırlat: duvarlardan seker, çarpınca "ah!" der
+      ph.vx = Math.max(-2200, Math.min(2200, ph.rvx));
+      ph.vy = Math.max(-2200, Math.min(2200, ph.rvy));
+      ph.t0 = performance.now();
+      mode.current = "throw";
+      busyUntil.current = Date.now() + 1e9;
+      set("held");
+      return;
+    }
     setHint({ edges: [], best: null });
     busyUntil.current = Date.now() + 700;
     usePet.getState().setPerch(d.cand ? d.cand.perch : null);
@@ -400,11 +546,11 @@ function Pet() {
           {hint.best && <span className="ashi-pet-edge best" style={{ left: hint.best.x - 40, top: hint.best.y, width: 80 }} />}
         </div>
       )}
-      <div ref={bubbleEl} className="ashi-pet-bubble" style={{ opacity: bubble && !dragging ? 1 : 0 }} aria-live="polite">
+      <div ref={bubbleEl} className="ashi-pet-bubble" style={{ opacity: bubble ? 1 : 0 }} aria-live="polite">
         {bubble}
       </div>
       <div ref={box} className="ashi-pet" style={{ width: W, height: H }}>
-        <AshiAvatar mood={mood} facing={FACE_FRONT} width={W} height={H} ledge />
+        <AshiAvatar mood={mood} facing={FACE_FRONT} width={W} height={H} ledge motion={motion} />
         {mood === "sleep" && (
           <span className="ashi-zzz" aria-hidden>
             <i>z</i>

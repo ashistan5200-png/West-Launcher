@@ -384,6 +384,40 @@ const POSES: Record<AshiMood, Pose> = {
     squash(p, 1 + 0.14 * kf(u, [[0, 0], [0.07, 1], [0.3, 0]]));
   },
 
+  // Çarptı: iki el kafada, gövde büzülür, titrer; ardından toparlanır
+  ouch: (p, _t, c) => {
+    const u = c.lt;
+    const k = Math.max(0, 1 - u / 1.1);
+    const jit = Math.sin(u * 70) * 0.05 * k;
+    p.skin.leftArm.rotation.x = Math.PI * 0.92;
+    p.skin.rightArm.rotation.x = Math.PI * 0.92;
+    p.skin.leftArm.rotation.z = -0.3 + jit;
+    p.skin.rightArm.rotation.z = 0.3 - jit;
+    p.skin.head.rotation.x = 0.35 * k;
+    p.skin.head.rotation.z = 0.12 * k + jit;
+    p.skin.body.rotation.x = 0.18 * k;
+    p.skin.leftLeg.rotation.x = 0.45 * k;
+    p.skin.rightLeg.rotation.x = 0.25 * k;
+    squash(p, 1 - 0.1 * kf(u, [[0, 0], [0.05, 1], [0.3, 0.2], [1, 0]]));
+  },
+
+  // Debelenme: "bırak beni!" — kollar ve bacaklar çılgınca çırpınır
+  struggle: (p, t) => {
+    p.skin.leftArm.rotation.x = Math.PI * 0.78 + Math.sin(t * 19) * 0.55;
+    p.skin.rightArm.rotation.x = Math.PI * 0.78 + Math.sin(t * 19 + 2.4) * 0.55;
+    p.skin.leftArm.rotation.z = 0.55 + Math.sin(t * 15) * 0.4;
+    p.skin.rightArm.rotation.z = -0.55 - Math.sin(t * 15 + 1) * 0.4;
+    p.skin.leftLeg.rotation.x = Math.sin(t * 17) * 0.95;
+    p.skin.rightLeg.rotation.x = Math.sin(t * 17 + Math.PI) * 0.95;
+    p.skin.leftLeg.rotation.z = 0.15 + Math.sin(t * 11) * 0.2;
+    p.skin.rightLeg.rotation.z = -0.15 - Math.sin(t * 11) * 0.2;
+    p.skin.head.rotation.y = Math.sin(t * 21) * 0.3;
+    p.skin.head.rotation.x = -0.1;
+    p.skin.body.rotation.z = Math.sin(t * 13) * 0.2;
+    p.rotation.z = Math.sin(t * 9) * 0.1;
+    squash(p, 1.05 + Math.sin(t * 17) * 0.025);
+  },
+
   // Üzgün: kafa önde, omuzlar düşük; zaman zaman iç çeker, kafasını yavaşça sallar
   sad: (p, t) => {
     const sigh = Math.pow(Math.max(0, Math.sin(t * 0.55)), 3);
@@ -459,6 +493,8 @@ const SPRING: Partial<Record<AshiMood, [number, number]>> = {
   sleep: [6, 1],
   eat: [14, 0.8],
   scare: [34, 0.45],
+  ouch: [34, 0.45],
+  struggle: [24, 0.5],
   held: [18, 0.55],
   think: [10, 0.9],
 };
@@ -509,9 +545,11 @@ interface Props {
   interactive?: boolean;
   /** Oturulan yeri 3B bir çıkıntı (raf) olarak çiz */
   ledge?: boolean;
+  /** Dışarıdan sürülen hareket: tutulup savrulurken gövdenin eğimi (rad) */
+  motion?: { current: { tilt: number } };
 }
 
-export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150, interactive = false, ledge = false }: Props) {
+export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150, interactive = false, ledge = false, motion }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewer = useRef<SkinViewer | null>(null);
   const moodRef = useRef(mood);
@@ -656,6 +694,14 @@ export default function Ashi3D({ mood, facing = -0.42, width = 120, height = 150
       lens.visible = false;
       apple.visible = false;
       POSES[curMood](player, t, { lt: t - moodAt, lens, apple });
+
+      // Tutulup savrulurken: sarkaç gibi sağa sola yatar (kafa tutuş noktasında kalır)
+      if (motion && (curMood === "held" || curMood === "struggle" || curMood === "ouch")) {
+        const th = motion.current.tilt;
+        player.rotation.z += th;
+        player.position.x += Math.sin(th) * 14;
+        player.position.y += 3 * (1 - Math.cos(th)) * 14;
+      }
 
       // İmleci izleme (poz sonrası, kafaya eklenir)
       const gain = LOOK[curMood] ?? 0;
