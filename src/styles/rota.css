@@ -708,3 +708,18 @@ body { background: rgb(var(--bg)); }
 .rota-card.skel { pointer-events: none; }
 .rota-card.skel .rota-card-body { gap: 8px; }
 .sk-cover { width: 100%; aspect-ratio: 16 / 7; border-radius: 0; }
+
+/* Keşfet: dar pencerede (≤1180px) sonuç sütununa yer aç — görseller gizlenir, süzgeç sütunu daralır */
+@media (max-width: 1180px) {
+  .browse { grid-template-columns: 208px 1fr; gap: 16px; }
+  .bfilters { padding: 14px; }
+  .rcard-shots { display: none; }
+  .rcard-title { flex-wrap: wrap; row-gap: 0; }
+}
+@media (max-width: 900px) { .browse { grid-template-columns: 1fr; } }
+
+/* Galeri: dar pencerede iki dev kart yerine üç sütun */
+.shot-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+/* Ana sayfa sunucu satırı: dar pencerede yarım kalan instance adı yerine hiç gösterme */
+@media (max-width: 1180px) { .hm-srv-meta .truncate { display: none; } }
