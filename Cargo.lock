@@ -8131,6 +8131,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 name = "west-app"
 version = "0.8.2"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "image",
  "serde_json",

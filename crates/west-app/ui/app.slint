@@ -6,8 +6,8 @@ import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SegItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SegItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -48,6 +48,23 @@ export component App inherits Window {
     callback srv-copy(string);
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
+    in property <[SkinItem]> skin-items;
+    in property <[SegItem]> skin-filters;
+    in property <string> skin-sub;
+    in property <image> skin-preview;
+    in property <bool> skin-has;
+    in property <string> skin-name;
+    in property <bool> skin-slim;
+    in property <bool> skin-fav;
+    in-out property <string> skin-selected;
+    in-out property <string> skin-query;
+    in-out property <string> skin-filter: "all";
+    in-out property <bool> skin-back: false;
+    callback skin-changed();
+    callback skin-select(string);
+    callback skin-toggle-fav();
+    callback skin-set-slim(bool);
+    callback skin-delete();
     in property <[SegItem]> news-filters;
     in-out property <string> news-tab: "minecraft";
     in-out property <string> news-filter: "all";
@@ -145,7 +162,13 @@ export component App inherits Window {
                 }
                 if root.page == 6 : NewsPage { news: root.news; mods: root.mods; filters: root.news-filters; tab <=> root.news-tab; filter <=> root.news-filter; changed => { root.news-changed(); } }
                 if root.page == 2 : SoonPage { title: "Keşfet"; }
-                if root.page == 4 : SoonPage { title: "Skinler"; }
+                if root.page == 4 : SkinsPage {
+                    items: root.skin-items; filters: root.skin-filters; sub: root.skin-sub; preview: root.skin-preview; has: root.skin-has;
+                    name: root.skin-name; slim: root.skin-slim; fav: root.skin-fav;
+                    selected <=> root.skin-selected; query <=> root.skin-query; filter <=> root.skin-filter; back <=> root.skin-back;
+                    changed => { root.skin-changed(); } select(id) => { root.skin-select(id); }
+                    toggle-fav => { root.skin-toggle-fav(); } set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); }
+                }
                 if root.page == 5 : SoonPage { title: "Galeri"; }
                 if root.page == 7 : SoonPage { title: "Ayarlar"; }
             }

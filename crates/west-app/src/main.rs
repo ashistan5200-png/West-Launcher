@@ -10,6 +10,7 @@ mod data;
 mod host;
 mod news;
 mod servers;
+mod skins;
 
 thread_local! {
     static ALL: std::cell::RefCell<Vec<data::Entry>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -53,6 +54,48 @@ fn setup(app: &App, host: Option<host::Services>) {
             news::push(&a);
         }
     });
+    let weak = app.as_weak();
+    app.on_skin_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            skins::push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_skin_select(move |id| {
+        if let Some(a) = weak.upgrade() {
+            a.set_skin_selected(id);
+            skins::push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_skin_toggle_fav(move || {
+        if let Some(a) = weak.upgrade() {
+            let id = a.get_skin_selected().to_string();
+            if let Some(s) = skins::SKINS.lock().unwrap().iter_mut().find(|s| s.id == id) {
+                s.favorite = !s.favorite;
+            }
+            skins::push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_skin_set_slim(move |v| {
+        if let Some(a) = weak.upgrade() {
+            let id = a.get_skin_selected().to_string();
+            if let Some(s) = skins::SKINS.lock().unwrap().iter_mut().find(|s| s.id == id) {
+                s.slim = v;
+            }
+            skins::push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_skin_delete(move || {
+        if let Some(a) = weak.upgrade() {
+            let id = a.get_skin_selected().to_string();
+            skins::SKINS.lock().unwrap().retain(|s| s.id != id);
+            a.set_skin_selected("".into());
+            skins::push(&a);
+        }
+    });
     app.on_srv_copy(|addr| println!("kopyalandı: {addr}"));
     app.on_srv_join(|addr| println!("katıl: {addr}"));
     app.set_greeting(SharedString::from("İyi akşamlar"));
@@ -72,6 +115,8 @@ fn setup(app: &App, host: Option<host::Services>) {
             servers::push(app);
             *news::NOTES.lock().unwrap() = news::demo();
             news::push(app);
+            *skins::SKINS.lock().unwrap() = skins::demo();
+            skins::push(app);
         }
     }
     app.on_switch_classic(|| {
