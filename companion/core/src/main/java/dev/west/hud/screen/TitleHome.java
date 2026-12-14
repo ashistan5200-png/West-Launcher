@@ -6,7 +6,6 @@ import dev.west.hud.api.Game;
 import dev.west.hud.api.Gfx;
 import dev.west.hud.mods.ModBridge;
 import dev.west.hud.ui.Icons;
-import dev.west.hud.ui.Horizon;
 import dev.west.hud.ui.Icons.Icon;
 import dev.west.hud.ui.Rota;
 import dev.west.hud.ui.Rota.Kind;
@@ -50,10 +49,8 @@ public final class TitleHome implements WestScreen {
         g.panorama(delta);
         float in = ease(time * 3f);
 
-        // ── ufuk sahnesi: batan piksel güneş ve dağ silüeti (performans modunda sade) ──
         int dw = Rota.clamp(Math.round(sw * 0.3f), 172, 230);
         int m = 10;
-        if (!WestHud.config.data.performanceMode) Horizon.draw(g, sw, sh, dw + m, time, ui.animate, t.accent);
 
         // ── yüzen cam panel ──
         int dx = m - Math.round((1 - in) * (dw + m));
