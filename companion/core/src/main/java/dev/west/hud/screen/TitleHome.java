@@ -52,23 +52,37 @@ public final class TitleHome implements WestScreen {
         float in = ease(time * 3f);
         compact = sh < 270;
 
-        // ── yerleşim: solda hizalı büyük satırlar (panorama sağda açık kalır), altta tam genişlikte çubuk ──
+        // ── sahne: solda koyu geçiş (okunaklılık), sağda ayakta duran karakter ──
         int barH = compact ? 22 : 26;
-        g.gradient(0, sh - barH - 18, sw, sh - barH, 0x00000000, 0x40000000);
-        g.fill(0, sh - barH, sw, sh, 0xC00F0D26);
+        int fade = Math.round(sw * 0.62f), steps = Math.max(16, fade / 2);
+        for (int i = 0; i < steps; i++) {
+            int x1 = fade * i / steps, x2 = fade * (i + 1) / steps;
+            float f = 1f - (float) i / steps;
+            g.fill(x1, 0, x2, sh - barH, Theme.alpha(0xFF0D0B22, Math.round(0xD0 * f * f)));
+        }
+        g.gradient(0, sh - barH - 24, sw, sh - barH, 0x00000000, 0x50000000);
+        g.fill(0, sh - barH, sw, sh, 0xD00F0D26);
         g.fill(0, sh - barH, sw, sh - barH + 1, 0x22FFFFFF);
-
+        int figH = Math.round(sh * (compact ? 0.62f : 0.66f));
+        int colW = Rota.clamp(Math.round(sw * 0.4f), 190, 300);
         int m0 = Rota.clamp(Math.round(sw * 0.07f), 14, 64);
-        int colW = Rota.clamp(Math.round(sw * 0.3f), 170, 260);
-        int rh = sh >= 300 ? 30 : sh >= 240 ? 24 : 20, gap = 4;
+        int figW = Math.round(figH * 0.62f);
+        int figX = Math.max(Math.round(sw * 0.72f), m0 + colW + figW / 2 + 10);
+        boolean showFig = figX + figW / 2 <= sw - 6 && sw >= 330;
+        float yaw = Math.max(-40f, Math.min(40f, (mx - figX) * 0.25f)) + (ui.animate ? (float) Math.sin(time * 0.6) * 4f : 0f);
+        if (showFig) g.playerStanding(figX, sh - barH - 10, Math.round(figH * in), yaw);
+        g.nextLayer();
+
         ModBridge hub = ModBridge.INSTANCE;
         boolean hubOn = hub.available();
         if (hubOn) hub.ensureLoaded();
-        int nRows = hubOn ? 5 : 4;
-        int logoW = Rota.clamp(Math.round(sw * 0.26f), 110, 200), logoH = Math.round(logoW * 44f / 256f);
-        int headH = logoH + 4 + 12 + (compact ? 6 : 12);
-        int total = headH + nRows * rh + (nRows - 1) * gap;
-        int top = Math.max(8, (sh - barH - total) / 2);
+        Game.ServerInfo s = servers == null || servers.isEmpty() ? null : servers.get(0);
+        boolean hasServer = s != null && !compact;
+        int logoW = Rota.clamp(Math.round(sw * 0.3f), 120, 230), logoH = Math.round(logoW * 44f / 256f);
+        int heroH = compact ? 56 : 72, tileH = compact ? 20 : 28, gap = 4;
+        int tileRows = hubOn ? 2 : 2;
+        int total = logoH + 4 + (compact ? 6 : 12 + 8) + heroH + (hasServer ? 4 + 16 : 0) + 6 + tileRows * tileH + gap;
+        int top = Math.max(8, (sh - barH - total) / 2 - 2);
         int slide = Math.round((1 - in) * -16);
         int x = m0 + slide, y = top;
 
@@ -76,46 +90,94 @@ public final class TitleHome implements WestScreen {
             g.textBold("MINECRAFT", x, y + 4, Rota.TEXT, true);
         }
         y += logoH + 4;
-        String tag = Tr.t("West Client · {0} {1}", game.loaderName(), game.minecraftVersion());
-        g.text(tag, x + 2, y + 1, Theme.alpha(0xFFFFFFFF, Math.round(230 * in)), true);
-        y += 12 + (compact ? 6 : 12);
+        if (!compact) {
+            String tag = Tr.t("West Client · {0} {1}", game.loaderName(), game.minecraftVersion());
+            g.text(tag, x + 2, y + 1, Theme.alpha(0xFFFFFFFF, Math.round(230 * in)), true);
+            y += 12 + 8;
+        } else y += 6;
 
+        // ── kahraman kartı: kaldığın dünya ──
         Game.WorldInfo wo = worlds.isEmpty() ? null : worlds.get(0);
-        boolean hasWorld = wo != null;
-        String heroSub = hasWorld
-                ? wo.name() + " · " + MODES[Math.max(0, Math.min(3, wo.mode()))] + " · " + ago(wo.lastPlayed())
-                : Tr.t("İlk maceranı başlat");
-        if (row(g, "play", Icon.PLAY, hasWorld ? Tr.t("Dünyaya gir") : Tr.t("Yeni dünya oluştur"), heroSub, x, y, colW, rh, true, false, in)) {
+        int acc = t.accent | 0xFF000000;
+        Ui.round(g, x - 1, y + 2, colW + 2, heroH + 1, Rota.RADIUS + 4, Theme.alpha(acc, 0x22));
+        Ui.round(g, x, y, colW, heroH, Rota.RADIUS + 3, 0xE0181536);
+        Ui.round(g, x, y, colW, heroH, Rota.RADIUS + 3, Theme.alpha(acc, 0x14));
+        Ui.outline(g, x, y, colW, heroH, Rota.RADIUS + 3, Theme.alpha(acc, 0x66));
+        int ic = compact ? 24 : 30;
+        int ix = x + 9, iy = y + 8;
+        String name, sub;
+        if (wo != null) {
+            if (!g.worldIcon(wo.id(), wo.iconPath(), ix, iy, ic)) {
+                Ui.round(g, ix, iy, ic, ic, Rota.RADIUS_SM, 0xFF2A2660);
+                Icons.draw(g, Icon.WORLD, ix + (ic - 12) / 2, iy + (ic - 12) / 2, 12, Rota.MUTED);
+            }
+            name = wo.name();
+            sub = MODES[Math.max(0, Math.min(3, wo.mode()))] + (wo.hardcore() ? " · " + Tr.t("Zorlu") : "") + " · " + ago(wo.lastPlayed());
+        } else {
+            Ui.round(g, ix, iy, ic, ic, Rota.RADIUS_SM, 0xFF2A2660);
+            Icons.draw(g, Icon.PLUS, ix + (ic - 12) / 2, iy + (ic - 12) / 2, 12, Rota.MUTED);
+            name = Tr.t("Henüz dünya yok");
+            sub = Tr.t("İlk maceranı başlat");
+        }
+        int tx0 = ix + ic + 8, tw0 = colW - (tx0 - x) - 10;
+        int ny = y + 8;
+        if (!compact) {
+            Rota.section(g, Tr.t("Kaldığın yerden"), tx0, y + 7);
+            ny = y + 18;
+        }
+        g.textBold(ui.fit(name, tw0), tx0, ny, Rota.TEXT, false);
+        Rota.smallFit(ui, sub, tx0, ny + 11, tw0, Rota.MUTED);
+        int btnH = 18, btnY = y + heroH - btnH - 7;
+        if (!compact) btnY = y + heroH - btnH - 8;
+        if (Rota.button(ui, anim, "play", wo != null ? Tr.t("Dünyaya gir") : Tr.t("Yeni dünya oluştur"), wo != null ? Icon.PLAY : Icon.PLUS, Kind.PRIMARY, x + 8, btnY, colW - 16, btnH, true)) {
             game.click();
-            if (hasWorld) game.joinWorld(wo.id());
+            if (wo != null) game.joinWorld(wo.id());
             else game.open(Game.Target.CREATE_WORLD);
         }
-        y += rh + gap;
-        if (row(g, "sp", Icon.USER, Tr.t("Tek oyunculu"), Tr.t("Dünyalarını yönet"), x, y, colW, rh, false, false, in)) {
+        y += heroH;
+        if (hasServer) {
+            y += 4;
+            Game.ServerStatus st = game.serverStatus(s.address());
+            boolean up = st != null && st.state() == 1;
+            String ss = st == null || st.state() == 0 ? Tr.t("Bağlanılıyor…")
+                    : up ? Tr.t("{0}/{1} çevrimiçi · {2} ms", st.online(), st.max(), st.ping())
+                    : st.state() == 3 ? Tr.t("Uyumsuz sürüm") : Tr.t("Ulaşılamıyor");
+            boolean sh2 = ui.hover(x, y, colW, 16);
+            Ui.round(g, x, y, colW, 16, 8, Theme.alpha(0xFF141230, sh2 ? 0xE0 : 0xB0));
+            Ui.outline(g, x, y, colW, 16, 8, sh2 ? Rota.LINE_STRONG : Rota.LINE);
+            Ui.round(g, x + 7, y + 6, 4, 4, 2, up ? Rota.OK : Rota.FAINT);
+            String sl = s.name() + " · " + ss;
+            Rota.smallFit(ui, sl, x + 16, y + 4, colW - 40, sh2 ? Rota.TEXT : Rota.MUTED);
+            Icons.draw(g, Icon.CHEVRON_RIGHT, x + colW - 14, y + 4, 8, sh2 ? Rota.TEXT : Rota.FAINT);
+            if (ui.clicked(x, y, colW, 16)) {
+                game.click();
+                game.joinServer(0);
+            }
+            y += 16;
+        }
+        y += 6;
+
+        // ── karolar: 2 sütun ──
+        int tw = (colW - gap) / 2;
+        if (tile(g, "sp", Icon.USER, Tr.t("Tek oyunculu"), x, y, tw, tileH, false)) {
             game.click();
             game.open(Game.Target.SINGLEPLAYER);
         }
-        y += rh + gap;
-        Game.ServerInfo s = servers == null || servers.isEmpty() ? null : servers.get(0);
-        String mpSub = Tr.t("Sunucular ve arkadaşlar");
-        if (s != null) {
-            Game.ServerStatus st = game.serverStatus(s.address());
-            boolean up = st != null && st.state() == 1;
-            mpSub = up ? s.name() + " · " + Tr.t("{0}/{1} çevrimiçi · {2} ms", st.online(), st.max(), st.ping()) : s.name();
-        }
-        if (row(g, "mp", Icon.USERS, Tr.t("Çok oyunculu"), mpSub, x, y, colW, rh, false, false, in)) {
+        if (tile(g, "mp", Icon.USERS, Tr.t("Çok oyunculu"), x + tw + gap, y, tw, tileH, false)) {
             game.click();
             game.open(Game.Target.MULTIPLAYER);
         }
-        y += rh + gap;
+        y += tileH + gap;
         if (hubOn) {
-            if (row(g, "hub", Icon.BOX, Tr.t("Mod Merkezi"), Tr.t("Mod, paket ve gölgelendirici"), x, y, colW, rh, false, !hub.pending.isEmpty(), in)) {
+            if (tile(g, "hub", Icon.BOX, Tr.t("Mod Merkezi"), x, y, tw, tileH, !hub.pending.isEmpty())) {
                 game.click();
                 game.openModHub();
             }
-            y += rh + gap;
-        }
-        if (row(g, "west", Icon.HUD, Tr.t("West menüsü"), Tr.t("HUD, modüller ve ayarlar"), x, y, colW, rh, false, false, in)) {
+            if (tile(g, "west", Icon.HUD, Tr.t("West menüsü"), x + tw + gap, y, tw, tileH, false)) {
+                game.click();
+                game.openWestScreenPage(0);
+            }
+        } else if (tile(g, "west", Icon.HUD, Tr.t("West menüsü"), x, y, colW, tileH, false)) {
             game.click();
             game.openWestScreenPage(0);
         }
@@ -131,9 +193,9 @@ public final class TitleHome implements WestScreen {
         int by = sh - barH + (barH - 18) / 2;
         String tip = null;
         for (int i = 0; i < icons.length; i++) {
-            int ix = m0 - 4 + i * 22;
-            if (ui.hover(ix, by, 18, 18)) tip = (String) icons[i][1];
-            if (Rota.iconButton(ui, anim, "i" + i, (Icon) icons[i][0], ix, by, 18, 0)) {
+            int bx = m0 - 4 + i * 22;
+            if (ui.hover(bx, by, 18, 18)) tip = (String) icons[i][1];
+            if (Rota.iconButton(ui, anim, "i" + i, (Icon) icons[i][0], bx, by, 18, 0)) {
                 game.click();
                 ((Runnable) icons[i][2]).run();
             }
@@ -147,8 +209,8 @@ public final class TitleHome implements WestScreen {
         g.fill(qx - 5, sh - barH + 6, qx - 4, sh - 6, Rota.LINE);
         String mods = Tr.t("{0} mod yüklü", game.mods().size());
         String pn = ui.fit(game.playerName(), 90);
-        int tw = Math.max(g.textBoldWidth(pn), Rota.smallWidth(g, mods));
-        int tx = qx - 12 - tw;
+        int ntw = Math.max(g.textBoldWidth(pn), Rota.smallWidth(g, mods));
+        int tx = qx - 12 - ntw;
         g.playerFace(tx - 20, sh - barH + (barH - 16) / 2, 16);
         g.textBold(pn, tx, sh - barH + (compact ? 3 : 4), Rota.TEXT, false);
         boolean mh = ui.hover(tx, sh - barH + (compact ? 12 : 14), Rota.smallWidth(g, mods) + 2, 10);
@@ -168,42 +230,21 @@ public final class TitleHome implements WestScreen {
         ui.end();
     }
 
-    /** Büyük gezinme satırı: simge, başlık, alt başlık; üzerine gelince hafif kayar ve solda çizgi çıkar */
-    private boolean row(Gfx g, String key, Icon icon, String title, String sub, int x, int y, int w, int h, boolean primary, boolean dot, float in) {
+    /** Karo: simge ve başlık; üzerine gelince hafif yükselir, çerçevesi turuncuya döner */
+    private boolean tile(Gfx g, String key, Icon icon, String title, int x, int y, int w, int h, boolean dot) {
         boolean hv = ui.hover(x, y, w, h);
         float k = anim.get(key, hv);
         int acc = ui.t.accent | 0xFF000000;
-        int off = Math.round(k * 3);
-        x += off;
-        w -= off;
+        int lift = Math.round(k * 1.5f);
+        int yy = y - lift;
         int br = Math.min(h / 2, Rota.RADIUS_SM);
-        int fg, fg2;
-        if (primary) {
-            Ui.round(g, x - 1, y + 1, w + 2, h + 1, br + 1, Theme.alpha(acc, (int) (0x22 + 0x20 * k)));
-            Ui.round(g, x, y, w, h, br, Theme.mix(acc, Theme.mix(acc, 0xFFFFFFFF, 0.14f), k));
-            g.fill(x + br, y + 1, x + w - br, y + 2, 0x44FFFFFF);
-            fg = ui.t.onAccent;
-            fg2 = Theme.alpha(fg, 0xB0);
-        } else {
-            Ui.round(g, x, y, w, h, br, Theme.alpha(0xFF141230, 0xB0 + (int) (0x30 * k)));
-            Ui.outline(g, x, y, w, h, br, Theme.mix(Rota.LINE, Rota.LINE_STRONG, k));
-            if (k > 0.02f) Ui.round(g, x, y + 4, 2, h - 8, 1, Theme.alpha(acc, (int) (255 * k)));
-            fg = Theme.mix(0xFFE6E2F5, Rota.TEXT, k);
-            fg2 = Rota.MUTED;
-        }
-        int ic = Math.min(12, h - 10);
-        Icons.draw(g, icon, x + 9, y + (h - ic) / 2, ic, fg);
-        int tx = x + 9 + ic + 7, avail = w - (tx - x) - 18;
-        boolean two = h >= 24;
-        if (two) {
-            g.textBold(ui.fit(title, avail), tx, y + 5, fg, false);
-            Rota.smallFit(ui, sub, tx, y + h - 11, avail, fg2);
-        } else {
-            g.text(ui.fit(title, avail), tx, y + (h - 8) / 2, fg, false);
-        }
-        if (!primary) Icons.draw(g, Icon.CHEVRON_RIGHT, x + w - 14, y + (h - 8) / 2, 8, Theme.mix(Rota.FAINT, Rota.TEXT, k));
-        if (dot) Ui.round(g, x + w - 24, y + (h - 5) / 2, 5, 5, 2, Rota.WARN);
-        return ui.clicked(x - off, y, w + off, h);
+        Ui.round(g, x, yy, w, h, br, Theme.alpha(0xFF141230, 0xB8 + (int) (0x30 * k)));
+        Ui.outline(g, x, yy, w, h, br, Theme.mix(Rota.LINE, Theme.alpha(acc, 0xAA), k));
+        int is = Math.min(12, h - 10);
+        Icons.draw(g, icon, x + 9, yy + (h - is) / 2, is, Theme.mix(Rota.MUTED, acc, k));
+        g.text(ui.fit(title, w - is - 24), x + 9 + is + 7, yy + (h - 8) / 2, Theme.mix(0xFFE6E2F5, Rota.TEXT, k), false);
+        if (dot) Ui.round(g, x + w - 11, yy + 6, 5, 5, 2, Rota.WARN);
+        return ui.clicked(x, y, w, h);
     }
 
     /** Sağ üst köşe: West Client pusula işareti ve altında adı (manzaranın üstünde, gölgeli) */
