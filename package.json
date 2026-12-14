@@ -1,7 +1,7 @@
 {
   "name": "west-launcher",
   "private": true,
-  "version": "0.7.2",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "companion:build": "bash scripts/build-companion.sh"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@tauri-apps/api": "^2.1.1",

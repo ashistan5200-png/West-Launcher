@@ -88,11 +88,11 @@ FunctionEnd
 ; ── Önceden kurulu sürüm: iki seçenek kartı ──
 Function westPaintOptions
   ${If} $WestReinstFirst = 1
-    SetCtlColors $WestOpt1 "${WEST_TEXT}" "2A2117"
+    SetCtlColors $WestOpt1 "${WEST_TEXT}" "2E2060"
     SetCtlColors $WestOpt2 "${WEST_MUTED}" "${WEST_FIELD}"
   ${Else}
     SetCtlColors $WestOpt1 "${WEST_MUTED}" "${WEST_FIELD}"
-    SetCtlColors $WestOpt2 "${WEST_TEXT}" "2A2117"
+    SetCtlColors $WestOpt2 "${WEST_TEXT}" "2E2060"
   ${EndIf}
   System::Call 'user32::InvalidateRect(p $WestOpt1, p 0, i 1)'
   System::Call 'user32::InvalidateRect(p $WestOpt2, p 0, i 1)'

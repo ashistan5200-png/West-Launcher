@@ -30,9 +30,9 @@
     return out.map((v) => (v / max) * amp);
   };
   const layers = [
-    { base: 0.58, amp: 0.13, color: "#5a2f4a", speed: 0.004, data: ridge(400, 1, 2.2, 7) },
-    { base: 0.7, amp: 0.1, color: "#3a2034", speed: 0.009, data: ridge(400, 1, 2.6, 11) },
-    { base: 0.82, amp: 0.07, color: "#1d1220", speed: 0.016, data: ridge(400, 1, 3, 17) },
+    { base: 0.58, amp: 0.13, color: "#4a2468", speed: 0.004, data: ridge(400, 1, 2.2, 7) },
+    { base: 0.7, amp: 0.1, color: "#2a1a52", speed: 0.009, data: ridge(400, 1, 2.6, 11) },
+    { base: 0.82, amp: 0.07, color: "#0e0b26", speed: 0.016, data: ridge(400, 1, 3, 17) },
   ];
   const resize = () => {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -49,7 +49,7 @@
     const w = sky.width, h = sky.height, time = (now - t0) / 1000;
     // Gökyüzü
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#120d22"); g.addColorStop(0.45, "#3b2347"); g.addColorStop(0.75, "#b35c4e"); g.addColorStop(1, "#e8a25c");
+    g.addColorStop(0, "#0c0a28"); g.addColorStop(0.42, "#2e1a4e"); g.addColorStop(0.72, "#c4506f"); g.addColorStop(1, "#ff9a52");
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     // Yıldızlar (göz kırpar)
     for (const s of stars) {

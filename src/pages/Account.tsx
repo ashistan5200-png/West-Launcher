@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { useWest } from "@/stores/west";
 import { useProfile } from "@/stores/profile";
 import { useAccounts } from "@/stores/accounts";
+import { Logo } from "@/components/Logo";
 import { WestAccountCard } from "@/components/WestAccountCard";
 import { EditProfileModal } from "@/components/EditProfileModal";
 import { askConfirm } from "@/components/ConfirmDialog";
@@ -38,9 +39,12 @@ export function AccountPage() {
     return (
       <div className="acc-page">
         <div className="acc-gate">
-          <h1>{tx("West hesabı")}</h1>
-          <p className="muted">{tx("Profilin ve ayarların tek hesapta; her bilgisayarda aynı.")}</p>
-          <div style={{ width: "min(460px, 100%)" }}><WestAccountCard /></div>
+          <div className="acc-gate-text">
+            <Logo size={64} />
+            <h1 className="ux-h1">{tx("West hesabı")}</h1>
+            <p className="ux-sub">{tx("Profilin ve ayarların tek hesapta; her bilgisayarda aynı.")}</p>
+          </div>
+          <div className="acc-gate-card"><WestAccountCard /></div>
         </div>
       </div>
     );
@@ -68,7 +72,7 @@ export function AccountPage() {
   };
 
   return (
-    <div className="acc-page">
+    <div className="acc-page ux-page">
       <section className="acc-hero">
         <div className="acc-banner">{me?.banner_url ? <img src={me.banner_url} alt="" /> : <div className="acc-banner-ph" />}</div>
         <div className="acc-hero-body">

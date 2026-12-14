@@ -9,13 +9,13 @@
 !include nsDialogs.nsh
 !include WinMessages.nsh
 
-!define WEST_BG      "111218"   ; sağ panel
-!define WEST_FIELD   "1B1C23"   ; alan ve ikincil düğme
-!define WEST_FIELD2  "24252E"   ; seçili seçenek
-!define WEST_TEXT    "EEF0F3"
-!define WEST_MUTED   "9AA0AD"
-!define WEST_ACCENT  "E8A25C"
-!define WEST_ONACCENT "1A1008"
+!define WEST_BG      "0A091E"   ; sağ panel
+!define WEST_FIELD   "191640"   ; alan ve ikincil düğme
+!define WEST_FIELD2  "241F58"   ; seçili seçenek
+!define WEST_TEXT    "F7F3FD"
+!define WEST_MUTED   "B7B1D2"
+!define WEST_ACCENT  "FF8A4C"
+!define WEST_ONACCENT "1C0C04"
 
 ; Temel ölçüler (96 DPI piksel; ekran ölçeğine göre büyütülür)
 !define WEST_W   720
@@ -341,8 +341,8 @@ Function ${PFX}westProgressShow
   ; İnce turuncu ilerleme çubuğu
   GetDlgItem $1 $0 1004
   System::Call 'uxtheme::SetWindowTheme(p r1, w "", w "")'
-  SendMessage $1 0x0409 0 0x5CA2E8   ; PBM_SETBARCOLOR (BGR)
-  SendMessage $1 0x2001 0 0x231C1B   ; PBM_SETBKCOLOR
+  SendMessage $1 0x0409 0 0x4C8AFF   ; PBM_SETBARCOLOR (BGR)
+  SendMessage $1 0x2001 0 0x401619   ; PBM_SETBKCOLOR
   System::Call 'user32::GetWindowLongW(p r1, i -20) i.r2'
   IntOp $2 $2 & 0xFFFDFDFF           ; WS_EX_CLIENTEDGE ve STATICEDGE kalksın
   System::Call 'user32::SetWindowLongW(p r1, i -20, i r2)'

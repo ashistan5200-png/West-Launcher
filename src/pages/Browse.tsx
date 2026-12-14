@@ -210,15 +210,15 @@ export function BrowsePage() {
   };
 
   return (
-    <div className="browse">
-      <aside className="bfilters">
+    <div className="bx">
+      <aside className="bx-filters ux-card">
         <div className="bf-head">
           <strong><SlidersHorizontal size={15} /> {tx("Filtreler")}</strong>
           {activeFilters > 0 && <button className="btn-link" onClick={reset}><RotateCcw size={13} /> {tx("Temizle")}</button>}
         </div>
 
         {fromInstance ? (
-          <section className="bf-target">
+          <section className="bx-target">
             <InstanceIcon instance={fromInstance} size={40} />
             <div className="grow">
               <strong className="truncate">{fromInstance.name}</strong>
@@ -278,9 +278,9 @@ export function BrowsePage() {
         {!tags && !cfTab && <p className="muted tiny"><Loader2 size={12} className="spin" /> {tx("Kategoriler yükleniyor…")}</p>}
       </aside>
 
-      <div className="bmain" ref={topRef}>
-        <div className="ctab-bar">
-          <label className="ctab-search">
+      <div className="bx-main" ref={topRef}>
+        <div className="bx-bar">
+          <label className="bx-search">
             <Search size={16} />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx("{0} içinde ara…", KINDS.find((k) => k.id === kind)?.label ?? tx("İçerik"))} autoFocus />
             {query && <button className="icon-btn sm" onClick={() => setQuery("")} aria-label={tx("Temizle")}><X size={14} /></button>}
@@ -291,16 +291,16 @@ export function BrowsePage() {
           />
         </div>
 
-        <nav className="pill-tabs">
+        <nav className="ix-tabs bx-kinds">
           {KINDS.filter((k) => !fromInstance || (k.id !== "modpack" && !(k.id === "mod" && fromInstance.loader.kind === "vanilla"))).map((k) => (
-            <button key={k.id} className={clsx("pill-tab", !cfTab && kind === k.id && "on")} onClick={() => setParams({ kind: k.id, ...(fromInstance ? { instance: fromInstance.id } : {}) })}>{k.label}</button>
+            <button key={k.id} className={clsx("ix-tab", !cfTab && kind === k.id && "on")} onClick={() => setParams({ kind: k.id, ...(fromInstance ? { instance: fromInstance.id } : {}) })}>{k.label}</button>
           ))}
           {hasCf && fromInstance?.loader.kind !== "vanilla" && (
-            <button className={clsx("pill-tab", cfTab && "on")} onClick={() => setParams({ source: "curseforge", kind: "mod", ...(fromInstance ? { instance: fromInstance.id } : {}) })}>{tx("CurseForge Modları")}</button>
+            <button className={clsx("ix-tab", cfTab && "on")} onClick={() => setParams({ source: "curseforge", kind: "mod", ...(fromInstance ? { instance: fromInstance.id } : {}) })}>{tx("CurseForge Modları")}</button>
           )}
         </nav>
 
-        <div className="bmeta muted small">
+        <div className="bx-meta">
           {loading && hits.length === 0 ? tx("Aranıyor…") : tx("{0} sonuç · sayfa {1} / {2}", formatCount(total), page, pages.toLocaleString(locale()))}
           {fromInstance && <span> · {tx("{0} ile uyumlu", fromInstance.name)}</span>}
           {kind === "modpack" && <span> {tx("· Modpack'ler kendi sürümüyle yeni bir instance olarak kurulur")}</span>}
@@ -313,7 +313,7 @@ export function BrowsePage() {
           </div>
         )}
 
-        <div className={`bresults ${loading && hits.length ? "dim" : ""}`}>
+        <div className={clsx("bx-results", loading && hits.length > 0 && "dim")}>
           {hits.map((h) => <ResultCard key={h.id} hit={h} instances={instances} preferred={fromInstance} direct={!!fromInstance} onOpen={() => (h.source === "curseforge" ? void openUrl(h.url) : setDetail(h))} />)}
         </div>
 
@@ -333,15 +333,15 @@ function ResultCard({ hit, instances, preferred, direct, onOpen }: { hit: Conten
   const range = versionRange(hit.versions);
   const shots = hit.gallery ?? [];
   return (
-    <article className="rcard clickable" onClick={onOpen} title={tx("Ayrıntılar, galeri ve sürüm notları")}>
+    <article className="bx-card" onClick={onOpen} title={tx("Ayrıntılar, galeri ve sürüm notları")}>
       <ContentIcon key={hit.icon ?? hit.id} src={hit.icon} title={hit.title} kind={hit.kind} size={64} />
-      <div className="rcard-main">
-        <div className="rcard-title">
+      <div className="bx-card-main">
+        <div className="bx-card-title">
           <strong className="truncate">{hit.title}</strong>
           <span className="muted small truncate">{hit.author}</span>
         </div>
-        <p className="rcard-desc clamp-2">{hit.description}</p>
-        <div className="rcard-tags">
+        <p className="bx-card-desc">{hit.description}</p>
+        <div className="bx-card-tags">
           {side && <span className="rtag side"><side.icon size={12} /> {side.text}</span>}
           {(hit.loaders ?? []).filter((l) => l in LOADER_LABEL).slice(0, 4).map((l) => <span key={l} className={`rtag loader ${l}`}>{LOADER_LABEL[l]}</span>)}
           {range && <span className="rtag">{range}</span>}
@@ -349,11 +349,11 @@ function ResultCard({ hit, instances, preferred, direct, onOpen }: { hit: Conten
         </div>
       </div>
       {shots.length > 0 && (
-        <div className="rcard-shots" aria-label={tx("Görseller")}>
+        <div className="bx-card-shots" aria-label={tx("Görseller")}>
           {shots.slice(0, 3).map((g) => <img key={g} src={g} alt="" loading="lazy" referrerPolicy="no-referrer" />)}
         </div>
       )}
-      <div className="rcard-side" onClick={(e) => e.stopPropagation()}>
+      <div className="bx-card-side" onClick={(e) => e.stopPropagation()}>
         <span className="rstat"><Download size={13} /> {formatCount(hit.downloads)}</span>
         {hit.updated && <span className="rstat muted">{formatRelative(hit.updated)}</span>}
         <div className="row" style={{ gap: 6 }}>

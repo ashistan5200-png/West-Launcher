@@ -2372,5 +2372,15 @@
  "{0} mod yükleniyor": "Loading {0} mods",
  "Minecraft başlatılıyor": "Starting Minecraft",
  "Oyun açılıyor · {0} mod": "Starting game · {0} mods",
- "Oyun açılıyor…": "Starting game…"
+ "Oyun açılıyor…": "Starting game…",
+ "Günaydın, {0}": "Good morning, {0}",
+ "İyi günler, {0}": "Good afternoon, {0}",
+ "İyi akşamlar, {0}": "Good evening, {0}",
+ "İyi geceler, {0}": "Good night, {0}",
+ "otomatik": "automatic",
+ "Gökyüzü": "Sky",
+ "Arka plandaki piksel gökyüzü. Otomatik, günün saatine göre değişir.": "The pixel sky in the background. Automatic follows the time of day.",
+ "Gün batımı": "Sunset",
+ "Gündüz": "Day",
+ "Minecraft, kendi tarzında.": "Minecraft, your way."
 }

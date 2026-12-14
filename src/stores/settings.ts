@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, isTauri } from "@/lib/ipc";
-import { applyTheme, DEFAULT_ACCENT, LEGACY_DEFAULT_ACCENT } from "@/lib/theme";
+import { applyTheme, DEFAULT_ACCENT, LEGACY_DEFAULT_ACCENTS } from "@/lib/theme";
 import type { Settings, ThemeSettings } from "@/lib/types";
 import { detectLang, getLang, setLang, type Lang } from "@/lib/i18n";
 
@@ -63,10 +63,10 @@ export const useSettings = create<SettingsState>((set, get) => ({
     // West Client tasarımına geçiş: eski varsayılan vurgu bir kez yeni varsayılana çevrilir
     let migrated = false;
     try {
-      migrated = localStorage.getItem("west.accentV2") === "1";
-      localStorage.setItem("west.accentV2", "1");
+      migrated = localStorage.getItem("west.accentV3") === "1";
+      localStorage.setItem("west.accentV3", "1");
     } catch { /* depolama yoksa her açılışta kontrol edilir */ }
-    if (!migrated && settings.theme.accent.toLowerCase() === LEGACY_DEFAULT_ACCENT) {
+    if (!migrated && LEGACY_DEFAULT_ACCENTS.includes(settings.theme.accent.toLowerCase())) {
       settings = { ...settings, theme: { ...settings.theme, accent: DEFAULT_ACCENT } };
       if (isTauri()) void api.saveSettings(settings);
     }

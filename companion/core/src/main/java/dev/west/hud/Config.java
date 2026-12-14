@@ -29,12 +29,12 @@ public final class Config {
     }
 
     public static final class Data {
-        public int version = 2;
+        public int version = 3;
         public boolean fullbright = false;
         /** Launcher'daki "FPS göstergesi" anahtarı = FPS öğesi */
         public boolean fpsOverlay = true;
         public String theme = "night";
-        public int accent = 0xE8A25C;
+        public int accent = 0xFF8A4C;
         public boolean animations = true;
         public boolean snapping = true;
         /** Menü ve HUD yazıları pürüzsüz (TrueType) yazı tipiyle; kapalıysa Minecraft yazı tipi */
@@ -71,6 +71,11 @@ public final class Config {
                     // Eski (sürüm 1) dosyada fpsOverlay varsayılan kapalıydı; yoksa açık say
                     if (!o.has("fpsOverlay")) d.fpsOverlay = true;
                     if (d.elements == null) d.elements = new LinkedHashMap<>();
+                    // Sürüm 3 ("Ufuk"): eski varsayılan amber vurgu hiç değiştirilmediyse yeni turuncuya geç
+                    if (d.version < 3) {
+                        if ((d.accent & 0xFFFFFF) == 0xE8A25C) d.accent = 0xFF8A4C;
+                        d.version = 3;
+                    }
                     data = d;
                 }
             }

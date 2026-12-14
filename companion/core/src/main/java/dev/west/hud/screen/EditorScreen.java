@@ -128,7 +128,7 @@ public final class EditorScreen implements WestScreen {
     /** Seçili öğenin dört köşesinde küçük kareler */
     private static void corners(Gfx g, int x, int y, int w, int h, int c) {
         for (int[] p : new int[][] { { x, y }, { x + w, y }, { x, y + h }, { x + w, y + h } }) {
-            g.fill(p[0] - 2, p[1] - 2, p[0] + 2, p[1] + 2, 0xFF0E0F13);
+            g.fill(p[0] - 2, p[1] - 2, p[0] + 2, p[1] + 2, 0xFF100E2A);
             g.fill(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1, c);
         }
     }

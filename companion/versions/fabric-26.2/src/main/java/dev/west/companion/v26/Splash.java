@@ -47,11 +47,12 @@ public final class Splash {
         if (alpha <= 0.003f) return;
         int a = Math.round(Math.min(1, alpha) * 255);
         int sw = g.guiWidth(), sh = g.guiHeight();
-        g.fill(0, 0, sw, sh, (a << 24) | 0x0E1016);
-        // Hafif üst-alt ışık
-        g.fillGradient(0, 0, sw, sh / 2, (Math.round(a * 0.5f) << 24) | 0x1A1E2C, 0x001A1E2C);
+        g.fill(0, 0, sw, sh, (a << 24) | 0x0A091E);
+        // "Ufuk": üstte derin indigo, altta gün batımı ışığı
+        g.fillGradient(0, 0, sw, sh, (Math.round(a * 0.9f) << 24) | 0x16123A, (Math.round(a * 0.9f) << 24) | 0x2E1A4E);
         load();
-        int accent = WestHud.config != null ? WestHud.config.data.accent & 0xFFFFFF : 0xE8A25C;
+        int accent = WestHud.config != null ? WestHud.config.data.accent & 0xFFFFFF : 0xFF8A4C;
+        g.fillGradient(0, sh * 55 / 100, sw, sh, accent, (Math.round(a * 0.30f) << 24) | accent);
         Gfx26 gfx = new Gfx26(g);
         int k = Math.max(1, gfx.guiScale());
         int physW = sw * k, physH = sh * k;

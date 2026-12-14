@@ -15,7 +15,7 @@ const NAV = [
   { to: "/news", icon: Newspaper, label: tx("Haberler") },
 ];
 
-/** Sol gezinme: sayfalar, son instance'lar (adlarıyla), en altta Ayarlar. Dar pencerede simgelere iner. */
+/** Sol gezinme: yüzen cam sütun. Sayfalar, son instance'lar, en altta Ayarlar; dar pencerede yalnızca simgeler. */
 export function Sidebar() {
   const navigate = useNavigate();
   const instances = useInstances((s) => s.instances);
@@ -26,34 +26,34 @@ export function Sidebar() {
     .slice(0, 6);
 
   return (
-    <nav className="rota-side" aria-label={tx("Gezinme")}>
-      <div className="rota-side-group">
+    <nav className="ux-side" aria-label={tx("Gezinme")}>
+      <div className="ux-side-group">
         {NAV.map(({ to, icon: Icon, label }) => (
-          <NavLink key={to} to={to} end={to === "/"} data-tour={to} className={({ isActive }) => clsx("rota-nav", isActive && "active")} title={label}>
-            <Icon size={17} />
-            <span className="rota-nav-label">{label}</span>
+          <NavLink key={to} to={to} end={to === "/"} data-tour={to} className={({ isActive }) => clsx("ux-nav", isActive && "active")} title={label}>
+            <Icon size={18} strokeWidth={1.9} />
+            <span className="ux-nav-label">{label}</span>
           </NavLink>
         ))}
       </div>
 
-      <div className="rota-side-head">
-        <span className="rota-nav-label">{tx("Instance'lar")}</span>
-        <button className="rota-side-add" title={tx("Yeni instance")} aria-label={tx("Yeni instance")} onClick={() => navigate("/library?new=1")}><Plus size={15} /></button>
+      <div className="ux-side-head">
+        <span className="ux-nav-label">{tx("Instance'lar")}</span>
+        <button className="ux-side-add" title={tx("Yeni instance")} aria-label={tx("Yeni instance")} onClick={() => navigate("/library?new=1")}><Plus size={15} /></button>
       </div>
-      <div className="rota-side-group rota-side-instances">
+      <div className="ux-side-group ux-side-list">
         {recent.map((i) => (
-          <NavLink key={i.id} to={`/instance/${i.id}`} className={({ isActive }) => clsx("rota-nav rota-nav-inst", isActive && "active")} title={i.name}>
-            <InstanceIcon instance={i} size={22} />
-            <span className="rota-nav-label truncate">{i.name}</span>
-            {running[i.id] !== undefined && <span className="rota-live" title={tx("Çalışıyor")} />}
+          <NavLink key={i.id} to={`/instance/${i.id}`} className={({ isActive }) => clsx("ux-nav ux-nav-inst", isActive && "active")} title={i.name}>
+            <InstanceIcon instance={i} size={24} />
+            <span className="ux-nav-label truncate">{i.name}</span>
+            {running[i.id] !== undefined && <span className="ux-live" title={tx("Çalışıyor")} />}
           </NavLink>
         ))}
       </div>
 
-      <div className="rota-side-group rota-side-bottom">
-        <NavLink to="/settings" className={({ isActive }) => clsx("rota-nav", isActive && "active")} title={tx("Ayarlar")}>
-          <Settings size={17} />
-          <span className="rota-nav-label">{tx("Ayarlar")}</span>
+      <div className="ux-side-group ux-side-bottom">
+        <NavLink to="/settings" className={({ isActive }) => clsx("ux-nav", isActive && "active")} title={tx("Ayarlar")}>
+          <Settings size={18} strokeWidth={1.9} />
+          <span className="ux-nav-label">{tx("Ayarlar")}</span>
         </NavLink>
       </div>
     </nav>

@@ -4,8 +4,10 @@ import { HashRouter } from "react-router-dom";
 import App from "./App";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/bricolage-grotesque";
 import "./styles/globals.css";
 import "./styles/rota.css";
+import "./styles/ufuk.css";
 import { installGlobalErrorLog } from "./lib/report";
 
 installGlobalErrorLog();

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Sk } from "@/components/ui/Skeleton";
 import { tx } from "@/lib/i18n";
 import type { ListedServer, ServerProbe } from "@/lib/types";
+import { PageHead } from "@/components/PageHead";
 
 type Region = "all" | "tr" | "global";
 type Status = { probe?: ServerProbe; down?: boolean };
@@ -113,24 +114,18 @@ export function ServersPage() {
   };
 
   return (
-    <div className="srv">
-      <header className="rota-page-head">
-        <div>
-          <h1>{tx("Sunucular")}</h1>
-          <span className="muted small">{tx("Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.")}</span>
-        </div>
-        <div className="rota-actions">
+    <div className="srv ux-page">
+      <PageHead title={tx("Sunucular")} sub={tx("Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.")}>
           <button className="btn btn-ghost btn-sm" disabled={!list || list.length === 0} onClick={() => list && probe(list)}><RefreshCw size={15} /> {tx("Yenile")}</button>
           <button className="btn btn-primary btn-sm" onClick={() => setPrep("")}><Plus size={15} /> {tx("Adresle bağlan")}</button>
-        </div>
-      </header>
+      </PageHead>
 
-      <div className="rota-toolbar">
-        <label className="rota-search grow">
+      <div className="ux-bar">
+        <label className="ux-search">
           <Search size={14} />
           <input placeholder={tx("Sunucu, adres ya da tür ara")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <div className="rota-seg" role="group" aria-label={tx("Bölge")}>
+        <div className="ux-seg" role="group" aria-label={tx("Bölge")}>
           {(["all", "tr", "global"] as Region[]).map((r) => (
             <button key={r} className={clsx(region === r && "active")} aria-pressed={region === r} onClick={() => setRegion(r)}>
               {r === "all" ? tx("Tümü") : r === "tr" ? tx("Türkiye") : tx("Dünya")} <span className="srv-n">{list ? count(r) : "·"}</span>

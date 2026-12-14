@@ -17,31 +17,32 @@ public final class Skin {
 
     public static void button(Gfx g, int x, int y, int w, int h, boolean hovered, boolean active) {
         Theme t = WestHud.theme();
-        int r = Math.min(6, h / 2);
+        int r = Math.min(10, h / 2);
         if (!active) {
-            Ui.round(g, x, y, w, h, r, 0x8C0C0C10);
+            Ui.round(g, x, y, w, h, r, 0x8C0A091E);
             Ui.outline(g, x, y, w, h, r, 0x14FFFFFF);
             return;
         }
-        Ui.round(g, x, y, w, h, r, hovered ? 0xE6262630 : 0xCC15151B);
+        Ui.round(g, x, y, w, h, r, hovered ? 0xE6272160 : 0xCC171340);
         if (hovered) {
-            g.fill(x + r, y + h - 1, x + w - r, y + h, Theme.alpha(t.accent, 0xCC));
-            Ui.outline(g, x, y, w, h, r, Theme.alpha(t.accent, 0x99));
+            Ui.outline(g, x, y, w, h, r, Theme.alpha(t.accent, 0xCC));
+            g.fill(x + r, y + 1, x + w - r, y + 2, 0x30FFFFFF);
         } else {
-            Ui.outline(g, x, y, w, h, r, 0x26FFFFFF);
+            Ui.outline(g, x, y, w, h, r, 0x2AFFFFFF);
+            g.fill(x + r, y + 1, x + w - r, y + 2, 0x12FFFFFF);
         }
     }
 
     public static void field(Gfx g, int x, int y, int w, int h, boolean focused) {
         Theme t = WestHud.theme();
-        int r = Math.min(5, h / 2);
-        Ui.round(g, x, y, w, h, r, 0xD90A0A0E);
+        int r = Math.min(8, h / 2);
+        Ui.round(g, x, y, w, h, r, 0xD9060516);
         Ui.outline(g, x, y, w, h, r, focused ? Theme.alpha(t.accent, 0xCC) : 0x30FFFFFF);
     }
 
     public static void sliderTrack(Gfx g, int x, int y, int w, int h, boolean hovered) {
         int r = Math.min(6, h / 2);
-        Ui.round(g, x, y, w, h, r, hovered ? 0xD91C1C24 : 0xCC15151B);
+        Ui.round(g, x, y, w, h, r, hovered ? 0xD91F1A4A : 0xCC171340);
         Ui.outline(g, x, y, w, h, r, 0x26FFFFFF);
     }
 
@@ -53,12 +54,12 @@ public final class Skin {
     public static void tab(Gfx g, int x, int y, int w, int h, boolean selected, boolean hovered) {
         Theme t = WestHud.theme();
         int px = x + 3, py = y + 3, pw = w - 6, ph = h - 5;
-        int r = Math.min(6, ph / 2);
+        int r = Math.min(10, ph / 2);
         if (selected) {
             Ui.round(g, px, py, pw, ph, r, Theme.alpha(t.accent, 0x33));
             Ui.outline(g, px, py, pw, ph, r, Theme.alpha(t.accent, 0xAA));
         } else {
-            Ui.round(g, px, py, pw, ph, r, hovered ? 0xCC22222A : 0x9914141A);
+            Ui.round(g, px, py, pw, ph, r, hovered ? 0xCC221D52 : 0x99130F34);
             Ui.outline(g, px, py, pw, ph, r, hovered ? 0x40FFFFFF : 0x1EFFFFFF);
         }
     }
@@ -66,15 +67,15 @@ public final class Skin {
     public static void tooltip(Gfx g, int x, int y, int w, int h) {
         Theme t = WestHud.theme();
         int X = x - 4, Y = y - 4, W = w + 8, H = h + 8;
-        Ui.round(g, X, Y, W, H, 5, 0xF00C0C11);
-        Ui.outline(g, X, Y, W, H, 5, Theme.alpha(t.accent, 0x66));
+        Ui.round(g, X, Y, W, H, 8, 0xF00E0C28);
+        Ui.outline(g, X, Y, W, H, 8, Theme.alpha(t.accent, 0x66));
     }
 
     /** Dünya / sunucu listesindeki bir satırın kartı */
     public static void listRow(Gfx g, int x, int y, int w, int h, boolean hovered) {
         x -= 4; w += 8; y -= 1; h += 2;
-        int r = Math.min(7, h / 3);
-        Ui.round(g, x, y, w, h, r, hovered ? 0xB0202029 : 0x8013131A);
+        int r = Math.min(10, h / 3);
+        Ui.round(g, x, y, w, h, r, hovered ? 0xB0221D52 : 0x80130F34);
         Ui.outline(g, x, y, w, h, r, hovered ? 0x33FFFFFF : 0x18FFFFFF);
     }
 
@@ -82,7 +83,7 @@ public final class Skin {
     public static void listSelected(Gfx g, int x, int y, int w, int h, boolean focused) {
         x -= 4; w += 8; y -= 1; h += 2;
         Theme t = WestHud.theme();
-        int r = Math.min(7, h / 3);
+        int r = Math.min(10, h / 3);
         Ui.round(g, x, y, w, h, r, Theme.alpha(t.accent, focused ? 0x30 : 0x20));
         Ui.outline(g, x, y, w, h, r, Theme.alpha(t.accent, focused ? 0xE0 : 0x80));
         g.fill(x + 1, y + r, x + 3, y + h - r, Theme.alpha(t.accent, 0xF0));
@@ -108,7 +109,7 @@ public final class Skin {
         int k = Math.max(1, g.guiScale());
         int tri = d * k * 2 / 5;
         int tx = cx * k - tri / 3, ty = cy * k - tri / 2;
-        int col = highlighted ? t.onAccent : 0xFF16161C;
+        int col = highlighted ? t.onAccent : 0xFF1A1745;
         g.push();
         g.scale(1f / k);
         for (int i = 0; i < tri; i++) {

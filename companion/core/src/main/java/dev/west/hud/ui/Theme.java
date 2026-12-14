@@ -22,8 +22,8 @@ public final class Theme {
         this.muted = muted;
         this.accent = accent;
         this.onAccent = luminance(accent) > 0.55 ? 0xFF1A140C : 0xFFFFFFFF;
-        this.danger = 0xFFE5566E;
-        this.ok = 0xFF4ADE80;
+        this.danger = 0xFFFF6B7A;
+        this.ok = 0xFF5EE2A0;
         this.radius = radius;
         this.pixel = pixel;
     }
@@ -31,10 +31,10 @@ public final class Theme {
     public static Theme of(String id, int accent) {
         accent = 0xFF000000 | (accent & 0xFFFFFF);
         return switch (id) {
-            case "day" -> new Theme(id, 0x66000000, 0xF5F4F4F8, 0xF0EBEBF1, 0x0C000000, 0x16000000, 0x1A000000, 0xFF18181F, 0xFF62627A, accent, 6, false);
-            case "pixel-night" -> new Theme(id, 0x88000000, 0xF2181621, 0xF21F1C2A, 0x14FFFFFF, 0x22FFFFFF, 0x30FFFFFF, 0xFFECEAF2, 0xFFA09CB2, accent, 0, true);
-            case "pixel-day" -> new Theme(id, 0x66000000, 0xF5ECE7DC, 0xF5E2DCCF, 0x10000000, 0x1C000000, 0x30000000, 0xFF1E1A16, 0xFF6A6056, accent, 0, true);
-            default -> new Theme("night", 0x88000000, 0xEE12121A, 0xEE17171F, 0x0EFFFFFF, 0x18FFFFFF, 0x16FFFFFF, 0xFFECECF2, 0xFFA0A0B2, accent, 6, false);
+            case "day" -> new Theme(id, 0x66100E2A, 0xF6F6F3FC, 0xF2ECE8F6, 0x0C1A1745, 0x161A1745, 0x1A1A1745, 0xFF1A1745, 0xFF5E5A82, accent, 10, false);
+            case "pixel-night" -> new Theme(id, 0x88060518, 0xF2181436, 0xF21F1B45, 0x14FFFFFF, 0x22FFFFFF, 0x30FFFFFF, 0xFFF7F3FD, 0xFFB7B1D2, accent, 0, true);
+            case "pixel-day" -> new Theme(id, 0x66100E2A, 0xF5F1E9DC, 0xF5E7DECD, 0x10000000, 0x1C000000, 0x30000000, 0xFF1E1A16, 0xFF6A6056, accent, 0, true);
+            default -> new Theme("night", 0x99060518, 0xF2100E2A, 0xF20B0A20, 0x10FFFFFF, 0x1EFFFFFF, 0x1EFFFFFF, 0xFFF7F3FD, 0xFFB7B1D2, accent, 10, false);
         };
     }
 
@@ -56,5 +56,6 @@ public final class Theme {
         return ((int) (aa + (ba - aa) * t) << 24) | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
     }
 
-    public static final int[] ACCENTS = { 0xE8A25C, 0x6EA8D6, 0x70C48E, 0x5BB5B0, 0x7F9CF5, 0xA08CB8, 0xEC5A82, 0xE5566E, 0xF2C14E, 0xD9D9E0 };
+    /** Launcher'daki vurgu renkleriyle aynı dokuz renk */
+    public static final int[] ACCENTS = { 0xFF8A4C, 0xFF5F86, 0xFFC552, 0x8F7CFF, 0x5AB4FF, 0x4FD6A0, 0x2FD0D0, 0xD6CFFF, 0xFF7A7A };
 }

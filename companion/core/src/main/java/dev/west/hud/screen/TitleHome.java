@@ -6,6 +6,7 @@ import dev.west.hud.api.Game;
 import dev.west.hud.api.Gfx;
 import dev.west.hud.mods.ModBridge;
 import dev.west.hud.ui.Icons;
+import dev.west.hud.ui.Horizon;
 import dev.west.hud.ui.Icons.Icon;
 import dev.west.hud.ui.Rota;
 import dev.west.hud.ui.Rota.Kind;
@@ -49,13 +50,21 @@ public final class TitleHome implements WestScreen {
         g.panorama(delta);
         float in = ease(time * 3f);
 
-        // ── panel ──
+        // ── ufuk sahnesi: batan piksel güneş ve dağ silüeti (performans modunda sade) ──
         int dw = Rota.clamp(Math.round(sw * 0.3f), 172, 230);
-        int dx = -Math.round((1 - in) * dw);
-        Rota.dock(g, dx, 0, dw, sh);
+        int m = 10;
+        if (!WestHud.config.data.performanceMode) Horizon.draw(g, sw, sh, dw + m, time, ui.animate, t.accent);
+
+        // ── yüzen cam panel ──
+        int dx = m - Math.round((1 - in) * (dw + m));
+        int bot = sh - m;
+        Ui.round(g, dx - 1, m + 2, dw + 2, sh - 2 * m + 1, Rota.RADIUS + 4, 0x30000000);
+        Ui.round(g, dx, m, dw, sh - 2 * m, Rota.RADIUS + 3, Rota.PANEL);
+        Ui.outline(g, dx, m, dw, sh - 2 * m, Rota.RADIUS + 3, Rota.LINE_STRONG);
+        g.fill(dx + Rota.RADIUS + 3, m + 1, dx + dw - Rota.RADIUS - 3, m + 2, 0x18FFFFFF);
         int pad = 12, x = dx + pad, w = dw - pad * 2;
         boolean roomy = sh >= 300;
-        int y = roomy ? 16 : 10;
+        int y = m + (roomy ? 14 : 8);
 
         // Logo + alt yazı
         int logoW = Math.min(w, 200), logoH = Math.round(logoW * 44f / 256f);
@@ -95,7 +104,7 @@ public final class TitleHome implements WestScreen {
         y += 20;
 
         // ── alt: oyuncu + ayar simgeleri + çıkış ──
-        int by = sh - 14 - 18 - 8 - 20;
+        int by = bot - 14 - 18 - 8 - 20;
         if (y + 6 <= by - 8) {
             Rota.rule(g, x, by - 8, w);
             g.playerFace(x + 1, by + 1, 16);
@@ -125,9 +134,9 @@ public final class TitleHome implements WestScreen {
         if (ui.hover(x + w - 18, by, 18, 18)) tip = Tr.t("Oyundan çık");
         // Alt bilgi: mod sayısı (tıklanınca West menüsü → Yüklü modlar)
         String mods = Tr.t("{0} mod yüklü", game.mods().size());
-        boolean mh = ui.hover(x, sh - 13, Rota.smallWidth(g, mods) + 2, 10);
-        Rota.small(g, mods, x, sh - 12, mh ? Rota.TEXT : Rota.FAINT);
-        if (ui.clicked(x, sh - 13, Rota.smallWidth(g, mods) + 2, 10)) {
+        boolean mh = ui.hover(x, bot - 13, Rota.smallWidth(g, mods) + 2, 10);
+        Rota.small(g, mods, x, bot - 12, mh ? Rota.TEXT : Rota.FAINT);
+        if (ui.clicked(x, bot - 13, Rota.smallWidth(g, mods) + 2, 10)) {
             game.click();
             game.openWestScreenPage(4);
         }
@@ -154,7 +163,7 @@ public final class TitleHome implements WestScreen {
         Rota.card(g, x, y, w, h, anim.get("cont", hv));
         if (wo != null) {
             if (!g.worldIcon(wo.id(), wo.iconPath(), x + 6, y + 6, 20)) {
-                Ui.round(g, x + 6, y + 6, 20, 20, Rota.RADIUS_SM, 0xFF22242B);
+                Ui.round(g, x + 6, y + 6, 20, 20, Rota.RADIUS_SM, 0xFF2A2660);
                 Icons.draw(g, Icon.WORLD, x + 11, y + 11, 10, Rota.MUTED);
             }
             g.textBold(ui.fit(wo.name(), w - 40), x + 32, y + 7, Rota.TEXT, false);
@@ -214,7 +223,7 @@ public final class TitleHome implements WestScreen {
     private void tooltip(Gfx g, String s, int x, int y) {
         g.nextLayer();
         int w = g.textWidth(s) + 10;
-        Ui.round(g, x, y, w, 13, Rota.RADIUS_SM, 0xF015161B);
+        Ui.round(g, x, y, w, 13, Rota.RADIUS_SM, 0xF0191640);
         Ui.outline(g, x, y, w, 13, Rota.RADIUS_SM, Rota.LINE_STRONG);
         g.text(s, x + 5, y + 3, Rota.TEXT, false);
     }

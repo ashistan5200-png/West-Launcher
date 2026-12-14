@@ -10,6 +10,7 @@ import type { AccountView, Cape } from "@/lib/types";
 import { api, isTauri } from "@/lib/ipc";
 import { askConfirm } from "@/components/ConfirmDialog";
 import { tx } from "@/lib/i18n";
+import { PageHead } from "@/components/PageHead";
 
 const SkinPreview3D = lazy(() => import("@/components/SkinPreview3D"));
 const SkinEditor = lazy(() => import("@/components/skin-editor/SkinEditor"));
@@ -51,19 +52,13 @@ export function SkinsPage() {
   const appliedHere = !!preview && active?.skinId === preview.id;
 
   return (
-    <div className="sk">
-      <header className="rota-page-head">
-        <div>
-          <h1>{tx("Skinler")}</h1>
-          <p>{skins.length === 0 ? tx("Arşivin boş") : tx("{0} skin arşivde", skins.length)}{active ? " · " + tx("{0} hesabıyla oynuyorsun", active.username) : ""}</p>
-        </div>
-        <div className="rota-actions">
+    <div className="skn ux-page">
+      <PageHead title={tx("Skinler")} sub={<>{skins.length === 0 ? tx("Arşivin boş") : tx("{0} skin arşivde", skins.length)}{active ? " · " + tx("{0} hesabıyla oynuyorsun", active.username) : ""}</>}>
           <button className="btn btn-ghost" disabled={busy === "import"} onClick={() => st.importFile()}>
             {busy === "import" ? <Loader2 size={15} className="spin" /> : <Upload size={15} />} {tx("Dosyadan yükle")}
           </button>
           <button className="btn btn-primary" onClick={() => setEditor("new")}><Paintbrush size={15} /> {tx("Skin oluştur")}</button>
-        </div>
-      </header>
+      </PageHead>
 
       <div className="sk-top">
         {/* ── Önizleme ── */}
