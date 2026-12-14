@@ -4,7 +4,7 @@ use crate::error::Result;
 use crate::importer::{self, Found};
 use crate::instance::Instance;
 use crate::state::AppState;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub async fn detect_launchers() -> Vec<Found> {
     tokio::task::spawn_blocking(importer::detect).await.unwrap_or_default()

@@ -22,7 +22,7 @@ pub mod versions;
 
 use crate::core::{Progress, ProgressFn};
 use std::sync::Arc;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub const EV_PROGRESS: &str = "progress";
 pub const EV_GAME_LOG: &str = "game-log";

@@ -4,7 +4,7 @@ use crate::updater::{self, UpdateInfo};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::time::Duration;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub const EV_UPDATE: &str = "update-status";
 

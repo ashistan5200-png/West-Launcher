@@ -1,7 +1,7 @@
 //! Masaüstü bildirimleri (Ayarlar → Genel → Masaüstü bildirimleri ile kapatılabilir)
 
 use crate::state::AppState;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 /// Bildirim gönder. `only_when_away`: launcher penceresi öndeyse gösterme (kullanıcı zaten görüyor).
 pub fn send(app: &AppHandle, title: &str, body: &str, only_when_away: bool) {

@@ -3,7 +3,7 @@ use crate::error::{AppError, Result};
 use crate::instance::Instance;
 use crate::invite::{self, InviteInfo};
 use crate::state::AppState;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 /// Arayüze giden olay: davet kodu
 pub const EV_INVITE: &str = "west-invite";

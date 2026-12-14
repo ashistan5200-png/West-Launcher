@@ -5,7 +5,7 @@ use crate::error::{AppError, Result};
 use crate::instance::{Instance, InstanceManager, LoaderKind};
 use crate::secrets::Secrets;
 use crate::state::AppState;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub fn loader_slug(k: LoaderKind) -> Option<String> {
     match k {

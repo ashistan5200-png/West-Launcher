@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 /// instance → yeniden başlatma planı (Some(katılma hedefi) / None: ana menü)

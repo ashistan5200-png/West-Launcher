@@ -1,0 +1,58 @@
+import { Ufuk } from "theme.slint";
+
+// Buzlu cam yüzey (gökyüzünü hafifçe gösterir)
+export component Glass inherits Rectangle {
+    in property <length> r: Ufuk.radius;
+    border-radius: r;
+    background: Ufuk.glass;
+    border-width: 1px;
+    border-color: Ufuk.glass-line;
+    // üst iç ışık çizgisi
+    Rectangle {
+        x: root.r; y: 1px; width: parent.width - 2 * root.r; height: 1px;
+        background: #ffffff12;
+    }
+    @children
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    min-height: 36px;
+    min-width: label.preferred-width + 36px;
+    border-radius: self.height / 2;
+    property <bool> hot: ta.has-hover && root.enabled;
+    background: !enabled ? #ffffff0c
+        : primary ? (hot ? Ufuk.accent-hover : Ufuk.accent)
+        : (hot ? #ffffff26 : #ffffff14);
+    border-width: primary ? 0px : 1px;
+    border-color: Ufuk.glass-line;
+    animate background { duration: Ufuk.quick; }
+    label := Text {
+        text: root.text;
+        color: !enabled ? Ufuk.faint : primary ? Ufuk.on-accent : Ufuk.text;
+        font-size: 14px; font-weight: 700;
+    }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+
+export component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph;
+    in property <bool> active: false;
+    callback clicked();
+    height: 38px;
+    border-radius: 19px;
+    background: active ? #ff8a4c2e : (ta.has-hover ? #ffffff12 : transparent);
+    border-width: active ? 1px : 0px;
+    border-color: #ff8a4c66;
+    animate background { duration: Ufuk.quick; }
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 14px; spacing: 10px; alignment: start;
+        Text { text: root.glyph; color: active ? Ufuk.accent : Ufuk.muted; font-size: 15px; vertical-alignment: center; }
+        Text { text: root.label; color: active ? Ufuk.text : Ufuk.muted; font-size: 14px; font-weight: active ? 700 : 500; vertical-alignment: center; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}

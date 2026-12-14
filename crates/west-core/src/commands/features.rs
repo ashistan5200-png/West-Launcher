@@ -5,7 +5,7 @@ use crate::error::{AppError, Result};
 use crate::features::{self, FpsItem, PerfReport, Precheck, ServerPrepResult, ServerProbe};
 use crate::instance::InstanceManager;
 use crate::state::AppState;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub async fn server_probe(address: String) -> Result<ServerProbe> {
     features::probe(&address).await

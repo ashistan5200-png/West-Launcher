@@ -7,7 +7,7 @@ use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub const EV_MS_LOGIN: &str = "ms-login";
 
@@ -107,7 +107,7 @@ pub async fn ms_login_start(app: AppHandle, state: &AppState) -> Result<microsof
     Ok(code)
 }
 
-pub fn ms_login_cancel(app: AppHandle, state: &AppState) {
+pub fn ms_login_cancel(_app: AppHandle, state: &AppState) {
     if let Some(c) = state.ms_login.lock().take() {
         c.store(true, Ordering::Relaxed);
     }

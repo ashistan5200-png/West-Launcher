@@ -4,7 +4,7 @@ use crate::instance::InstanceManager;
 use crate::java::jvm::{hardware, optimize, recommend_memory, JvmProfile};
 use crate::java::{detect, install, JavaInstall};
 use crate::state::AppState;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub async fn list_java(state: &AppState) -> Result<Vec<JavaInstall>> {
     Ok(detect(&state.paths).await)

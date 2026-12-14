@@ -11,7 +11,7 @@ use crate::state::{AppState, GameSignal, RunningGame, RunningInfo, LOG_TAIL};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Arc;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

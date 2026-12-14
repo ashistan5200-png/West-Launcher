@@ -124,7 +124,7 @@ pub async fn join(state: &AppState, code: &str) -> Result<Instance> {
     if let Some(app) = crate::livemods::app_handle() {
         let id = inst.id.clone();
         crate::host::spawn(async move {
-            use crate::host::{Emitter, Manager};
+            
             let st = app.state::<AppState>();
             let res = crate::livemods::import_set(&st, &id, &packed, false).await;
             let _ = app.emit("pack-ready", serde_json::json!({ "instanceId": id, "error": res.err().map(|e| e.to_string()) }));

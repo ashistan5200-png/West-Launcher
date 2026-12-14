@@ -1,0 +1,18 @@
+[package]
+name = "west-app"
+version = "0.8.2"
+edition = "2021"
+
+[[bin]]
+name = "west-client"
+path = "src/main.rs"
+
+[dependencies]
+west-core = { path = "../west-core" }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+tokio = { version = "1", features = ["full"] }
+chrono = "0.4"
+
+[build-dependencies]
+slint-build = "1.19"

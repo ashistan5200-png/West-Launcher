@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 use tokio::sync::mpsc;
 
 pub const EV_ASHI: &str = "ashi";

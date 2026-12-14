@@ -20,12 +20,12 @@ pub async fn news_asset_diff(state: &AppState, version: String, base: Option<Str
 
 /// Doku PNG'si — ikili yanıt (önizleme ve indirme için)
 pub fn news_texture(state: &AppState, version: String, path: String) -> Result<Vec<u8>> {
-    Ok((news::read_texture(&state.paths, &version, &path)?))
+    Ok(news::read_texture(&state.paths, &version, &path)? )
 }
 
 /// Ses .ogg — ikili yanıt
 pub async fn news_sound(state: &AppState, hash: String) -> Result<Vec<u8>> {
-    Ok((news::read_sound(&state.http, &state.paths, &hash).await?))
+    Ok(news::read_sound(&state.http, &state.paths, &hash).await? )
 }
 
 /// Seçilen dosyayı kullanıcının belirlediği yere kaydeder.

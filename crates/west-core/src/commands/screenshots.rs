@@ -3,7 +3,7 @@ use crate::screenshots::{self, guard, make_thumb, Screenshot};
 use crate::state::AppState;
 use base64::Engine;
 use serde::Serialize;
-use crate::host::{AppHandle, Emitter, Manager};
+use crate::host::AppHandle;
 
 pub const EV_THUMB: &str = "screenshot-thumb";
 pub const EV_TAKEN: &str = "screenshot-taken";
