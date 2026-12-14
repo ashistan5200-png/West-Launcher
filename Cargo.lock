@@ -8133,6 +8133,7 @@ version = "0.8.2"
 dependencies = [
  "chrono",
  "image",
+ "serde_json",
  "slint",
  "slint-build",
  "tokio",

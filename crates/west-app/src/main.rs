@@ -6,6 +6,8 @@ use west_core::paths::Paths;
 
 slint::include_modules!();
 
+mod host;
+
 fn load_items() -> Vec<InstanceItem> {
     let paths = Paths::new(Paths::default_root());
     let list = InstanceManager::new(&paths).list().unwrap_or_default();
@@ -31,10 +33,17 @@ fn load_items() -> Vec<InstanceItem> {
     items
 }
 
-fn setup(app: &App) {
+fn setup(app: &App, host: Option<host::Services>) {
     app.set_instances(ModelRc::new(VecModel::from(load_items())));
     app.set_greeting(SharedString::from("İyi akşamlar"));
-    app.on_play(|id| println!("oyna: {id}"));
+    match host {
+        Some(h) => {
+            h.load_remote();
+            let h2 = h.clone();
+            app.on_play(move |id| h2.play(id.to_string()));
+        }
+        None => app.on_play(|id| println!("oyna: {id}")),
+    }
     app.on_switch_classic(|| {
         // Yan yana kurulu klasik (Tauri) launcher'ı aç, bunu kapat
         let me = std::env::current_exe().unwrap_or_default();
@@ -56,11 +65,12 @@ impl slint::platform::Platform for Headless {
 }
 
 /// `--shot dosya.png [genişlik yükseklik]`: ekran olmadan yazılım çizimiyle ekran görüntüsü al
-fn screenshot(path: &str, w: u32, h: u32) {
+fn screenshot(path: &str, w: u32, h: u32, page: i32) {
     let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Headless(win.clone()))).unwrap();
     let app = App::new().unwrap();
-    setup(&app);
+    setup(&app, None);
+    app.set_page(page);
     app.show().unwrap();
     win.set_size(slint::PhysicalSize::new(w, h));
     let mut buf = vec![Rgb8Pixel::default(); (w * h) as usize];
@@ -77,10 +87,14 @@ fn main() {
         let path = args.get(i + 1).cloned().unwrap_or_else(|| "shot.png".into());
         let w = args.get(i + 2).and_then(|v| v.parse().ok()).unwrap_or(1600);
         let h = args.get(i + 3).and_then(|v| v.parse().ok()).unwrap_or(1000);
-        screenshot(&path, w, h);
+        let page = args.iter().position(|a| a == "--page").and_then(|j| args.get(j + 1)).and_then(|v| v.parse().ok()).unwrap_or(0);
+        screenshot(&path, w, h, page);
         return;
     }
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio başlatılamadı");
+    west_core::host::set_runtime(rt.handle().clone());
     let app = App::new().unwrap();
-    setup(&app);
+    let services = host::Services::start(app.as_weak(), rt.handle().clone());
+    setup(&app, Some(services));
     app.run().unwrap();
 }

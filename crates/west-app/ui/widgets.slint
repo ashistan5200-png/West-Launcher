@@ -22,6 +22,8 @@ export component Pill inherits Rectangle {
     callback clicked();
     min-height: 36px;
     min-width: label.preferred-width + 36px;
+    max-width: label.preferred-width + 36px;
+    horizontal-stretch: 0;
     border-radius: self.height / 2;
     property <bool> hot: ta.has-hover && root.enabled;
     background: !enabled ? #ffffff0c

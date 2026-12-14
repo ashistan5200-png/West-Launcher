@@ -1,0 +1,74 @@
+import { Ufuk } from "theme.slint";
+import { Glass, Pill } from "widgets.slint";
+
+export struct InstanceItem { id: string, name: string, detail: string, played: string }
+export struct ServerItem { name: string, address: string, desc: string, tags: string }
+export struct NewsItem { title: string, version: string, date: string, kind: string, summary: string }
+
+export component PageTitle inherits VerticalLayout {
+    in property <string> title;
+    in property <string> sub;
+    spacing: 4px;
+    Text { text: root.title; color: Ufuk.text; font-size: 34px; font-weight: 800; }
+    if root.sub != "" : Text { text: root.sub; color: Ufuk.muted; font-size: 14px; }
+}
+
+component Row inherits Glass {
+    in property <string> title;
+    in property <string> detail;
+    in property <string> trailing;
+    in property <string> note;
+    height: note == "" ? 64px : 92px;
+    HorizontalLayout {
+        padding: 18px; spacing: 16px;
+        VerticalLayout {
+            alignment: center; spacing: 3px;
+            Text { text: root.title; color: Ufuk.text; font-size: 16px; font-weight: 700; overflow: elide; }
+            Text { text: root.detail; color: Ufuk.muted; font-size: 13px; overflow: elide; }
+            if root.note != "" : Text { text: root.note; color: Ufuk.faint; font-size: 12px; overflow: elide; wrap: word-wrap; }
+        }
+        Text { text: root.trailing; color: Ufuk.faint; font-size: 12px; vertical-alignment: center; horizontal-alignment: right; }
+        @children
+    }
+}
+
+export component LibraryPage inherits VerticalLayout {
+    in property <[InstanceItem]> instances;
+    callback play(string);
+    spacing: 14px;
+    PageTitle { title: "Kütüphane"; sub: root.instances.length + " paket"; }
+    for inst in root.instances : Row {
+        title: inst.name; detail: inst.detail; trailing: inst.played;
+        Pill { text: "▶  Oyna"; primary: true; clicked => { root.play(inst.id); } }
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+export component ServersPage inherits VerticalLayout {
+    in property <[ServerItem]> servers;
+    spacing: 14px;
+    PageTitle { title: "Sunucular"; sub: "Topluluğun sevdiği sunucular"; }
+    if root.servers.length == 0 : Text { text: "Sunucular yükleniyor…"; color: Ufuk.muted; font-size: 14px; }
+    for s in root.servers : Row {
+        title: s.name; detail: s.address; note: s.desc; trailing: s.tags;
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+export component NewsPage inherits VerticalLayout {
+    in property <[NewsItem]> news;
+    spacing: 14px;
+    PageTitle { title: "Haberler"; sub: "Minecraft sürüm notları"; }
+    if root.news.length == 0 : Text { text: "Haberler yükleniyor…"; color: Ufuk.muted; font-size: 14px; }
+    for n in root.news : Row {
+        title: n.title; detail: n.version + "  ·  " + n.date; note: n.summary; trailing: n.kind;
+    }
+    Rectangle { vertical-stretch: 1; }
+}
+
+export component SoonPage inherits VerticalLayout {
+    in property <string> title;
+    spacing: 14px;
+    PageTitle { title: root.title; sub: "Bu sayfa Rust sürümüne henüz taşınmadı. Klasik sürümde çalışmaya devam ediyor."; }
+    Rectangle { vertical-stretch: 1; }
+}

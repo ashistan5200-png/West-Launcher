@@ -13,6 +13,7 @@ slint = { version = "1.19", default-features = false, features = ["std", "compat
 image = { version = "0.25", default-features = false, features = ["png"] }
 tokio = { version = "1", features = ["full"] }
 chrono = "0.4"
+serde_json = "1"
 
 [build-dependencies]
 slint-build = "1.19"
