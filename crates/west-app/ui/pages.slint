@@ -1,5 +1,5 @@
 import { Ufuk } from "theme.slint";
-import { Glass, Pill, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover } from "widgets.slint";
+import { Glass, Pill, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SegItem, SmallBtn } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
 
 export struct InstanceItem {
@@ -8,8 +8,9 @@ export struct InstanceItem {
     sky-a: color, sky-b: color, sun: float, initial: string, group: string, detail: string, played: string,
 }
 export struct ChipItem { key: string, label: string, count: int }
-export struct ServerItem { name: string, address: string, desc: string, tags: string }
-export struct NewsItem { title: string, version: string, date: string, kind: string, summary: string }
+export struct ServerItem { name: string, address: string, desc: string, flag: bool, state: int, online: string, ping: string, tone: int, version: string, letter: string }
+export struct NewsItem { title: string, version: string, date: string, kind: string, release: bool, summary: string, sky-a: color, sky-b: color }
+export struct ModItem { title: string, version: string, meta: string, letter: string }
 
 export component PageTitle inherits VerticalLayout {
     in property <string> title;
@@ -40,24 +41,159 @@ component Row inherits Glass {
 
 export component ServersPage inherits VerticalLayout {
     in property <[ServerItem]> servers;
-    spacing: 14px;
-    PageTitle { title: "Sunucular"; sub: "Topluluğun sevdiği sunucular"; }
-    if root.servers.length == 0 : Text { text: "Sunucular yükleniyor…"; color: Ufuk.muted; font-size: 14px; }
-    for s in root.servers : Row {
-        title: s.name; detail: s.address; note: s.desc; trailing: s.tags;
+    in property <[SegItem]> regions;
+    in-out property <string> query;
+    in-out property <string> region: "all";
+    in property <bool> loading: false;
+    callback changed();
+    callback refresh();
+    callback join(string);
+    callback copy(string);
+    spacing: 18px;
+    PageHead {
+        title: "Sunucular";
+        sub: "Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.";
+        SmallBtn { text: "⟳  Yenile"; clicked => { root.refresh(); } }
+        SmallBtn { text: "＋  Adresle bağlan"; primary: true; }
     }
-    Rectangle { vertical-stretch: 1; }
+    HorizontalLayout {
+        spacing: 12px;
+        SearchBox { width: 320px; placeholder: "Sunucu, adres ya da tür ara"; text <=> root.query; edited => { root.changed(); } }
+        SegBar { items: root.regions; value <=> root.region; changed => { root.changed(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        Rectangle {
+            x: 0; y: 0;
+            property <length> gap: 14px;
+            property <int> cols: max(1, floor((self.width + gap) / (290px + gap)));
+            property <length> cw: (self.width - (cols - 1) * gap) / cols;
+            height: ceil(root.servers.length / cols) * (206px + gap);
+            for s[i] in root.servers : Rectangle {
+                x: mod(i, parent.cols) * (parent.cw + parent.gap);
+                y: floor(i / parent.cols) * (206px + parent.gap);
+                width: parent.cw; height: 206px; border-radius: 22px;
+                background: ca.has-hover ? #19163aeb : #19163aa8;
+                border-width: 1px; border-color: ca.has-hover ? #ffffff33 : #ffffff17;
+                opacity: s.state == 2 ? 0.65 : 1.0;
+                animate background { duration: Ufuk.quick; }
+                ca := TouchArea { }
+                // üst: simge, ad, adres, TR rozeti
+                Rectangle {
+                    x: 18px; y: 18px; width: 48px; height: 48px; border-radius: 14px; background: #ffffff12;
+                    Text { text: s.letter; color: Ufuk.muted; font-family: Ufuk.display; font-size: 20px; font-weight: 800; }
+                }
+                Text { x: 78px; y: 22px; width: parent.width - 78px - 60px; text: s.name; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 78px; y: 44px; width: parent.width - 78px - 18px; text: s.address; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+                if s.flag : Rectangle {
+                    x: parent.width - 18px - 30px; y: 22px; width: 30px; height: 22px; border-radius: 11px; background: #ff8a4c2e;
+                    Text { text: "TR"; color: Ufuk.accent; font-size: 10.5px; font-weight: 800; }
+                }
+                Text { x: 18px; y: 78px; width: parent.width - 36px; height: 38px; text: s.desc; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; overflow: elide; }
+                // meta
+                if s.state == 1 : HorizontalLayout {
+                    x: 18px; y: 118px; height: 18px; spacing: 14px; alignment: start;
+                    Text { text: "👥 " + s.online; color: Ufuk.muted; font-size: 12.5px; }
+                    Text { text: "◉ " + s.ping; color: s.tone == 0 ? Ufuk.success : s.tone == 1 ? Ufuk.warn : Ufuk.danger; font-size: 12.5px; }
+                    Text { text: s.version; color: Ufuk.muted; font-size: 12.5px; }
+                }
+                if s.state == 0 : Text { x: 18px; y: 118px; text: "Yoklanıyor…"; color: Ufuk.faint; font-size: 12.5px; }
+                if s.state == 2 : Text { x: 18px; y: 118px; text: "Ulaşılamıyor"; color: Ufuk.danger; font-size: 12.5px; }
+                // eylemler
+                Rectangle {
+                    x: 18px; y: 206px - 18px - 40px; width: parent.width - 36px - 48px; height: 40px; border-radius: 20px;
+                    background: ja.has-hover ? Ufuk.accent : #ff8a4c29; border-width: 1px; border-color: #ff8a4c66;
+                    animate background { duration: Ufuk.quick; }
+                    Text { text: "▶  Hazırla ve oyna"; color: ja.has-hover ? Ufuk.on-accent : Ufuk.accent; font-size: 13px; font-weight: 700; }
+                    ja := TouchArea { mouse-cursor: pointer; clicked => { root.join(s.address); } }
+                }
+                Rectangle {
+                    x: parent.width - 18px - 40px; y: 206px - 18px - 40px; width: 40px; height: 40px; border-radius: 20px;
+                    background: cp.has-hover ? #ffffff26 : #ffffff12;
+                    Text { text: "⧉"; color: Ufuk.text; font-size: 15px; }
+                    cp := TouchArea { mouse-cursor: pointer; clicked => { root.copy(s.address); } }
+                }
+            }
+        }
+    }
 }
 
 export component NewsPage inherits VerticalLayout {
     in property <[NewsItem]> news;
-    spacing: 14px;
-    PageTitle { title: "Haberler"; sub: "Minecraft sürüm notları"; }
-    if root.news.length == 0 : Text { text: "Haberler yükleniyor…"; color: Ufuk.muted; font-size: 14px; }
-    for n in root.news : Row {
-        title: n.title; detail: n.version + "  ·  " + n.date; note: n.summary; trailing: n.kind;
+    in property <[ModItem]> mods;
+    in property <[SegItem]> filters;
+    in-out property <string> tab: "minecraft";
+    in-out property <string> filter: "all";
+    in property <bool> loading: true;
+    callback changed();
+    spacing: 18px;
+    PageHead { title: "Haberler"; sub: "Minecraft sürüm notları, kurduğun modların güncellemeleri ve yeni içerikler"; }
+    HorizontalLayout {
+        spacing: 6px; alignment: start; height: 38px;
+        for t in [{ k: "minecraft", l: "Minecraft" }, { k: "mods", l: "Mod güncellemeleri" }, { k: "assets", l: "Yeni bloklar ve sesler" }] : Rectangle {
+            width: tl.preferred-width + 32px; border-radius: 19px;
+            background: root.tab == t.k ? #ff8a4c2e : (ta.has-hover ? #ffffff12 : transparent);
+            border-width: root.tab == t.k ? 1px : 0px; border-color: #ff8a4c66;
+            tl := Text { text: t.l; color: root.tab == t.k ? Ufuk.text : Ufuk.muted; font-size: 13.5px; font-weight: 700; }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.tab = t.k; } }
+        }
     }
-    Rectangle { vertical-stretch: 1; }
+    if root.tab == "minecraft" : HorizontalLayout {
+        height: 36px; alignment: start;
+        SegBar { items: root.filters; value <=> root.filter; changed => { root.changed(); } }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        if root.tab == "minecraft" : Rectangle {
+            x: 0; y: 0;
+            property <length> gap: 16px;
+            property <int> cols: max(1, floor((self.width + gap) / (300px + gap)));
+            property <length> cw: (self.width - (cols - 1) * gap) / cols;
+            height: ceil(root.news.length / cols) * (284px + gap) + 40px;
+            if root.news.length == 0 : Text { x: 0; y: 0; text: root.loading ? "Yükleniyor…" : "Sürüm notları şu an alınamadı. İnternet bağlantını kontrol et."; color: Ufuk.muted; font-size: 14px; }
+            for n[i] in root.news : Rectangle {
+                x: mod(i, parent.cols) * (parent.cw + parent.gap);
+                y: floor(i / parent.cols) * (284px + parent.gap);
+                width: parent.cw; height: 284px; border-radius: 22px; clip: true;
+                background: ca.has-hover ? #19163aeb : #19163aa8;
+                border-width: 1px; border-color: ca.has-hover ? #ff8a4c66 : #ffffff17;
+                animate background { duration: Ufuk.quick; }
+                Cover { y: 0; height: 130px; sky-a: n.sky-a; sky-b: n.sky-b; sun: 0.7; Rectangle { background: @linear-gradient(0deg, #19163af2 0%, #19163a00 70%); } }
+                Rectangle {
+                    x: 16px; y: 142px; height: 24px; width: kt.preferred-width + 20px; border-radius: 12px;
+                    background: n.release ? #ff8a4c2e : #ffffff14;
+                    kt := Text { text: n.release ? "Tam sürüm" : "Snapshot"; color: n.release ? Ufuk.accent : Ufuk.muted; font-size: 11px; font-weight: 800; }
+                }
+                Text { x: parent.width - 16px - self.width; y: 145px; text: n.date; color: Ufuk.faint; font-size: 12px; }
+                Text { x: 16px; y: 176px; width: parent.width - 32px; height: 22px; text: n.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 16px; y: 202px; width: parent.width - 32px; height: 66px; text: n.summary; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; overflow: elide; }
+                ca := TouchArea { mouse-cursor: pointer; }
+            }
+        }
+        if root.tab == "mods" : VerticalLayout {
+            x: 0; y: 0; spacing: 10px;
+            Text { text: "Modrinth'te en çok indirilen 40 modun en son yayınlanan sürümleri, yeniden eskiye."; color: Ufuk.faint; font-size: 12px; }
+            if root.mods.length == 0 : Text { text: "Yükleniyor…"; color: Ufuk.muted; font-size: 14px; }
+            for m in root.mods : Glass {
+                height: 72px;
+                HorizontalLayout {
+                    padding: 14px; spacing: 14px;
+                    Rectangle { width: 44px; border-radius: 13px; background: #ffffff12; Text { text: m.letter; color: Ufuk.muted; font-family: Ufuk.display; font-size: 18px; font-weight: 800; } }
+                    VerticalLayout {
+                        alignment: center; spacing: 2px;
+                        HorizontalLayout {
+                            spacing: 8px; alignment: start;
+                            Text { text: m.title; color: Ufuk.text; font-size: 14.5px; font-weight: 700; }
+                            Rectangle { height: 20px; width: vt.preferred-width + 14px; border-radius: 10px; background: #ffffff1a; vt := Text { text: m.version; color: Ufuk.muted; font-size: 11px; font-weight: 700; } }
+                        }
+                        Text { text: m.meta; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+                    }
+                }
+            }
+        }
+        if root.tab == "assets" : Text { x: 0; y: 0; text: "Bu sekme Rust sürümüne henüz taşınmadı; klasik sürümde çalışıyor."; color: Ufuk.muted; font-size: 14px; }
+    }
 }
 
 export component SoonPage inherits VerticalLayout {

@@ -8,6 +8,8 @@ slint::include_modules!();
 
 mod data;
 mod host;
+mod news;
+mod servers;
 
 thread_local! {
     static ALL: std::cell::RefCell<Vec<data::Entry>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -39,14 +41,38 @@ fn setup(app: &App, host: Option<host::Services>) {
             refresh_library(&a);
         }
     });
+    let weak = app.as_weak();
+    app.on_srv_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            servers::push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_news_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            news::push(&a);
+        }
+    });
+    app.on_srv_copy(|addr| println!("kopyalandı: {addr}"));
+    app.on_srv_join(|addr| println!("katıl: {addr}"));
     app.set_greeting(SharedString::from("İyi akşamlar"));
     match host {
         Some(h) => {
             h.load_remote();
+            let h3 = h.clone();
+            app.on_srv_refresh(move || h3.spawn_servers());
             let h2 = h.clone();
             app.on_play(move |id| h2.play(id.to_string()));
         }
-        None => app.on_play(|id| println!("oyna: {id}")),
+        None => {
+            app.on_play(|id| println!("oyna: {id}"));
+            app.on_srv_refresh(|| {});
+            // Önizleme: örnek sunucular
+            *servers::ROWS.lock().unwrap() = servers::demo();
+            servers::push(app);
+            *news::NOTES.lock().unwrap() = news::demo();
+            news::push(app);
+        }
     }
     app.on_switch_classic(|| {
         // Yan yana kurulu klasik (Tauri) launcher'ı aç, bunu kapat

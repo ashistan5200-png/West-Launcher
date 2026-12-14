@@ -88,26 +88,75 @@ impl Services {
         Self { state, app, rt, ui }
     }
 
-    /// Sunucu ve haber listelerini arka planda yükle
+    /// Sunucu listesini yükle, her sunucuyu (en fazla 4 eşzamanlı) yokla; haberleri getir
     pub fn load_remote(&self) {
         let (state, ui) = (self.state, self.ui.clone());
+        self.spawn_servers();
         let ui2 = ui.clone();
         self.rt.spawn(async move {
-            let list = west_core::features::server_list(&state.http).await;
-            let items: Vec<crate::ServerItem> = list
-                .into_iter()
-                .filter(|s| s.java != Some(false))
-                .map(|s| crate::ServerItem { name: s.name.into(), address: s.address.into(), desc: s.desc.into(), tags: s.tags.join(" · ").into() })
-                .collect();
-            let _ = ui.upgrade_in_event_loop(move |a| a.set_servers(slint::ModelRc::new(slint::VecModel::from(items))));
+            if let Ok(notes) = west_core::news::patch_notes(&state.http, &state.paths, 40).await {
+                *crate::news::NOTES.lock().unwrap() = notes
+                    .into_iter()
+                    .map(|n| crate::news::Note { title: n.title, version: n.version, date: n.date, release: n.kind == "release", summary: n.summary })
+                    .collect();
+                let _ = ui2.upgrade_in_event_loop(|a| crate::news::push(&a));
+            }
         });
         self.rt.spawn(async move {
-            if let Ok(notes) = west_core::news::patch_notes(&state.http, &state.paths, 20).await {
-                let items: Vec<crate::NewsItem> = notes
-                    .into_iter()
-                    .map(|n| crate::NewsItem { title: n.title.into(), version: n.version.into(), date: n.date.chars().take(10).collect::<String>().into(), kind: n.kind.into(), summary: n.summary.into() })
-                    .collect();
-                let _ = ui2.upgrade_in_event_loop(move |a| a.set_news(slint::ModelRc::new(slint::VecModel::from(items))));
+            if let Ok(list) = west_core::news::mod_updates(&state.http, 40).await {
+                let items = crate::news::mod_items(list);
+                let _ = ui.upgrade_in_event_loop(move |a| a.set_mods(slint::ModelRc::new(slint::VecModel::from(items))));
+            }
+        });
+    }
+
+    pub fn spawn_servers(&self) {
+        let (state, ui) = (self.state, self.ui.clone());
+        self.rt.spawn(async move {
+            let list = west_core::features::server_list(&state.http).await;
+            let rows: Vec<crate::servers::Row> = list
+                .into_iter()
+                .filter(|s| s.java != Some(false))
+                .map(|s| crate::servers::Row { name: s.name, address: s.address, desc: s.desc, region: s.region, tags: s.tags.join(" "), ..Default::default() })
+                .collect();
+            *crate::servers::ROWS.lock().unwrap() = rows.clone();
+            let u = ui.clone();
+            let _ = u.upgrade_in_event_loop(|a| crate::servers::push(&a));
+            let next = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let rows = std::sync::Arc::new(rows);
+            let mut workers = Vec::new();
+            for _ in 0..4 {
+                let (next, rows, ui) = (next.clone(), rows.clone(), ui.clone());
+                workers.push(tokio::spawn(async move {
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if i >= rows.len() {
+                            break;
+                        }
+                        let addr = rows[i].address.clone();
+                        let res = west_core::features::probe(&addr).await;
+                        {
+                            let mut g = crate::servers::ROWS.lock().unwrap();
+                            if let Some(r) = g.iter_mut().find(|r| r.address == addr) {
+                                match &res {
+                                    Ok(p) => {
+                                        r.state = 1;
+                                        r.online = p.online;
+                                        r.max = p.max;
+                                        r.ping = p.ping_ms;
+                                        r.version = p.mc_version.clone().unwrap_or_else(|| p.version_name.clone());
+                                        r.motd = p.motd.clone();
+                                    }
+                                    Err(_) => r.state = 2,
+                                }
+                            }
+                        }
+                        let _ = ui.upgrade_in_event_loop(|a| crate::servers::push(&a));
+                    }
+                }));
+            }
+            for w in workers {
+                let _ = w.await;
             }
         });
     }

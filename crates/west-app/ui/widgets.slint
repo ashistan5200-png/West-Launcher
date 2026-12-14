@@ -166,3 +166,56 @@ export component Cover inherits Rectangle {
     Rectangle { y: parent.height * 0.74; height: parent.height * 0.3; background: #0a0924cc; }
     @children
 }
+
+export struct SegItem { key: string, label: string, count: int }
+
+export component PageHead inherits HorizontalLayout {
+    in property <string> eyebrow;
+    in property <string> title;
+    in property <string> sub;
+    spacing: 18px;
+    VerticalLayout {
+        alignment: end; spacing: 6px;
+        if root.eyebrow != "" : Eyebrow { text: root.eyebrow; }
+        H1 { text: root.title; }
+        if root.sub != "" : Text { text: root.sub; color: Ufuk.muted; font-size: 14px; wrap: word-wrap; max-width: 620px; }
+    }
+    Rectangle { horizontal-stretch: 1; }
+    HorizontalLayout { alignment: end; spacing: 10px; @children }
+}
+
+// Pill segment: ux-seg
+export component SegBar inherits Rectangle {
+    in property <[SegItem]> items;
+    in-out property <string> value;
+    callback changed();
+    height: 36px; border-radius: 18px;
+    background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+    width: lay.preferred-width + 6px;
+    lay := HorizontalLayout {
+        padding: 3px; spacing: 2px;
+        for it in root.items : Rectangle {
+            width: tl.preferred-width + 24px; border-radius: 15px;
+            background: root.value == it.key ? Ufuk.accent : (ta.has-hover ? #ffffff12 : transparent);
+            animate background { duration: Ufuk.quick; }
+            tl := Text {
+                text: it.count >= 0 ? it.label + "  " + it.count : it.label;
+                color: root.value == it.key ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700;
+            }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.value = it.key; root.changed(); } }
+        }
+    }
+}
+
+export component SmallBtn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    callback clicked();
+    height: 36px;
+    width: l.preferred-width + 28px;
+    border-radius: 18px;
+    background: primary ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent) : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: primary ? 0px : 1px; border-color: Ufuk.line;
+    l := Text { text: root.text; color: primary ? Ufuk.on-accent : Ufuk.text; font-size: 13px; font-weight: 700; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
