@@ -11,6 +11,8 @@ export struct ChipItem { key: string, label: string, count: int }
 export struct ServerItem { name: string, address: string, desc: string, flag: bool, state: int, online: string, ping: string, tone: int, version: string, letter: string }
 export struct NewsItem { title: string, version: string, date: string, kind: string, release: bool, summary: string, sky-a: color, sky-b: color }
 export struct SkinItem { id: string, name: string, slim: bool, favorite: bool, head: image, front: image, back: image }
+export struct ShotItem { path: string, file: string, meta: string, edited: bool, thumb: image }
+export struct ShotGroup { day: string, count: int, items: [ShotItem] }
 export struct ModItem { title: string, version: string, meta: string, letter: string }
 
 export component PageTitle inherits VerticalLayout {
@@ -331,6 +333,84 @@ export component SkinsPage inherits VerticalLayout {
                 Text { x: 10px; y: 132px; width: parent.width - 20px; text: sk.name; color: Ufuk.text; font-size: 13.5px; font-weight: 700; horizontal-alignment: center; overflow: elide; }
                 Text { x: 10px; y: 154px; width: parent.width - 20px; text: (sk.favorite ? "★ " : "") + (sk.slim ? "İnce kol" : "Klasik kol"); color: Ufuk.faint; font-size: 11.5px; horizontal-alignment: center; }
                 sa := TouchArea { mouse-cursor: pointer; clicked => { root.select(sk.id); } }
+            }
+        }
+    }
+}
+
+export component GalleryPage inherits VerticalLayout {
+    in property <[ShotGroup]> groups;
+    in property <int> total;
+    in property <int> all;
+    in-out property <string> query;
+    in-out property <bool> list-mode: false;
+    callback changed();
+    callback refresh();
+    callback open-folder();
+    spacing: 18px;
+    PageHead {
+        title: "Galeri";
+        sub: root.all == 0 ? "Oyunda F2 ile çektiğin ekran görüntüleri" : root.all + " ekran görüntüsü";
+        SmallBtn { text: "▤  Klasörü aç"; clicked => { root.open-folder(); } }
+        SmallBtn { text: "⟳"; clicked => { root.refresh(); } }
+    }
+    HorizontalLayout {
+        spacing: 12px; height: 42px;
+        SearchBox { width: 340px; placeholder: "Dosya adı veya instance ara"; text <=> root.query; edited => { root.changed(); } }
+        Rectangle { horizontal-stretch: 1; }
+        Seg2 { value: root.list-mode ? 1 : 0; changed(v) => { root.list-mode = v == 1; } }
+    }
+    if root.total == 0 : Glass {
+        height: 180px;
+        VerticalLayout {
+            alignment: center; spacing: 6px;
+            Text { text: root.query == "" ? "Henüz ekran görüntüsü yok" : "Eşleşen görüntü yok"; color: Ufuk.text; font-size: 16px; font-weight: 700; horizontal-alignment: center; }
+            if root.query == "" : Text { text: "Oyunda F2'ye bas; yeni görüntüler burada kendiliğinden belirir."; color: Ufuk.muted; font-size: 13px; horizontal-alignment: center; }
+        }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 18px; alignment: start;
+            for g in root.groups : VerticalLayout {
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 8px; height: 24px;
+                    Text { text: g.day; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; vertical-alignment: center; }
+                    Text { text: g.count; color: Ufuk.faint; font-size: 12px; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Rectangle {
+                    property <length> gap: 14px;
+                    property <length> ch: root.list-mode ? 76px : 210px;
+                    property <int> cols: root.list-mode ? 1 : max(1, floor((self.width + gap) / (260px + gap)));
+                    property <length> cw: (self.width - (cols - 1) * gap) / cols;
+                    height: ceil(g.items.length / cols) * (ch + gap) - gap;
+                    for s[i] in g.items : Rectangle {
+                        x: mod(i, parent.cols) * (parent.cw + parent.gap);
+                        y: floor(i / parent.cols) * (parent.ch + parent.gap);
+                        width: parent.cw; height: parent.ch; border-radius: 16px; clip: true;
+                        background: #19163aa8; border-width: 1px; border-color: sa.has-hover ? #ff8a4c80 : Ufuk.line;
+                        animate border-color { duration: Ufuk.quick; }
+                        Image {
+                            source: s.thumb; image-fit: cover;
+                            x: 0; y: 0; width: root.list-mode ? 120px : parent.width; height: root.list-mode ? parent.height : 150px;
+                        }
+                        if s.edited : Rectangle {
+                            x: 8px; y: 8px; width: 78px; height: 20px; border-radius: 10px; background: #08081ab3;
+                            Text { text: "Düzenlendi"; color: Ufuk.accent; font-size: 10.5px; font-weight: 700; }
+                        }
+                        Text {
+                            x: root.list-mode ? 134px : 12px; y: root.list-mode ? 16px : 158px; width: parent.width - self.x - 12px;
+                            text: s.file; color: Ufuk.text; font-size: 13px; font-weight: 700; overflow: elide;
+                        }
+                        Text {
+                            x: root.list-mode ? 134px : 12px; y: root.list-mode ? 40px : 180px; width: parent.width - self.x - 12px;
+                            text: s.meta; color: Ufuk.faint; font-size: 11.5px; overflow: elide;
+                        }
+                        sa := TouchArea { mouse-cursor: pointer; }
+                    }
+                }
             }
         }
     }

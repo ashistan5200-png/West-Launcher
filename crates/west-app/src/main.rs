@@ -9,6 +9,7 @@ slint::include_modules!();
 mod data;
 mod host;
 mod news;
+mod gallery;
 mod servers;
 mod skins;
 
@@ -54,6 +55,18 @@ fn setup(app: &App, host: Option<host::Services>) {
             news::push(&a);
         }
     });
+    let weak = app.as_weak();
+    app.on_gal_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            gallery::push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_gal_refresh(move || gallery::refresh(weak.clone()));
+    app.on_gal_open_folder(gallery::open_folder);
+    if host.is_some() {
+        gallery::refresh(app.as_weak());
+    }
     let weak = app.as_weak();
     app.on_skin_changed(move || {
         if let Some(a) = weak.upgrade() {
@@ -115,6 +128,8 @@ fn setup(app: &App, host: Option<host::Services>) {
             servers::push(app);
             *news::NOTES.lock().unwrap() = news::demo();
             news::push(app);
+            *gallery::SHOTS.lock().unwrap() = gallery::demo();
+            gallery::push(app);
             *skins::SKINS.lock().unwrap() = skins::demo();
             skins::push(app);
         }
