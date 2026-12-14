@@ -88,6 +88,14 @@ impl Services {
         Self { state, app, rt, ui }
     }
 
+    pub fn settings(&self) -> west_core::settings::Settings {
+        west_core::commands::settings::get_settings(self.state)
+    }
+
+    pub fn save_settings(&self, s: west_core::settings::Settings) {
+        let _ = west_core::commands::settings::save_settings(self.state, s);
+    }
+
     /// Sunucu listesini yükle, her sunucuyu (en fazla 4 eşzamanlı) yokla; haberleri getir
     pub fn load_remote(&self) {
         let (state, ui) = (self.state, self.ui.clone());

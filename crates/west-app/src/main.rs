@@ -11,6 +11,7 @@ mod host;
 mod news;
 mod gallery;
 mod servers;
+mod settings;
 mod skins;
 
 thread_local! {
@@ -66,6 +67,33 @@ fn setup(app: &App, host: Option<host::Services>) {
     app.on_gal_open_folder(gallery::open_folder);
     if host.is_some() {
         gallery::refresh(app.as_weak());
+    }
+    let svc = host.clone();
+    let cur = move || svc.as_ref().map(|h| h.settings()).unwrap_or_default();
+    settings::push(app, &cur());
+    {
+        let (weak, svc) = (app.as_weak(), host.clone());
+        let mutate = move |key: String, val: Option<String>, d: i32| {
+            let Some(a) = weak.upgrade() else { return };
+            let mut s = svc.as_ref().map(|h| h.settings()).unwrap_or_default();
+            settings::apply(&mut s, &key, val.as_deref(), d);
+            if let Some(h) = &svc {
+                h.save_settings(s.clone());
+            }
+            settings::push(&a, &s);
+        };
+        let m = mutate.clone();
+        app.on_set_toggle(move |k| m(k.to_string(), None, 0));
+        let m = mutate.clone();
+        app.on_set_choose(move |k, v| m(k.to_string(), Some(v.to_string()), 0));
+        let m = mutate;
+        app.on_set_step(move |k, d| m(k.to_string(), None, d));
+        let (weak, svc) = (app.as_weak(), host.clone());
+        app.on_set_tab_changed(move || {
+            if let Some(a) = weak.upgrade() {
+                settings::push(&a, &svc.as_ref().map(|h| h.settings()).unwrap_or_default());
+            }
+        });
     }
     let weak = app.as_weak();
     app.on_skin_changed(move || {

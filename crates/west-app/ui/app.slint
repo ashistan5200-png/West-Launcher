@@ -6,8 +6,8 @@ import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SegItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, SegItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -48,6 +48,13 @@ export component App inherits Window {
     callback srv-copy(string);
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
+    in property <[SetGroup]> set-groups;
+    in property <[SegItem]> set-tabs;
+    in-out property <string> set-tab: "general";
+    callback set-tab-changed();
+    callback set-toggle(string);
+    callback set-choose(string, string);
+    callback set-step(string, int);
     in property <[ShotGroup]> gal-groups;
     in property <int> gal-total;
     in property <int> gal-all;
@@ -118,6 +125,7 @@ export component App inherits Window {
         }
 
         Rectangle {
+            horizontal-stretch: 1;
             VerticalLayout {
                 padding-top: 6px;
                 if root.page == 0 : VerticalLayout {
@@ -170,19 +178,23 @@ export component App inherits Window {
                 }
                 if root.page == 6 : NewsPage { news: root.news; mods: root.mods; filters: root.news-filters; tab <=> root.news-tab; filter <=> root.news-filter; changed => { root.news-changed(); } }
                 if root.page == 2 : SoonPage { title: "Keşfet"; }
-                if root.page == 4 : SkinsPage {
+                if root.page == 4 : Rectangle { SkinsPage { x: 0; y: 0; width: parent.width; height: parent.height;
                     items: root.skin-items; filters: root.skin-filters; sub: root.skin-sub; preview: root.skin-preview; has: root.skin-has;
                     name: root.skin-name; slim: root.skin-slim; fav: root.skin-fav;
                     selected <=> root.skin-selected; query <=> root.skin-query; filter <=> root.skin-filter; back <=> root.skin-back;
                     changed => { root.skin-changed(); } select(id) => { root.skin-select(id); }
                     toggle-fav => { root.skin-toggle-fav(); } set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); }
-                }
+                } }
                 if root.page == 5 : GalleryPage {
                     groups: root.gal-groups; total: root.gal-total; all: root.gal-all;
                     query <=> root.gal-query; list-mode <=> root.gal-list;
                     changed => { root.gal-changed(); } refresh => { root.gal-refresh(); } open-folder => { root.gal-open-folder(); }
                 }
-                if root.page == 7 : SoonPage { title: "Ayarlar"; }
+                if root.page == 7 : Rectangle { SettingsPage { x: 0; y: 0; width: parent.width; height: parent.height;
+                    groups: root.set-groups; tabs: root.set-tabs; tab <=> root.set-tab;
+                    tab-changed => { root.set-tab-changed(); } toggle(k) => { root.set-toggle(k); }
+                    choose(k, v) => { root.set-choose(k, v); } step(k, d) => { root.set-step(k, d); }
+                } }
             }
         }
     }

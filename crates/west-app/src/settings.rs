@@ -1,0 +1,146 @@
+//! Ayarlar sayfası: sekmeler, gruplar, anahtarlar; değişiklik anında diske yazılır
+
+use crate::{App, SegItem, SetGroup, SetRow};
+use slint::{ModelRc, VecModel};
+use west_core::settings::Settings;
+
+fn seg(k: &str, l: &str) -> SegItem {
+    SegItem { key: k.into(), label: l.into(), count: -1 }
+}
+
+fn toggle(key: &str, title: &str, desc: &str, on: bool) -> SetRow {
+    SetRow { key: key.into(), title: title.into(), desc: desc.into(), kind: 0, on, value: "".into(), opts: ModelRc::default() }
+}
+
+fn choice(key: &str, title: &str, desc: &str, value: &str, opts: &[(&str, &str)]) -> SetRow {
+    let o: Vec<SegItem> = opts.iter().map(|(k, l)| seg(k, l)).collect();
+    SetRow { key: key.into(), title: title.into(), desc: desc.into(), kind: 1, on: false, value: value.into(), opts: ModelRc::new(VecModel::from(o)) }
+}
+
+fn step(key: &str, title: &str, desc: &str, value: String) -> SetRow {
+    SetRow { key: key.into(), title: title.into(), desc: desc.into(), kind: 2, on: false, value: value.into(), opts: ModelRc::default() }
+}
+
+fn info(title: &str, desc: &str) -> SetRow {
+    SetRow { key: "".into(), title: title.into(), desc: desc.into(), kind: 3, on: false, value: "".into(), opts: ModelRc::default() }
+}
+
+fn group(title: &str, rows: Vec<SetRow>) -> SetGroup {
+    let h = rows.len() as f32 * 68.0 + if title.is_empty() { 0.0 } else { 30.0 };
+    SetGroup { title: title.into(), rows: ModelRc::new(VecModel::from(rows)), y: 0.0, h }
+}
+
+pub fn tabs() -> Vec<SegItem> {
+    vec![seg("general", "Genel"), seg("game", "Oyun"), seg("perf", "Performans"), seg("about", "Hakkında")]
+}
+
+pub fn build(tab: &str, s: &Settings) -> Vec<SetGroup> {
+    let a = &s.accessibility;
+    match tab {
+        "game" => vec![
+            group("Varsayılanlar", vec![
+                toggle("fullscreen", "Tam ekran başlat", "Oyun doğrudan tam ekran açılır (F11 ile değiştirilebilir).", s.game.fullscreen),
+                toggle("companion", "West Companion", "Oyun içi West menüsü (Sağ Shift), düzenlenebilir HUD ve FullBright. Fabric 26.2 ve 1.21.11.", s.companion_enabled),
+            ]),
+            group("Dünya yedekleri", vec![
+                toggle("backup", "Dünyaları yedekle", "Oyundan çıkınca dünyaların otomatik yedeklenir.", s.backup_on_exit),
+                toggle("cloud_backup", "Buluta otomatik yedekle", "Oyundan çıkınca paket ve değişen dünyalar West hesabına da yedeklenir. West hesabına giriş gerekir.", s.cloud_backup_auto),
+                step("backup_keep", "Saklanacak yedek", "Her dünya için en son bu kadar yedek tutulur; eskiler silinir.", s.backup_keep.to_string()),
+            ]),
+            group("Java ve bellek", vec![
+                toggle("auto_java", "Java'yı otomatik kur", "Her Minecraft sürümüne gereken Java kendiliğinden indirilir. Açık bırakman önerilir.", s.auto_java),
+                step("memory", "Varsayılan bellek", "Instance'ın kendi ayarı yoksa kullanılır. 0 = otomatik.", match s.default_memory_mb { Some(m) => format!("{:.1} GB", m as f64 / 1024.0), None => "Otomatik".into() }),
+                step("downloads", "Aynı anda indirme", "İnternetin yavaşsa düşür.", s.max_concurrent_downloads.to_string()),
+            ]),
+        ],
+        "perf" => vec![
+            group("Oyun içi", vec![
+                toggle("west_menus", "West menüleri", "Oyunda West ana menüsü, duraklatma menüsü ve West görünümlü ekranlar.", a.west_menus),
+                toggle("west_hud", "West HUD", "FPS, tuşlar, koordinatlar gibi oyun içi öğeler.", a.west_hud),
+                toggle("game_anim", "Menü animasyonları", "Oyun içi menü geçişleri.", a.game_animations),
+                toggle("smooth_font", "Pürüzsüz yazı tipi", "Oyunda yumuşatılmış yazı.", a.smooth_font),
+                toggle("perf_mode", "Performans modu", "Zayıf bilgisayarlar için sade ana menü ve hafifletmeler.", a.performance_mode),
+                toggle("low_gfx", "Hafif grafik", "Parçacık, bulut, gölge ve görüş mesafesini azaltır.", a.low_graphics),
+            ]),
+            group("Hızlandırma", vec![
+                toggle("perf_mods", "Optimizasyon modları", "Oynarken Sodium, Lithium, FerriteCore gibi uyumlu modları kurar.", a.perf_mods),
+                toggle("smart_boost", "Akıllı hızlandırma", "Donanıma göre oyun ayarları, JVM bayrakları ve işlem önceliği (modsuz).", a.smart_boost),
+                toggle("fast_start", "Hızlı açılış", "Oyun ~2 sn önce açılır, ama oyun içi FPS belirgin düşer.", a.fast_start),
+            ]),
+        ],
+        "about" => vec![
+            group("West Client (Rust sürümü)", vec![
+                info(concat!("Sürüm ", env!("CARGO_PKG_VERSION")), "Slint ile Rust'ta baştan yazıldı. Veriler klasik sürümle ortak."),
+                toggle("auto_update", "Otomatik indir", "Yeni sürümü arka planda indirir; kurmadan önce yine sorar.", s.auto_update),
+            ]),
+            group("Veri", vec![info("Veri klasörü", &west_core::paths::Paths::default_root().display().to_string())]),
+        ],
+        _ => vec![
+            group("Genel", vec![
+                choice("language", "Dil", "Arayüz dili.", &s.language, &[("tr", "Türkçe"), ("en", "English"), ("de", "Deutsch")]),
+                choice("start_page", "Açılış sayfası", "West Client açılınca ilk gösterilen sayfa.", &s.start_page, &[("/", "Ana sayfa"), ("/library", "Kütüphane"), ("/browse", "Keşfet")]),
+                toggle("notifications", "Masaüstü bildirimleri", "İndirme bitince, oyun çökünce ya da paketin yeni sürümü çıkınca haber ver.", s.notifications),
+                choice("launch_behavior", "Oyun açılınca launcher", "Gizle seçilirse oyun kapanınca West Client geri gelir.", &s.launch_behavior, &[("keep", "Açık kalsın"), ("minimize", "Küçült"), ("hide", "Gizle")]),
+            ]),
+            group("Oyuncu", vec![
+                toggle("discord", "Discord'da göster", "Arkadaşların ne oynadığını Discord profilinde görür.", s.discord_rpc),
+                toggle("discord_join", "\"Birlikte oyna\" düğmesi", "Discord profilinde, arkadaşının aynı paketi kurup aynı sunucuya katılacağı bir düğme çıkar.", s.discord_join),
+                toggle("music", "Arka plan müziği", "West'e özel sakin bir müzik; launcher ve oyun menülerinde çalar.", s.music),
+                toggle("music_in_game", "Oyun içinde de çal", "Dünyadayken Minecraft'ın müziğinin yerine West müziği çalar.", s.music_in_game),
+            ]),
+        ],
+    }
+}
+
+/// Bir değişikliği Settings'e uygular
+pub fn apply(s: &mut Settings, key: &str, val: Option<&str>, delta: i32) {
+    let flip = |b: &mut bool| *b = !*b;
+    match key {
+        "fullscreen" => flip(&mut s.game.fullscreen),
+        "companion" => flip(&mut s.companion_enabled),
+        "backup" => flip(&mut s.backup_on_exit),
+        "cloud_backup" => flip(&mut s.cloud_backup_auto),
+        "auto_java" => flip(&mut s.auto_java),
+        "west_menus" => flip(&mut s.accessibility.west_menus),
+        "west_hud" => flip(&mut s.accessibility.west_hud),
+        "game_anim" => flip(&mut s.accessibility.game_animations),
+        "smooth_font" => flip(&mut s.accessibility.smooth_font),
+        "perf_mode" => flip(&mut s.accessibility.performance_mode),
+        "low_gfx" => flip(&mut s.accessibility.low_graphics),
+        "perf_mods" => flip(&mut s.accessibility.perf_mods),
+        "smart_boost" => flip(&mut s.accessibility.smart_boost),
+        "fast_start" => flip(&mut s.accessibility.fast_start),
+        "auto_update" => flip(&mut s.auto_update),
+        "notifications" => flip(&mut s.notifications),
+        "discord" => flip(&mut s.discord_rpc),
+        "discord_join" => flip(&mut s.discord_join),
+        "music" => flip(&mut s.music),
+        "music_in_game" => flip(&mut s.music_in_game),
+        "language" => if let Some(v) = val { s.language = v.into() },
+        "start_page" => if let Some(v) = val { s.start_page = v.into() },
+        "launch_behavior" => if let Some(v) = val { s.launch_behavior = v.into() },
+        "backup_keep" => s.backup_keep = (s.backup_keep as i32 + delta).clamp(1, 50) as usize,
+        "downloads" => s.max_concurrent_downloads = (s.max_concurrent_downloads as i32 + delta * 2).clamp(2, 64) as usize,
+        "memory" => {
+            let cur = s.default_memory_mb.unwrap_or(0) as i32;
+            let n = (cur + delta * 512).clamp(0, 32768);
+            s.default_memory_mb = if n < 1024 { if delta > 0 { Some(1024) } else { None } } else { Some(n as u32) };
+        }
+        _ => {}
+    }
+}
+
+pub fn push(app: &App, s: &Settings) {
+    let tab = app.get_set_tab().to_string();
+    app.set_set_tabs(ModelRc::new(VecModel::from(tabs())));
+    let mut y = 0.0;
+    let groups: Vec<SetGroup> = build(&tab, s)
+        .into_iter()
+        .map(|mut g| {
+            g.y = y;
+            y += g.h + 24.0;
+            g
+        })
+        .collect();
+    app.set_set_groups(ModelRc::new(VecModel::from(groups)));
+}
