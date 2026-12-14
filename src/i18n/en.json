@@ -2382,5 +2382,10 @@
  "Arka plandaki piksel gökyüzü. Otomatik, günün saatine göre değişir.": "The pixel sky in the background. Automatic follows the time of day.",
  "Gün batımı": "Sunset",
  "Gündüz": "Day",
- "Minecraft, kendi tarzında.": "Minecraft, your way."
+ "Minecraft, kendi tarzında.": "Minecraft, your way.",
+ "Launcher sürümü": "Launcher version",
+ "Rust'la baştan yazılan yeni West Client (beta). Paketlerin, hesapların ve ayarların aynı kalır; istediğin zaman buraya dönebilirsin.": "The new West Client, rewritten in Rust (beta). Your instances, accounts and settings stay the same; you can come back any time.",
+ "Rust sürümüne geç": "Switch to Rust version",
+ "Geç": "Switch",
+ "Rust sürümü bu uygulamanın yanında kurulu değil.": "The Rust version is not installed next to this app."
 }

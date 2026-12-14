@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/west-core", "crates/west-app"]
+members = ["src-tauri", "crates/west-core", "crates/west-app"]
 
 [profile.release]
 codegen-units = 1

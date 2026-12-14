@@ -35,6 +35,17 @@ fn setup(app: &App) {
     app.set_instances(ModelRc::new(VecModel::from(load_items())));
     app.set_greeting(SharedString::from("İyi akşamlar"));
     app.on_play(|id| println!("oyna: {id}"));
+    app.on_switch_classic(|| {
+        // Yan yana kurulu klasik (Tauri) launcher'ı aç, bunu kapat
+        let me = std::env::current_exe().unwrap_or_default();
+        let name = if cfg!(windows) { "west-launcher.exe" } else { "west-launcher" };
+        let other = me.with_file_name(name);
+        if other.exists() && std::process::Command::new(other).spawn().is_ok() {
+            let _ = slint::quit_event_loop();
+        } else {
+            eprintln!("klasik sürüm bu uygulamanın yanında kurulu değil");
+        }
+    });
 }
 
 struct Headless(Rc<MinimalSoftwareWindow>);

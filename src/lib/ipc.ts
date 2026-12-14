@@ -17,6 +17,8 @@ import type { CrashAnalysis, FixReport, PackUpdate,
 export const api = {
   // ayarlar & sistem
   getSettings: () => invoke<Settings>("get_settings"),
+  /** Rust sürümünü aç ve bu launcher'ı kapat */
+  switchLauncher: () => invoke<void>("switch_launcher"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   getHardware: () => invoke<Hardware>("get_hardware"),
   getDataDir: () => invoke<string>("get_data_dir"),
