@@ -262,7 +262,7 @@ export function HomePage() {
 
       {/* ── Sahne: devam et ── */}
       <section className={clsx("hx-hero ux-card", heroRunning && "live")}>
-        <InstanceBanner instance={hero} className="hx-hero-bg" />
+        <InstanceBanner instance={hero} className="hx-hero-bg" wide />
         <div className="hx-hero-fade" />
         <div className="hx-hero-body">
           <button className="hx-hero-icon" onClick={() => navigate(`/instance/${hero.id}`)} aria-label={tx("{0} instance'ını aç", hero.name)}>
