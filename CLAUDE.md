@@ -16,7 +16,7 @@
 ## Kurallar
 
 - Arayüz metinleri Türkçe yazılır; yeni metinlerin İngilizce/Almanca çevirisi `src/i18n/*.json` (launcher), `src-tauri/i18n/*.json` (Rust) ve companion çevirilerine eklenir.
-- Tasarım dili "Rota": düz yüzeyler, 1px çizgiler; amber yalnızca asıl eylem ve seçili durum. Launcher ve sitedeki gökyüzü arka planlarına dokunulmaz.
+- Tasarım dili "Ufuk": indigo zemin, cam yüzeyler, pill düğmeler, turuncu (#ff8a4c) yalnızca asıl eylem ve seçili durum; arka planda piksel gökyüzü. Logo "Batan güneş". Launcher, site ve oyun içi menü aynı dili paylaşır (`src/styles/ufuk.css`, `companion/core/.../ui/Rota.java` + `Horizon.java`).
 - Commit ve sürüm notlarında model kimliği yazılmaz.
 
 ## Ajan kullanımı
