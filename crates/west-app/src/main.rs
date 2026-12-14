@@ -6,35 +6,39 @@ use west_core::paths::Paths;
 
 slint::include_modules!();
 
+mod data;
 mod host;
 
-fn load_items() -> Vec<InstanceItem> {
-    let paths = Paths::new(Paths::default_root());
-    let list = InstanceManager::new(&paths).list().unwrap_or_default();
-    let mut items: Vec<_> = list
-        .iter()
-        .map(|i| InstanceItem {
-            id: i.id.clone().into(),
-            name: i.name.clone().into(),
-            detail: format!("Minecraft {} · {:?}", i.mc_version, i.loader.kind).into(),
-            played: match i.last_played {
-                Some(t) => format!("son oynanış {}", t.format("%d.%m.%Y")),
-                None => "henüz oynanmadı".to_string(),
-            }
-            .into(),
-        })
-        .collect();
-    if items.is_empty() {
-        // Geliştirme önizlemesi: gerçek veri yoksa örnek paketler
-        for (n, v) in [("Hayatta Kalma", "1.21.11 · Fabric"), ("Yaratıcı Dünya", "1.21.1 · NeoForge"), ("Mini Oyunlar", "26.2 · Fabric")] {
-            items.push(InstanceItem { id: n.into(), name: n.into(), detail: format!("Minecraft {v}").into(), played: "2 gün önce".into() });
-        }
-    }
-    items
+thread_local! {
+    static ALL: std::cell::RefCell<Vec<data::Entry>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn refresh_library(app: &App) {
+    ALL.with(|all| {
+        let lib = data::library(&all.borrow(), &[], app.get_lib_query().as_str(), app.get_lib_filter().as_str(), app.get_lib_sort());
+        app.set_lib_items(ModelRc::new(VecModel::from(lib.items)));
+        app.set_lib_filters(ModelRc::new(VecModel::from(lib.filters)));
+        app.set_lib_eyebrow(lib.eyebrow.into());
+    });
 }
 
 fn setup(app: &App, host: Option<host::Services>) {
-    app.set_instances(ModelRc::new(VecModel::from(load_items())));
+    let paths = Paths::new(Paths::default_root());
+    let mut entries = data::from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
+    if entries.is_empty() {
+        entries = data::demo();
+    }
+    ALL.with(|a| *a.borrow_mut() = entries.clone());
+    // Ana sayfa: en son oynanan
+    let home = data::library(&entries, &[], "", "all", 0);
+    app.set_instances(ModelRc::new(VecModel::from(home.items)));
+    refresh_library(app);
+    let weak = app.as_weak();
+    app.on_lib_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            refresh_library(&a);
+        }
+    });
     app.set_greeting(SharedString::from("İyi akşamlar"));
     match host {
         Some(h) => {

@@ -58,3 +58,111 @@ export component NavItem inherits Rectangle {
     }
     ta := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
 }
+
+export component Eyebrow inherits Text {
+    color: Ufuk.faint; font-size: 12px; font-weight: 700; letter-spacing: 1.4px;
+}
+
+export component H1 inherits Text {
+    color: Ufuk.text; font-family: Ufuk.display; font-size: 36px; font-weight: 800; letter-spacing: -0.5px;
+}
+
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <int> count: -1;
+    in property <bool> on: false;
+    callback clicked();
+    height: 36px;
+    border-radius: 18px;
+    background: on ? Ufuk.accent : (ta.has-hover ? #ffffff17 : #ffffff0d);
+    border-width: on ? 0px : 1px; border-color: Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    width: row.preferred-width;
+    row := HorizontalLayout {
+        padding-left: 14px; padding-right: 14px; spacing: 8px; alignment: center;
+        Text { text: root.label; color: on ? Ufuk.on-accent : (ta.has-hover ? Ufuk.text : Ufuk.muted); font-size: 13px; font-weight: 700; vertical-alignment: center; }
+        if root.count >= 0 : Rectangle {
+            width: cnt.preferred-width + 14px; height: 20px; border-radius: 10px; y: (parent.height - 20px) / 2;
+            background: on ? #00000029 : #ffffff1a;
+            cnt := Text { text: root.count; color: on ? Ufuk.on-accent : Ufuk.muted; font-size: 11px; font-weight: 800; }
+        }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+
+export component SearchBox inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text;
+    callback edited();
+    height: 42px; min-width: 220px;
+    border-radius: 21px;
+    background: #08081a73;
+    border-width: 1px; border-color: ti.has-focus ? #ff8a4cb3 : Ufuk.line;
+    animate border-color { duration: Ufuk.quick; }
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; spacing: 10px;
+        Text { text: "⌕"; color: ti.has-focus ? Ufuk.accent : Ufuk.faint; font-size: 17px; vertical-alignment: center; }
+        Rectangle {
+            ti := TextInput {
+                x: 0; width: parent.width;
+                text <=> root.text; color: Ufuk.text; font-size: 14px; vertical-alignment: center;
+                selection-background-color: #ff8a4c66; selection-foreground-color: white;
+                edited => { root.edited(); }
+            }
+            if root.text == "" : Text { x: 0; width: parent.width; text: root.placeholder; color: Ufuk.faint; font-size: 14px; vertical-alignment: center; horizontal-alignment: left; }
+        }
+    }
+}
+
+// Küçük segment (kutucuk / liste)
+export component Seg2 inherits Rectangle {
+    in-out property <int> value: 0;
+    in property <string> a: "▦";
+    in property <string> b: "☰";
+    callback changed(int);
+    height: 36px; width: 72px; border-radius: 18px;
+    background: #08081a66; border-width: 1px; border-color: Ufuk.line;
+    HorizontalLayout {
+        padding: 3px; spacing: 2px;
+        Rectangle {
+            border-radius: 15px; background: root.value == 0 ? Ufuk.accent : transparent;
+            Text { text: root.a; color: root.value == 0 ? Ufuk.on-accent : Ufuk.muted; font-size: 14px; }
+            TouchArea { clicked => { root.value = 0; root.changed(0); } mouse-cursor: pointer; }
+        }
+        Rectangle {
+            border-radius: 15px; background: root.value == 1 ? Ufuk.accent : transparent;
+            Text { text: root.b; color: root.value == 1 ? Ufuk.on-accent : Ufuk.muted; font-size: 14px; }
+            TouchArea { clicked => { root.value = 1; root.changed(1); } mouse-cursor: pointer; }
+        }
+    }
+}
+
+// Yuvarlak oynat düğmesi
+export component RoundPlay inherits Rectangle {
+    in property <bool> hot: false;
+    in property <bool> stop: false;
+    callback clicked();
+    width: 44px; height: 44px; border-radius: 22px;
+    property <bool> lit: hot || ta.has-hover;
+    background: stop ? Ufuk.danger : lit ? Ufuk.accent : #ffffff1a;
+    border-width: lit ? 0px : 1px; border-color: Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    Text { text: stop ? "■" : "▶"; color: stop ? white : lit ? Ufuk.on-accent : Ufuk.text; font-size: 15px; }
+    ta := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
+}
+
+// Prosedürel kapak: iki renkli gökyüzü, alçalan güneş, sırt çizgisi (CoverArt'ın sadeleştirilmişi)
+export component Cover inherits Rectangle {
+    in property <color> sky-a: #2a2468;
+    in property <color> sky-b: #f0a070;
+    in property <float> sun: 0.5;
+    background: @linear-gradient(180deg, sky-a 0%, sky-b 100%);
+    clip: true;
+    Rectangle {
+        x: parent.width * root.sun - self.width / 2; y: parent.height * 0.62 - self.height / 2;
+        width: parent.height * 0.62; height: self.width; border-radius: self.width / 2;
+        background: @radial-gradient(circle, #ffe2b0 0%, #ffb070aa 42%, #ff8a4c00 72%);
+    }
+    Rectangle { y: parent.height * 0.74; height: parent.height * 0.3; background: #0a0924cc; }
+    @children
+}

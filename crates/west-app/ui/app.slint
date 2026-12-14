@@ -1,7 +1,13 @@
+import "fonts/plus-jakarta-sans-400.ttf";
+import "fonts/plus-jakarta-sans-600.ttf";
+import "fonts/plus-jakarta-sans-700.ttf";
+import "fonts/plus-jakarta-sans-800.ttf";
+import "fonts/bricolage-grotesque-700.ttf";
+import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem } from "widgets.slint";
-import { InstanceItem, ServerItem, NewsItem, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ServerItem, NewsItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -21,8 +27,17 @@ export component App inherits Window {
     preferred-width: 1280px; preferred-height: 800px;
     background: Ufuk.bg;
     default-font-family: "Plus Jakarta Sans";
+    default-font-size: 14px;
 
     in property <[InstanceItem]> instances;
+    in property <[ChipItem]> lib-filters;
+    in property <string> lib-eyebrow;
+    in-out property <string> lib-query;
+    in-out property <string> lib-filter: "all";
+    in-out property <int> lib-sort: 0;
+    in-out property <int> lib-view: 0;
+    in property <[InstanceItem]> lib-items;
+    callback lib-changed();
     in property <[ServerItem]> servers;
     in property <[NewsItem]> news;
     in property <string> greeting: "Hoş geldin";
@@ -106,7 +121,12 @@ export component App inherits Window {
                 }
                 Rectangle { vertical-stretch: 1; }
                 }
-                if root.page == 1 : LibraryPage { instances: root.instances; play(id) => { root.play(id); } }
+                if root.page == 1 : LibraryPage {
+                    instances: root.lib-items; filters: root.lib-filters; eyebrow: root.lib-eyebrow;
+                    query <=> root.lib-query; filter <=> root.lib-filter; sort <=> root.lib-sort; view <=> root.lib-view;
+                    changed => { root.lib-changed(); }
+                    play(id) => { root.play(id); }
+                }
                 if root.page == 3 : ServersPage { servers: root.servers; }
                 if root.page == 6 : NewsPage { news: root.news; }
                 if root.page == 2 : SoonPage { title: "Keşfet"; }
