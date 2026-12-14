@@ -294,7 +294,7 @@ public final class MenuScreen implements WestScreen {
         if (on) Ui.outline(g, x, y, w, h, Rota.RADIUS, Theme.alpha(acc, (int) (0x70 * en)));
         // Önizleme alanı
         int px = x + 6, py = y + 6, pw = w - 12, ph = 52;
-        Ui.round(g, px, py, pw, ph, Rota.RADIUS_SM, 0xFF0D0E12);
+        Ui.round(g, px, py, pw, ph, Rota.RADIUS_SM, 0xFF0A091E);
         g.scissor(px, py, px + pw, py + ph);
         if (f.element != null) {
             HudElement e = f.element;
@@ -313,7 +313,7 @@ public final class MenuScreen implements WestScreen {
             Icons.draw(g, f.icon, px + pw / 2 - 11, py + ph / 2 - 11, 22, Theme.mix(Rota.FAINT, acc, en));
         }
         g.noScissor();
-        if (!on) Ui.round(g, px, py, pw, ph, Rota.RADIUS_SM, 0x8C0D0E12);
+        if (!on) Ui.round(g, px, py, pw, ph, Rota.RADIUS_SM, 0x8C0A091E);
         // Ad, açıklama, anahtar
         int ty = py + ph + 7;
         g.text(ui.fit(f.name, w - 46), x + 8, ty, on ? Rota.TEXT : Rota.MUTED, false);

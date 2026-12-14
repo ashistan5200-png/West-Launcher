@@ -7,22 +7,22 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * "Rota" tasarım dili (launcher ve siteyle aynı): düz yüzeyler, 1px çizgiler, amber yalnızca birincil eylem ve
- * seçili durum için. Bütün oyun içi West ekranları kendi parçalarını buradan çizer; renk, ölçü ve davranış tek
- * yerde tanımlıdır.
+ * "Ufuk" tasarım dili (launcher ve siteyle aynı): gün batımı indigosu üzerinde yuvarlak, camsı yüzeyler;
+ * turuncu vurgu yalnızca asıl eylem ve seçili durum için. Bütün oyun içi West ekranları kendi parçalarını buradan
+ * çizer; renk, ölçü ve davranış tek yerde tanımlıdır.
  * <p>
- * Ölçüler GUI pikselidir. Satır yüksekliği 18 (gezinme), 20 (düğme), 30 (liste satırı); köşeler 6/8.
+ * Ölçüler GUI pikselidir. Satır yüksekliği 18 (gezinme), 20 (düğme), 30 (liste satırı); köşeler 9/12, düğmeler hap.
  */
 public final class Rota {
     // ───── renkler ─────
     /** Pencere ve kenar çubuğu zemini */
-    public static final int PANEL = 0xF60E0F13, SIDE = 0xF60B0C0F;
+    public static final int PANEL = 0xF4100E2A, SIDE = 0xF40B0A20;
     /** Kart (liste satırı) zemini ve üzerine gelince */
-    public static final int CARD = 0xFF15161B, CARD_HOVER = 0xFF1B1D23;
+    public static final int CARD = 0xFF191640, CARD_HOVER = 0xFF241F58;
     /** 1px ayırıcı, birincil / ikincil / soluk yazı */
-    public static final int LINE = 0x16FFFFFF, LINE_STRONG = 0x2AFFFFFF, TEXT = 0xFFECEDF0, MUTED = 0xFF969AA5, FAINT = 0xFF666A76;
-    public static final int DANGER = 0xFFE5566E, OK = 0xFF4ADE80, WARN = 0xFFE8A33D;
-    public static final int RADIUS = 8, RADIUS_SM = 6;
+    public static final int LINE = 0x1EFFFFFF, LINE_STRONG = 0x38FFFFFF, TEXT = 0xFFF7F3FD, MUTED = 0xFFB7B1D2, FAINT = 0xFF8F89AE;
+    public static final int DANGER = 0xFFFF6B7A, OK = 0xFF5EE2A0, WARN = 0xFFFFC552;
+    public static final int RADIUS = 12, RADIUS_SM = 9;
 
     private Rota() {}
 
@@ -55,22 +55,24 @@ public final class Rota {
 
     // ───── yüzeyler ─────
 
-    /** Pencere: düz zemin, ince çerçeve, gölge yerine hafif koyu alt hat */
+    /** Pencere: indigo cam, ince çerçeve, üstte ışık çizgisi, altında yumuşak gölge */
     public static void window(Gfx g, int x, int y, int w, int h) {
+        Ui.round(g, x - 1, y + 3, w + 2, h + 1, RADIUS + 3, 0x30000000);
         Ui.round(g, x, y + 2, w, h, RADIUS + 1, 0x40000000);
-        Ui.round(g, x, y, w, h, RADIUS, PANEL);
-        Ui.outline(g, x, y, w, h, RADIUS, LINE);
+        Ui.round(g, x, y, w, h, RADIUS + 2, PANEL);
+        Ui.outline(g, x, y, w, h, RADIUS + 2, LINE_STRONG);
+        g.fill(x + RADIUS + 2, y + 1, x + w - RADIUS - 2, y + 2, 0x14FFFFFF);
     }
 
     /** Kenar çubuğu zemini ve sağındaki ayırıcı çizgi */
     public static void side(Gfx g, int x, int y, int w, int h) {
-        Ui.round(g, x, y, w, h, RADIUS, SIDE);
+        Ui.round(g, x, y, w, h, RADIUS + 2, SIDE);
         g.fill(x + w - 1, y + 8, x + w, y + h - 8, LINE);
     }
 
     /** Ekrana yaslanan düz panel (köşesiz) ve sağ kenarında çizgi */
     public static void dock(Gfx g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, 0xE60B0C0F);
+        g.gradient(x, y, x + w, y + h, 0xEB171338, 0xEB09081C);
         g.fill(x + w - 1, y, x + w, y + h, LINE);
     }
 
@@ -78,6 +80,7 @@ public final class Rota {
     public static void card(Gfx g, int x, int y, int w, int h, float hover) {
         Ui.round(g, x, y, w, h, RADIUS, Theme.mix(CARD, CARD_HOVER, hover));
         Ui.outline(g, x, y, w, h, RADIUS, Theme.mix(LINE, LINE_STRONG, hover));
+        if (h > 2 * RADIUS) g.fill(x + RADIUS, y + 1, x + w - RADIUS, y + 2, Theme.alpha(0xFFFFFFFF, (int) (0x0C + 0x10 * hover)));
     }
 
     /** Yatay ayırıcı */
@@ -137,13 +140,16 @@ public final class Rota {
         int bg, fg, border = 0;
         switch (kind) {
             case PRIMARY -> { bg = Theme.mix(acc, Theme.mix(acc, 0xFFFFFFFF, 0.14f), k); fg = t.onAccent; }
-            case DANGER -> { bg = Theme.mix(0x33E5566E, 0x55E5566E, k); fg = 0xFFF5A3B1; }
+            case DANGER -> { bg = Theme.mix(0x33FF6B7A, 0x58FF6B7A, k); fg = 0xFFFFB3BC; }
             case QUIET -> { bg = Theme.alpha(0xFFFFFFFF, (int) (0x10 * k)); fg = Theme.mix(MUTED, TEXT, k); }
             default -> { bg = Theme.mix(0x10FFFFFF, 0x1CFFFFFF, k); fg = TEXT; border = LINE; }
         }
         if (!enabled) { bg = 0x0CFFFFFF; fg = FAINT; }
-        Ui.round(g, x, y, w, h, RADIUS_SM, bg);
-        if (border != 0) Ui.outline(g, x, y, w, h, RADIUS_SM, border);
+        int br = Math.min(h / 2, RADIUS + 2);
+        if (kind == Kind.PRIMARY && enabled) Ui.round(g, x - 1, y + 1, w + 2, h + 1, br + 1, Theme.alpha(acc, (int) (0x1E + 0x20 * k)));
+        Ui.round(g, x, y, w, h, br, bg);
+        if (border != 0) Ui.outline(g, x, y, w, h, br, border);
+        if (kind == Kind.PRIMARY && enabled) g.fill(x + br, y + 1, x + w - br, y + 2, 0x44FFFFFF);
         int tw = g.textWidth(label) + (icon != null ? 14 : 0);
         int tx = x + (w - tw) / 2;
         if (icon != null) {
@@ -164,7 +170,7 @@ public final class Rota {
         Gfx g = ui.g;
         boolean hv = ui.hover(x, y, s, s);
         float k = a.get(key, hv);
-        if (k > 0.01f) Ui.round(g, x, y, s, s, RADIUS_SM, hoverColor != 0 ? Theme.alpha(hoverColor, (int) (0xD0 * k)) : Theme.alpha(0xFFFFFFFF, (int) (0x18 * k)));
+        if (k > 0.01f) Ui.round(g, x, y, s, s, s / 2, hoverColor != 0 ? Theme.alpha(hoverColor, (int) (0xD0 * k)) : Theme.alpha(0xFFFFFFFF, (int) (0x18 * k)));
         int is = Math.max(8, s - 8);
         Icons.draw(g, icon, x + (s - is) / 2, y + (s - is) / 2, is, Theme.mix(MUTED, TEXT, k));
         return ui.clicked(x, y, s, s);
@@ -178,9 +184,10 @@ public final class Rota {
         Gfx g = ui.g;
         Theme t = ui.t;
         int h = 18;
-        if (active) Ui.round(g, x, y, w, h, RADIUS_SM, 0x14FFFFFF);
-        else if (hover > 0.01f) Ui.round(g, x, y, w, h, RADIUS_SM, Theme.alpha(0xFFFFFFFF, Math.max(1, (int) (0x0D * hover))));
-        if (active) g.fill(x - 6, y + 4, x - 4, y + h - 4, t.accent | 0xFF000000);
+        if (active) {
+            Ui.round(g, x, y, w, h, h / 2, Theme.alpha(t.accent | 0xFF000000, 0x2A));
+            Ui.outline(g, x, y, w, h, h / 2, Theme.alpha(t.accent | 0xFF000000, 0x66));
+        } else if (hover > 0.01f) Ui.round(g, x, y, w, h, h / 2, Theme.alpha(0xFFFFFFFF, Math.max(1, (int) (0x12 * hover))));
         int c = active ? TEXT : Theme.mix(MUTED, TEXT, hover);
         Icons.draw(g, icon, x + 7, y + 4, 10, c);
         String n = badge > 99 ? "99+" : String.valueOf(badge);
@@ -204,14 +211,14 @@ public final class Rota {
         for (String l : labels) total += g.textWidth(l) + 16;
         float k = Math.min(1f, maxW / (float) total);
         int cx = x;
-        g.fill(x, y + 15, x + Math.min(maxW, Math.round(total * k)), y + 16, LINE);
         for (int i = 0; i < labels.length; i++) {
             int bw = Math.round((g.textWidth(labels[i]) + 16) * k);
             boolean on = i == sel;
             boolean hv = ui.hover(cx, y, bw, 16);
             String l = ui.fit(labels[i], bw - 6);
-            g.text(l, cx + (bw - g.textWidth(l)) / 2, y + 3, on ? TEXT : hv ? 0xFFC8CBD3 : MUTED, false);
-            if (on) g.fill(cx + 4, y + 14, cx + bw - 4, y + 16, t.accent | 0xFF000000);
+            if (on) Ui.round(g, cx + 2, y, bw - 4, 15, 7, Theme.alpha(t.accent | 0xFF000000, 0x2E));
+            else if (hv) Ui.round(g, cx + 2, y, bw - 4, 15, 7, 0x12FFFFFF);
+            g.text(l, cx + (bw - g.textWidth(l)) / 2, y + 3, on ? TEXT : hv ? 0xFFD8D3EE : MUTED, false);
             if (ui.clicked(cx, y, bw, 16)) sel = i;
             cx += bw;
         }
@@ -257,8 +264,9 @@ public final class Rota {
     public static boolean field(Ui ui, String value, String placeholder, Icon icon, boolean focused, int x, int y, int w, int h) {
         Gfx g = ui.g;
         boolean hv = ui.hover(x, y, w, h);
-        Ui.round(g, x, y, w, h, RADIUS_SM, focused ? 0xA0000000 : hv ? 0x80000000 : 0x60000000);
-        Ui.outline(g, x, y, w, h, RADIUS_SM, focused ? Theme.alpha(ui.t.accent, 0xC0) : LINE_STRONG);
+        int fr = Math.min(h / 2, RADIUS_SM + 1);
+        Ui.round(g, x, y, w, h, fr, focused ? 0xB0050414 : hv ? 0x90050414 : 0x70050414);
+        Ui.outline(g, x, y, w, h, fr, focused ? Theme.alpha(ui.t.accent, 0xD0) : LINE_STRONG);
         int tx = x + 6;
         if (icon != null) {
             Icons.draw(g, icon, x + 6, y + (h - 9) / 2, 9, FAINT);
@@ -326,8 +334,8 @@ public final class Rota {
         g.nextLayer();
         int w = Math.min(g.textWidth(msg) + 28, sw - 40);
         int x = (sw - w) / 2, y = bottom - 30 + Math.round((1 - a) * 6);
-        Ui.round(g, x, y, w, 20, RADIUS, Theme.alpha(0xFF15161B, (int) (0xF5 * a)));
-        Ui.outline(g, x, y, w, 20, RADIUS, Theme.alpha(accent, (int) (0x90 * a)));
+        Ui.round(g, x, y, w, 20, 10, Theme.alpha(0xFF191640, (int) (0xF5 * a)));
+        Ui.outline(g, x, y, w, 20, 10, Theme.alpha(accent, (int) (0x90 * a)));
         g.text(fit(g, msg, w - 24), x + 14, y + 6, Theme.alpha(0xFFFFFFFF, Math.max(8, (int) (255 * a))), false);
     }
 

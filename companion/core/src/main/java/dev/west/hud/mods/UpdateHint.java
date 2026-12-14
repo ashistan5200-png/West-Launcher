@@ -56,7 +56,7 @@ public final class UpdateHint {
         int w = Math.max(g.textWidth(msg), g.textWidth(sub)) + 34, h = 31;
         // Üst orta: sağ üst köşe Minecraft'ın kendi bildirimlerine (başarım, öğretici) ait
         int x = (g.width() - w) / 2, y = (Handoff.CHILD ? 6 : ModBridge.INSTANCE.handoffState != null ? 44 : 6) + Math.round((1 - a) * -10);
-        Ui.round(g, x, y, w, h, 10, Theme.alpha(0xFF101118, (int) (0xE6 * a)));
+        Ui.round(g, x, y, w, h, 10, Theme.alpha(0xFF0F0D2B, (int) (0xE6 * a)));
         Ui.outline(g, x, y, w, h, 10, Theme.alpha(t.accent, (int) (0xAA * a)));
         Icons.draw(g, Icon.STAR, x + 8, y + 7, 10, Theme.alpha(t.accent, (int) (255 * a)));
         g.text(msg, x + 24, y + 6, Theme.alpha(0xFFFFFFFF, Math.max(8, (int) (255 * a))), false);

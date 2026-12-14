@@ -69,6 +69,9 @@ public abstract class HudElement {
 
     /** Ortak kutu arka planı */
     protected void box(Gfx g, int w, int h) {
-        if (background) dev.west.hud.ui.Ui.round(g, 0, 0, w, h, 4, 0x8C0B0B10);
+        if (background) {
+            dev.west.hud.ui.Ui.round(g, 0, 0, w, h, 6, 0x960A0920);
+            dev.west.hud.ui.Ui.outline(g, 0, 0, w, h, 6, 0x1AFFFFFF);
+        }
     }
 }

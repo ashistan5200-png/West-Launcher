@@ -1014,14 +1014,14 @@ public final class ModHubScreen implements WestScreen {
         if (img != null && g.png("gal_" + Integer.toHexString(shot.hashCode()), img, x + 1, y + 1, w - 2, bh)) {
             g.gradient(x + 1, y + bh - 24, x + w - 1, y + bh, 0x00000000, 0x90000000);
         } else {
-            g.gradient(x + 1, y + 1, x + w - 1, y + bh, 0xFF1E2029, 0xFF15161B);
+            g.gradient(x + 1, y + 1, x + w - 1, y + bh, 0xFF262266, 0xFF191640);
             Icons.draw(g, Icon.BOX, x + w / 2 - 10, y + bh / 2 - 10, 20, 0x22FFFFFF);
         }
         g.noScissor();
         if (a > 0.01f) Ui.outline(g, x, y, w, hh, Rota.RADIUS, Theme.alpha(0xFFFFFFFF, (int) (0x30 * a)));
         // Simge banner'ın altına taşar
         int is = 30, ix = x + 10, iy = y + bh - is / 2;
-        Ui.round(g, ix - 2, iy - 2, is + 4, is + 4, Rota.RADIUS_SM + 1, 0xFF15161B);
+        Ui.round(g, ix - 2, iy - 2, is + 4, is + 4, Rota.RADIUS_SM + 1, 0xFF191640);
         remoteIcon(g, ModBridge.str(h, "icon"), ix, iy, is);
         boolean installed = ModBridge.bool(h, "installed");
         boolean inst = api.installing.containsKey(id);
@@ -1112,8 +1112,8 @@ public final class ModHubScreen implements WestScreen {
         if (hit != null && hit.get("gallery") instanceof JsonArray gal && !gal.isEmpty()) shot = gal.get(0).getAsString();
         int bh = Math.round(w * 0.36f);
         byte[] img = shot.isEmpty() ? null : api.image(shot, 480, Math.round(480f * bh / w));
-        if (img == null || !g.png("galD_" + Integer.toHexString(shot.hashCode()), img, x + 1, 0, w - 1, bh)) g.gradient(x + 1, 0, x + w, bh, 0xFF1E2029, 0xFF101115);
-        g.gradient(x + 1, bh / 2, x + w, bh, 0x00101115, 0xFF101115);
+        if (img == null || !g.png("galD_" + Integer.toHexString(shot.hashCode()), img, x + 1, 0, w - 1, bh)) g.gradient(x + 1, 0, x + w, bh, 0xFF262266, 0xFF0E0C28);
+        g.gradient(x + 1, bh / 2, x + w, bh, 0x00101115, 0xFF0E0C28);
         Ui.round(g, x + w - 28, 6, 22, 22, 11, 0xB0101115);
         if (iconButton("dclose", Icon.CLOSE, x + w - 26, 8, 18, Rota.DANGER)) {
             detailId = null;
