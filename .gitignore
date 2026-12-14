@@ -9,3 +9,4 @@ site-onizleme.jpg
 
 # Geliştirme çalıştırmalarında modların oluşturduğu ayarlar
 companion/versions/*/config/
+/target
