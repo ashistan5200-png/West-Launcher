@@ -123,7 +123,7 @@ fn overlay_shot(app: &App, name: &str) {
         "wizard" | "tour" => onboarding::shot(app, name),
         "palette" => palette::shot(app, name),
         "project" | "picker" => browse::shot(app, name),
-        "libmenu" => instance_ops::shot(app, name),
+        "libmenu" | "rename" | "pickver" => instance_ops::shot(app, name),
         "homeedit" => home::shot(app, name),
         "confirm" => ui_util::confirm(app, "Instance silinsin mi?", "Çöp Kutusu'na taşınır, 30 gün içinde geri yükleyebilirsin.", "Sil", true, |_| {}),
         "toast" => {

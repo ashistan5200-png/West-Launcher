@@ -1,26 +1,27 @@
+// Paket ayrıntı sayfası (Paket G): üst başlık + sekmeler; verinin tamamı DetailState'te
 import { Ufuk } from "../theme.slint";
-import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
-import { InstanceItem, DetailRow } from "../structs.slint";
+import { Cover, SegBar } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { InstanceItem } from "../structs.slint";
 import { LoaderBadge } from "../widgets/instance.slint";
-import { ScrollView } from "std-widgets.slint";
+import { DetailState } from "detail/state.slint";
+import { ActBtn } from "detail/parts.slint";
+import { GeneralTab } from "detail/general.slint";
+import { ContentTab } from "detail/content.slint";
+import { WorldsTab } from "detail/worlds.slint";
+import { LogsTab } from "detail/logs.slint";
+import { FilesTab } from "detail/files.slint";
+import { SettingsTab } from "detail/settings.slint";
 
 export component DetailPage inherits VerticalLayout {
     in property <InstanceItem> inst;
-    in property <[DetailRow]> mods;
-    in property <[DetailRow]> worlds;
-    in property <int> mod-count;
-    in property <int> world-count;
-    in property <int> res-count;
-    in-out property <string> tab: "general";
     callback back();
     callback play(string);
-    callback open-folder();
-    callback toggle-mod(string);
     horizontal-stretch: 1;
-    spacing: 16px;
+    spacing: 14px;
     HorizontalLayout {
         height: 36px; alignment: start;
-        SmallBtn { text: "←  Kütüphane"; clicked => { root.back(); } }
+        ActBtn { icon: "arrow-left"; text: @tr("Kütüphane"); clicked => { root.back(); } }
     }
     Rectangle {
         height: 170px; border-radius: 22px; clip: true; border-width: 1px; border-color: Ufuk.line;
@@ -36,61 +37,34 @@ export component DetailPage inherits VerticalLayout {
         Text { x: 160px; y: 52px; width: parent.width - 160px - 40px; text: root.inst.name; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; overflow: elide; }
         Text { x: 160px; y: 94px; width: parent.width - 160px - 40px; text: root.inst.meta; color: #ffffffcc; font-size: 14px; overflow: elide; }
         Rectangle {
-            x: 160px; y: 122px; width: 118px; height: 38px; border-radius: 19px; background: pa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
-            Text { text: root.inst.running ? "■  Durdur" : "▶  Oyna"; color: Ufuk.on-accent; font-size: 14px; font-weight: 800; }
+            x: 160px; y: 122px; width: pl.preferred-width + 54px; height: 38px; border-radius: 19px; background: pa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+            Icon { x: 18px; y: 11px; width: 16px; height: 16px; name: DetailState.running ? "square" : "play"; tint: Ufuk.on-accent; }
+            pl := Text { x: 42px; text: DetailState.running ? @tr("Durdur") : @tr("Oyna"); color: Ufuk.on-accent; font-size: 14px; font-weight: 800; vertical-alignment: center; }
             pa := TouchArea { mouse-cursor: pointer; clicked => { root.play(root.inst.id); } }
         }
         Rectangle {
-            x: 290px; y: 122px; width: 130px; height: 38px; border-radius: 19px; background: fa.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
-            Text { text: "▤  Klasörü aç"; color: white; font-size: 13px; font-weight: 700; }
-            fa := TouchArea { mouse-cursor: pointer; clicked => { root.open-folder(); } }
+            x: 160px + pl.preferred-width + 54px + 12px; y: 122px; width: fl.preferred-width + 52px; height: 38px; border-radius: 19px; background: fa.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
+            Icon { x: 16px; y: 11px; width: 16px; height: 16px; name: "folder"; tint: white; }
+            fl := Text { x: 40px; text: @tr("Klasörü aç"); color: white; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+            fa := TouchArea { mouse-cursor: pointer; clicked => { DetailState.act("folder"); } }
         }
     }
     SegBar {
         items: [
-            { key: "general", label: "Genel", count: -1 },
-            { key: "mods", label: "Modlar", count: root.mod-count },
-            { key: "worlds", label: "Dünyalar", count: root.world-count },
+            { key: "general", label: @tr("Genel"), count: -1 },
+            { key: "content", label: @tr("İçerik"), count: -1 },
+            { key: "worlds", label: @tr("Dünyalar"), count: DetailState.world-count },
+            { key: "logs", label: @tr("Loglar"), count: -1 },
+            { key: "files", label: @tr("Dosyalar"), count: -1 },
+            { key: "settings", label: @tr("Ayarlar"), count: -1 },
         ];
-        value <=> root.tab;
+        value <=> DetailState.tab;
+        changed => { DetailState.tab-changed(DetailState.tab); }
     }
-    if root.tab == "general" : HorizontalLayout {
-        spacing: 14px; height: 120px;
-        for st in [
-            { k: "OYNAMA SÜRESİ", v: root.inst.playtime },
-            { k: "SON OYNANAN", v: root.inst.ago },
-            { k: "MOD", v: root.mod-count },
-            { k: "DÜNYA", v: root.world-count },
-            { k: "RESOURCE / SHADER", v: root.res-count },
-        ] : Glass {
-            horizontal-stretch: 1;
-            Text { x: 18px; y: 22px; text: st.k; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
-            Text { x: 18px; y: 50px; width: parent.width - 36px; text: st.v; color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
-        }
-    }
-    if root.tab == "mods" || root.tab == "worlds" : ScrollView {
-        vertical-stretch: 1;
-        content-width: self.width - 12px;
-        Rectangle {
-            x: 0; y: 0; width: parent.content-width;
-            height: (root.tab == "mods" ? root.mods.length : root.worlds.length) * 62px + 10px;
-            if (root.tab == "mods" ? root.mods.length : root.worlds.length) == 0 : Text {
-                y: 10px; text: root.tab == "mods" ? "Bu pakette mod yok." : "Henüz dünya yok."; color: Ufuk.muted; font-size: 14px;
-            }
-            for r[i] in (root.tab == "mods" ? root.mods : root.worlds) : Rectangle {
-                x: 0; y: i * 62px; width: parent.width; height: 54px; border-radius: 16px; background: #19163aa8; border-width: 1px; border-color: Ufuk.line;
-                opacity: (root.tab == "mods" && !r.on) ? 0.55 : 1;
-                Rectangle { x: 10px; y: 7px; width: 40px; height: 40px; border-radius: 12px; background: r.color; Text { text: r.title; color: white; font-family: Ufuk.display; font-size: 17px; font-weight: 800; overflow: clip; } }
-                Text { x: 64px; y: 9px; width: parent.width - 64px - 90px; text: r.title; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
-                Text { x: 64px; y: 29px; width: parent.width - 64px - 90px; text: r.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
-                if root.tab == "mods" : Rectangle {
-                    x: parent.width - 66px; y: 13px; width: 50px; height: 28px; border-radius: 14px; background: r.on ? Ufuk.accent : #ffffff1f;
-                    animate background { duration: Ufuk.quick; }
-                    Rectangle { y: 3px; width: 22px; height: 22px; border-radius: 11px; x: r.on ? 25px : 3px; background: r.on ? Ufuk.on-accent : #e8e6ff; animate x { duration: Ufuk.quick; } }
-                    TouchArea { mouse-cursor: pointer; clicked => { root.toggle-mod(r.key); } }
-                }
-            }
-        }
-    }
-    if root.tab == "general" : Rectangle { vertical-stretch: 1; }
+    if DetailState.tab == "general" : GeneralTab { inst: root.inst; }
+    if DetailState.tab == "content" : ContentTab { }
+    if DetailState.tab == "worlds" : WorldsTab { }
+    if DetailState.tab == "logs" : LogsTab { }
+    if DetailState.tab == "files" : FilesTab { }
+    if DetailState.tab == "settings" : SettingsTab { }
 }

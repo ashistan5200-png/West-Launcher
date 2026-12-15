@@ -1,0 +1,101 @@
+// Ayrıntı sayfasının ortak küçük parçaları (Paket G)
+import { Ufuk } from "../../theme.slint";
+import { Icon } from "../../widgets/icon.slint";
+
+export component ActBtn inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 38px;
+    width: row.preferred-width;
+    border-radius: 19px;
+    opacity: root.enabled ? 1 : 0.45;
+    background: primary ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent)
+        : danger ? (ta.has-hover ? #ff6b7a40 : #ff6b7a24)
+        : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: primary ? 0px : 1px;
+    border-color: danger ? #ff6b7a66 : Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    row := HorizontalLayout {
+        padding-left: 14px; padding-right: 16px; spacing: 8px; alignment: center;
+        if root.icon != "" : Rectangle {
+            width: 16px;
+            Icon { x: 0; y: (parent.height - 16px) / 2; width: 16px; height: 16px; name: root.icon; tint: root.primary ? Ufuk.on-accent : (root.danger ? Ufuk.danger : Ufuk.text); }
+        }
+        Text { text: root.text; color: root.primary ? Ufuk.on-accent : (root.danger ? Ufuk.danger : Ufuk.text); font-size: 13px; font-weight: 700; vertical-alignment: center; }
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Yuvarlak, yalnızca simgeli düğme (satır işlemleri)
+export component IconBtn inherits Rectangle {
+    in property <string> icon;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 34px; height: 34px; border-radius: 17px;
+    opacity: root.enabled ? 1 : 0.4;
+    background: ta.has-hover ? (danger ? #ff6b7a40 : #ffffff26) : #ffffff12;
+    animate background { duration: Ufuk.quick; }
+    Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: root.icon; tint: root.danger ? Ufuk.danger : Ufuk.text; }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled();
+    width: 50px; height: 28px; border-radius: 14px;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.on ? Ufuk.accent : #ffffff1f;
+    animate background { duration: Ufuk.quick; }
+    Rectangle {
+        y: 3px; width: 22px; height: 22px; border-radius: 11px;
+        x: root.on ? 25px : 3px; background: root.on ? Ufuk.on-accent : #e8e6ff;
+        animate x { duration: Ufuk.quick; }
+    }
+    TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.toggled(); } }
+}
+
+export component Cap inherits Text {
+    color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px;
+}
+
+// Boş durum / bilgi satırı
+export component Empty inherits Text {
+    color: Ufuk.muted; font-size: 14px; wrap: word-wrap;
+}
+
+// Oyun açıkken uyarısı
+export component RunBanner inherits Rectangle {
+    height: 40px; border-radius: 14px; background: #ffc55226; border-width: 1px; border-color: #ffc55266;
+    Icon { x: 14px; y: 12px; width: 16px; height: 16px; name: "alert"; tint: Ufuk.warn; }
+    Text { x: 40px; width: parent.width - 54px; text: @tr("Oyun açık: içerik ve dünya değişiklikleri oyun kapanana kadar kapalı."); color: Ufuk.warn; font-size: 12.5px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+}
+
+// Tek satırlık düzenlenebilir alan (Ayarlar)
+export component TextBox inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <bool> numeric: false;
+    callback edited();
+    callback accepted();
+    height: 42px; border-radius: 14px;
+    background: #08081a73; border-width: 1px; border-color: ti.has-focus ? #ff8a4cb3 : Ufuk.line;
+    animate border-color { duration: Ufuk.quick; }
+    Rectangle {
+        x: 14px; y: 0; width: parent.width - 28px; height: parent.height; clip: true;
+        ti := TextInput {
+            x: 0; y: 0; width: parent.width; height: parent.height;
+            text <=> root.text; color: Ufuk.text; font-size: 14px; vertical-alignment: center;
+            input-type: root.numeric ? InputType.number : InputType.text;
+            selection-background-color: #ff8a4c66; selection-foreground-color: white;
+            edited => { root.edited(); }
+            accepted => { root.accepted(); }
+        }
+        if root.text == "" : Text { x: 0; y: 0; width: parent.width; height: parent.height; text: root.placeholder; color: Ufuk.faint; font-size: 14px; vertical-alignment: center; }
+    }
+}

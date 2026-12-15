@@ -3,6 +3,8 @@ import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Co
 import { InstanceItem, ChipItem } from "../structs.slint";
 import { LoaderBadge, InstanceIcon } from "../widgets/instance.slint";
 import { ScrollView } from "std-widgets.slint";
+import { InstDlgState } from "../overlays/instance_dialogs.slint";
+import { Icon } from "../widgets/icon.slint";
 
 component Tile inherits Rectangle {
     in property <InstanceItem> inst;
@@ -17,11 +19,25 @@ component Tile inherits Rectangle {
         Rectangle { background: @linear-gradient(0deg, #19163af2 0%, #19163a00 62%); }
         LoaderBadge { x: 12px; y: 12px; text: inst.loader; kind: inst.loader-kind; }
         if inst.running : Rectangle {
-            x: parent.width - self.width - 12px; y: 12px; height: 24px; width: 92px; border-radius: 12px; background: #08081a99;
-            Text { text: "● Oynanıyor"; color: Ufuk.success; font-size: 11px; font-weight: 800; }
+            x: parent.width - self.width - 12px - 38px; y: 12px; height: 24px; width: 92px; border-radius: 12px; background: #08081a99;
+            Rectangle { x: 10px; y: 9px; width: 6px; height: 6px; border-radius: 3px; background: Ufuk.success; }
+            Text { x: 22px; width: parent.width - 28px; text: @tr("Oynanıyor"); color: Ufuk.success; font-size: 11px; font-weight: 800; vertical-alignment: center; }
         }
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.open(inst.id); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(inst.id); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                InstDlgState.show-menu(inst.id, inst.running, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    Rectangle {
+        x: parent.width - 12px - 30px; y: 12px; width: 30px; height: 30px; border-radius: 15px; background: ma.has-hover ? #08081acc : #08081a8c;
+        Icon { x: 7px; y: 7px; width: 16px; height: 16px; name: "more"; tint: white; }
+        ma := TouchArea { mouse-cursor: pointer; clicked => { InstDlgState.show-menu(inst.id, inst.running, self.absolute-position.x - 190px + 30px, self.absolute-position.y + 34px); } }
+    }
     InstanceIcon { x: 14px; y: 148px - 22px; letter: inst.initial; tint: inst.sky-b; }
     Text { x: 72px; y: 148px + 4px; width: parent.width - 72px - 14px - 56px; text: inst.name; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 700; overflow: elide; }
     Text { x: 72px; y: 148px + 26px; width: parent.width - 72px - 14px - 56px; text: inst.meta; color: Ufuk.muted; font-size: 12.5px; overflow: elide; }
@@ -31,9 +47,18 @@ component Tile inherits Rectangle {
 component TableRow inherits Rectangle {
     in property <InstanceItem> inst;
     callback play(string);
+    callback open(string);
     height: 52px; border-radius: 14px;
     background: ta.has-hover ? #ffffff12 : transparent;
-    ta := TouchArea { mouse-cursor: pointer; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(inst.id); }
+        pointer-event(e) => {
+            if e.button == PointerEventButton.right && e.kind == PointerEventKind.up {
+                InstDlgState.show-menu(inst.id, inst.running, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
     HorizontalLayout {
         padding-left: 12px; padding-right: 12px; spacing: 12px;
         InstanceIcon { letter: inst.initial; tint: inst.sky-b; size: 32px; y: (parent.height - 32px) / 2; }
@@ -43,6 +68,14 @@ component TableRow inherits Rectangle {
         Text { text: inst.playtime; color: Ufuk.muted; font-size: 13px; vertical-alignment: center; width: 110px; }
         Text { text: inst.ago; color: Ufuk.muted; font-size: 13px; vertical-alignment: center; width: 150px; }
         Rectangle { width: 34px; RoundPlay { width: 34px; height: 34px; border-radius: 17px; stop: inst.running; clicked => { root.play(inst.id); } } }
+        Rectangle {
+            width: 34px;
+            Rectangle {
+                x: 0; y: (parent.height - 34px) / 2; width: 34px; height: 34px; border-radius: 17px; background: mb.has-hover ? #ffffff26 : #ffffff12;
+                Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "more"; tint: Ufuk.text; }
+                mb := TouchArea { mouse-cursor: pointer; clicked => { InstDlgState.show-menu(inst.id, inst.running, self.absolute-position.x - 190px + 34px, self.absolute-position.y + 38px); } }
+            }
+        }
     }
 }
 
@@ -139,8 +172,9 @@ export component LibraryPage inherits VerticalLayout {
                     Text { text: "OYUN SÜRESİ"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 110px; }
                     Text { text: "SON OYNAMA"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 150px; }
                     Rectangle { width: 34px; }
+                    Rectangle { width: 34px; }
                 }
-                for inst in root.instances : TableRow { inst: inst; play(id) => { root.play(id); } }
+                for inst in root.instances : TableRow { inst: inst; play(id) => { root.play(id); } open(id) => { root.open(id); } }
             }
         }
     }

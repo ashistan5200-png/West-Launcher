@@ -16,6 +16,7 @@ mod content;
 mod core;
 mod deeplink;
 mod detail;
+pub use detail::{Edits, Loaded};
 mod gallery;
 mod home;
 mod instance;

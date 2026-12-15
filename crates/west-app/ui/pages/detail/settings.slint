@@ -1,0 +1,78 @@
+// Ayarlar sekmesi: ad, sürüm, yükleyici, bellek, Java, JVM, çözünürlük, görseller, Companion (Paket G)
+import { Ufuk } from "../../theme.slint";
+import { SegBar } from "../../widgets.slint";
+import { Icon } from "../../widgets/icon.slint";
+import { ScrollView } from "std-widgets.slint";
+import { DetailState } from "state.slint";
+import { ActBtn, Cap, Switch, TextBox, RunBanner } from "parts.slint";
+
+export component SettingsTab inherits ScrollView {
+    vertical-stretch: 1;
+    content-width: self.width - 12px;
+    property <length> fw: min(self.content-width, 760px);
+    property <length> rp: 84px;
+    Rectangle {
+        x: 0; y: 8px; width: parent.content-width; height: 12 * root.rp + 140px;
+        // 0 ad
+        Cap { x: 2px; y: 0; text: @tr("AD"); }
+        TextBox { x: 0; y: 22px; width: root.fw; placeholder: @tr("Paket adı"); text <=> DetailState.set-name; edited => { DetailState.set-dirty = true; } }
+        // 1 Minecraft sürümü
+        Cap { x: 2px; y: root.rp; text: @tr("MİNECRAFT SÜRÜMÜ"); }
+        Rectangle {
+            x: 0; y: root.rp + 22px; width: root.fw; height: 42px; border-radius: 14px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+            Text { x: 14px; width: parent.width - 160px; text: DetailState.set-mc; color: Ufuk.text; font-size: 14px; vertical-alignment: center; overflow: elide; }
+        }
+        ActBtn { x: root.fw - self.width - 2px; y: root.rp + 22px + 2px; height: 38px; icon: "edit"; text: @tr("Değiştir"); enabled: !DetailState.running; clicked => { DetailState.set-pick-mc(); } }
+        // 2 yükleyici
+        Cap { x: 2px; y: 2 * root.rp; text: @tr("MOD YÜKLEYİCİ"); }
+        SegBar {
+            x: 0; y: 2 * root.rp + 20px;
+            items: [{ key: "vanilla", label: "Vanilla", count: -1 }, { key: "fabric", label: "Fabric", count: -1 }, { key: "quilt", label: "Quilt", count: -1 }, { key: "forge", label: "Forge", count: -1 }, { key: "neoforge", label: "NeoForge", count: -1 }];
+            value <=> DetailState.set-loader;
+            changed => { DetailState.set-loader-picked(DetailState.set-loader); }
+        }
+        if DetailState.set-loader != "vanilla" : Rectangle {
+            x: 0; y: 2 * root.rp + 62px; width: root.fw; height: 36px; border-radius: 12px; background: #08081a50; border-width: 1px; border-color: Ufuk.line;
+            Text { x: 14px; width: parent.width - 150px; text: @tr("Sürüm") + ": " + (DetailState.set-loader-ver == "" ? @tr("seçilmedi") : DetailState.set-loader-ver); color: Ufuk.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
+            ActBtn { x: parent.width - self.width - 2px; y: -1px; height: 38px; icon: "list"; text: @tr("Seç"); enabled: !DetailState.running; clicked => { DetailState.set-pick-loader-ver(); } }
+        }
+        Text { x: 2px; y: 3 * root.rp + 20px; width: root.fw; text: @tr("Sürüm ya da yükleyici değişirse oyun dosyaları bir sonraki açılışta yeniden kurulur; modlar yeni sürümle uyumsuz olabilir."); color: Ufuk.warn; font-size: 12px; wrap: word-wrap; }
+        // 4 bellek
+        Cap { x: 2px; y: 4 * root.rp; text: @tr("BELLEK (MB)"); }
+        TextBox { x: 0; y: 4 * root.rp + 22px; width: root.fw - 96px; numeric: true; placeholder: @tr("Otomatik"); text <=> DetailState.set-mem; edited => { DetailState.set-dirty = true; } }
+        Rectangle {
+            x: root.fw - 88px; y: 4 * root.rp + 22px; width: 88px; height: 42px;
+            Rectangle { x: 0; y: 4px; width: 40px; height: 34px; border-radius: 17px; background: m1.has-hover ? #ffffff26 : #ffffff14; Icon { x: 12px; y: 9px; width: 16px; height: 16px; name: "minus"; tint: Ufuk.text; } m1 := TouchArea { mouse-cursor: pointer; clicked => { DetailState.set-mem-step(-1); } } }
+            Rectangle { x: 48px; y: 4px; width: 40px; height: 34px; border-radius: 17px; background: m2.has-hover ? #ffffff26 : #ffffff14; Icon { x: 12px; y: 9px; width: 16px; height: 16px; name: "plus"; tint: Ufuk.text; } m2 := TouchArea { mouse-cursor: pointer; clicked => { DetailState.set-mem-step(1); } } }
+        }
+        // 5 java
+        Cap { x: 2px; y: 5 * root.rp; text: @tr("JAVA"); }
+        TextBox { x: 0; y: 5 * root.rp + 22px; width: root.fw - 212px; placeholder: @tr("Otomatik (uygun sürüm seçilir)"); text <=> DetailState.set-java; edited => { DetailState.set-dirty = true; } }
+        ActBtn { x: root.fw - 204px; y: 5 * root.rp + 24px; icon: "list"; text: @tr("Seç"); clicked => { DetailState.set-pick-java(); } }
+        ActBtn { x: root.fw - 100px; y: 5 * root.rp + 24px; text: @tr("Otomatik"); clicked => { DetailState.set-java-auto(); } }
+        // 6 jvm
+        Cap { x: 2px; y: 6 * root.rp; text: @tr("JVM ARGÜMANLARI"); }
+        TextBox { x: 0; y: 6 * root.rp + 22px; width: root.fw; placeholder: @tr("Örn. -XX:+UseG1GC (boş bırakılırsa otomatik)"); text <=> DetailState.set-jvm; edited => { DetailState.set-dirty = true; } }
+        // 7 çözünürlük
+        Cap { x: 2px; y: 7 * root.rp; text: @tr("PENCERE BOYUTU"); }
+        TextBox { x: 0; y: 7 * root.rp + 22px; width: 150px; numeric: true; placeholder: @tr("Genişlik"); text <=> DetailState.set-w; edited => { DetailState.set-dirty = true; } }
+        Text { x: 160px; y: 7 * root.rp + 22px; width: 20px; height: 42px; text: "x"; color: Ufuk.muted; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+        TextBox { x: 190px; y: 7 * root.rp + 22px; width: 150px; numeric: true; placeholder: @tr("Yükseklik"); text <=> DetailState.set-h; edited => { DetailState.set-dirty = true; } }
+        // 8 kaydet
+        ActBtn { x: 0; y: 8 * root.rp; icon: "check"; text: @tr("Değişiklikleri kaydet"); primary: true; enabled: DetailState.set-dirty; clicked => { DetailState.set-save(); } }
+        if DetailState.running : Text { x: 220px; y: 8 * root.rp; height: 38px; text: @tr("Oyun açıkken ayarlar bir sonraki açılışta geçerli olur."); color: Ufuk.muted; font-size: 12px; vertical-alignment: center; }
+        // 9 görseller
+        Cap { x: 2px; y: 9 * root.rp; text: @tr("GÖRSELLER"); }
+        ActBtn { x: 0; y: 9 * root.rp + 22px; icon: "image"; text: @tr("Simge seç"); clicked => { DetailState.set-image("icon"); } }
+        ActBtn { x: 150px; y: 9 * root.rp + 22px; icon: "image"; text: @tr("Kapak seç"); clicked => { DetailState.set-image("banner"); } }
+        // 10 companion
+        if DetailState.comp-ok : Cap { x: 2px; y: 10 * root.rp; text: @tr("WEST COMPANION"); }
+        if DetailState.comp-ok : Rectangle {
+            x: 0; y: 10 * root.rp + 22px; width: root.fw; height: 100px; border-radius: 16px; background: #19163aa8; border-width: 1px; border-color: Ufuk.line;
+            Text { x: 16px; y: 12px; text: @tr("Tam parlaklık"); color: Ufuk.text; font-size: 14px; font-weight: 700; }
+            Text { x: 16px; y: 56px; text: @tr("FPS göstergesi"); color: Ufuk.text; font-size: 14px; font-weight: 700; }
+            Switch { x: parent.width - 66px; y: 10px; on: DetailState.comp-fullbright; toggled => { DetailState.comp-toggle("fullbright"); } }
+            Switch { x: parent.width - 66px; y: 56px; on: DetailState.comp-fps; toggled => { DetailState.comp-toggle("fps"); } }
+        }
+    }
+}

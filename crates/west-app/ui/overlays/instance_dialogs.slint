@@ -1,8 +1,141 @@
-// Sahip paket: G. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+// Paket işlem pencereleri (Paket G): metin girişi (yeniden adlandır / klonla / şablon), seçici liste (sürümler),
+// ve kütüphane bağlam menüsü. Onay için ortak ConfirmOverlay kullanılır.
+import { Ufuk } from "../theme.slint";
+import { Glass } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { PickItem } from "../structs.slint";
+import { ListView } from "std-widgets.slint";
+
 export global InstDlgState {
     in-out property <bool> open;
+    // 1 metin girişi, 2 seçici liste
+    in-out property <int> mode;
+    in-out property <string> title;
+    in-out property <string> hint;
+    in-out property <string> label;
+    in-out property <string> text;
+    in-out property <string> query;
+    in-out property <bool> busy;
+    in-out property <string> msg;
+    in-out property <[PickItem]> items;
+    callback submit(string);
+    callback picked(string);
+    callback query-edited(string);
+    callback cancelled();
+    // kütüphane bağlam menüsü
+    in-out property <bool> menu-open;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in-out property <string> menu-id;
+    in-out property <bool> menu-running;
+    callback menu-action(string, string);
+    public function show-menu(id: string, running: bool, x: length, y: length) {
+        menu-id = id; menu-running = running; menu-x = x; menu-y = y; menu-open = true;
+    }
+}
+
+component MenuItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> danger: false;
+    callback clicked();
+    height: 38px; border-radius: 10px;
+    background: ta.has-hover ? #ffffff1a : transparent;
+    Icon { x: 12px; y: 11px; width: 16px; height: 16px; name: root.icon; tint: root.danger ? Ufuk.danger : Ufuk.muted; }
+    Text { x: 40px; width: parent.width - 48px; text: root.text; color: root.danger ? Ufuk.danger : Ufuk.text; font-size: 13.5px; font-weight: 600; vertical-alignment: center; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component InstanceDialogs inherits Rectangle {
-    if InstDlgState.open : Rectangle { }
+    if InstDlgState.open : Rectangle {
+        background: #04041099;
+        TouchArea { clicked => { InstDlgState.open = false; InstDlgState.cancelled(); } }
+        Glass {
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            width: min(520px, parent.width - 60px);
+            height: InstDlgState.mode == 2 ? min(560px, parent.height - 80px) : 230px;
+            Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 22px; }
+            TouchArea { }
+            Text { x: 24px; y: 20px; width: parent.width - 80px; text: InstDlgState.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 20px; font-weight: 800; overflow: elide; }
+            Rectangle {
+                x: parent.width - 58px; y: 16px; width: 34px; height: 34px; border-radius: 17px; background: xa.has-hover ? #ffffff26 : #ffffff14;
+                Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "x"; tint: Ufuk.text; }
+                xa := TouchArea { mouse-cursor: pointer; clicked => { InstDlgState.open = false; InstDlgState.cancelled(); } }
+            }
+            if InstDlgState.mode == 1 : Rectangle {
+                x: 24px; y: 66px; width: parent.width - 48px; height: parent.height - 86px;
+                Text { x: 0; y: 0; width: parent.width; text: InstDlgState.hint; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; }
+                Rectangle {
+                    x: 0; y: 34px; width: parent.width; height: 44px; border-radius: 14px; background: #08081a73; border-width: 1px; border-color: ti.has-focus ? #ff8a4cb3 : Ufuk.line;
+                    Rectangle {
+                        x: 14px; y: 0; width: parent.width - 28px; height: parent.height; clip: true;
+                        ti := TextInput {
+                            x: 0; y: 0; width: parent.width; height: parent.height; text <=> InstDlgState.text; color: Ufuk.text; font-size: 14px; vertical-alignment: center;
+                            selection-background-color: #ff8a4c66; selection-foreground-color: white;
+                            accepted => { InstDlgState.submit(InstDlgState.text); }
+                            init => { self.focus(); }
+                        }
+                    }
+                }
+                if InstDlgState.msg != "" : Text { x: 0; y: 84px; width: parent.width; text: InstDlgState.msg; color: Ufuk.danger; font-size: 12.5px; }
+                Rectangle {
+                    x: parent.width - 150px; y: parent.height - 44px; width: 150px; height: 44px; border-radius: 22px; background: sa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                    Text { text: InstDlgState.label; color: Ufuk.on-accent; font-size: 14px; font-weight: 800; }
+                    sa := TouchArea { mouse-cursor: pointer; clicked => { InstDlgState.submit(InstDlgState.text); } }
+                }
+            }
+            if InstDlgState.mode == 2 : Rectangle {
+                x: 24px; y: 66px; width: parent.width - 48px; height: parent.height - 86px;
+                Rectangle {
+                    x: 0; y: 0; width: parent.width; height: 42px; border-radius: 21px; background: #08081a73; border-width: 1px; border-color: qi.has-focus ? #ff8a4cb3 : Ufuk.line;
+                    Icon { x: 14px; y: 12px; width: 18px; height: 18px; name: "search"; tint: Ufuk.faint; }
+                    Rectangle {
+                        x: 42px; y: 0; width: parent.width - 56px; height: parent.height; clip: true;
+                        qi := TextInput {
+                            x: 0; y: 0; width: parent.width; height: parent.height; text <=> InstDlgState.query; color: Ufuk.text; font-size: 14px; vertical-alignment: center;
+                            selection-background-color: #ff8a4c66; selection-foreground-color: white;
+                            edited => { InstDlgState.query-edited(self.text); }
+                            init => { self.focus(); }
+                        }
+                    }
+                }
+                if InstDlgState.busy : Text { x: 0; y: 58px; text: @tr("Yükleniyor…"); color: Ufuk.muted; font-size: 13px; }
+                if !InstDlgState.busy && InstDlgState.items.length == 0 : Text { x: 0; y: 58px; width: parent.width; text: @tr("Sonuç yok."); color: Ufuk.muted; font-size: 13px; }
+                ListView {
+                    x: 0; y: 54px; width: parent.width; height: parent.height - 54px;
+                    for it in InstDlgState.items : Rectangle {
+                        height: 46px;
+                        Rectangle {
+                            x: 0; y: 2px; width: parent.width; height: 42px; border-radius: 12px; background: ia.has-hover ? #ffffff1a : transparent;
+                            Text { x: 14px; y: it.sub == "" ? 12px : 5px; width: parent.width - 28px; text: it.label; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
+                            if it.sub != "" : Text { x: 14px; y: 23px; width: parent.width - 28px; text: it.sub; color: Ufuk.faint; font-size: 11.5px; overflow: elide; }
+                            ia := TouchArea { mouse-cursor: pointer; clicked => { InstDlgState.picked(it.key); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if InstDlgState.menu-open : Rectangle {
+        TouchArea {
+            pointer-event(e) => { if e.kind == PointerEventKind.down { InstDlgState.menu-open = false; } }
+        }
+        Rectangle {
+            property <length> mh: 6px * 2 + 7 * 38px;
+            x: clamp(InstDlgState.menu-x, 8px, parent.width - self.width - 8px);
+            y: clamp(InstDlgState.menu-y, 8px, parent.height - self.height - 8px);
+            width: 220px; height: self.mh; border-radius: 16px; background: #171438f5; border-width: 1px; border-color: Ufuk.line-strong;
+            TouchArea { }
+            VerticalLayout {
+                padding: 6px; spacing: 0px;
+                MenuItem { icon: InstDlgState.menu-running ? "square" : "play"; text: InstDlgState.menu-running ? @tr("Durdur") : @tr("Oyna"); clicked => { InstDlgState.menu-open = false; InstDlgState.menu-action("play", InstDlgState.menu-id); } }
+                MenuItem { icon: "box"; text: @tr("Ayrıntıları aç"); clicked => { InstDlgState.menu-open = false; InstDlgState.menu-action("open", InstDlgState.menu-id); } }
+                MenuItem { icon: "folder"; text: @tr("Klasörü aç"); clicked => { InstDlgState.menu-open = false; InstDlgState.menu-action("folder", InstDlgState.menu-id); } }
+                MenuItem { icon: "copy"; text: @tr("Klonla"); clicked => { InstDlgState.menu-open = false; InstDlgState.menu-action("clone", InstDlgState.menu-id); } }
+                MenuItem { icon: "edit"; text: @tr("Yeniden adlandır"); clicked => { InstDlgState.menu-open = false; InstDlgState.menu-action("rename", InstDlgState.menu-id); } }
+                MenuItem { icon: "layers"; text: @tr("Şablon yap"); clicked => { InstDlgState.menu-open = false; InstDlgState.menu-action("template", InstDlgState.menu-id); } }
+                MenuItem { icon: "trash"; text: @tr("Sil"); danger: true; clicked => { InstDlgState.menu-open = false; InstDlgState.menu-action("delete", InstDlgState.menu-id); } }
+            }
+        }
+    }
 }

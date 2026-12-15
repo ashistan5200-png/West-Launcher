@@ -1,0 +1,51 @@
+// Dosyalar sekmesi: oyun klasörü ağacı, açma ve basit metin düzenleyici (Paket G)
+import { Ufuk } from "../../theme.slint";
+import { Icon } from "../../widgets/icon.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+import { DetailState } from "state.slint";
+import { ActBtn, IconBtn, Empty } from "parts.slint";
+
+export component FilesTab inherits VerticalLayout {
+    spacing: 10px;
+    HorizontalLayout {
+        height: 38px; spacing: 8px; alignment: start;
+        if !DetailState.editing : ActBtn { icon: "arrow-left"; text: @tr("Üst klasör"); enabled: DetailState.path != ""; clicked => { DetailState.file-up(); } }
+        if !DetailState.editing : ActBtn { icon: "folder"; text: @tr("Klasörü aç"); clicked => { DetailState.files-folder(); } }
+        if DetailState.editing : ActBtn { icon: "check"; text: @tr("Kaydet"); primary: true; enabled: DetailState.edit-dirty; clicked => { DetailState.file-save(); } }
+        if DetailState.editing : ActBtn { icon: "x"; text: @tr("Kapat"); clicked => { DetailState.file-close(); } }
+        Text { text: "/" + (DetailState.editing ? DetailState.edit-path : DetailState.path); color: Ufuk.muted; font-size: 13px; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+    }
+    if !DetailState.editing : Rectangle {
+        vertical-stretch: 1;
+        Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; border-radius: 18px; background: #0f0e28a0; border-width: 1px; border-color: Ufuk.line; }
+        if DetailState.files.length == 0 : Empty { x: 18px; y: 16px; width: parent.width - 36px; text: DetailState.loading ? @tr("Yükleniyor…") : @tr("Bu klasör boş."); }
+        ListView {
+            x: 8px; y: 8px; width: parent.width - 16px; height: parent.height - 16px;
+            for f in DetailState.files : Rectangle {
+                height: 46px;
+                Rectangle {
+                    x: 0; y: 2px; width: parent.width; height: 42px; border-radius: 12px; background: fa.has-hover ? #ffffff12 : transparent;
+                    Icon { x: 14px; y: 12px; width: 18px; height: 18px; name: f.dir ? "folder" : "file-text"; tint: f.dir ? Ufuk.accent : Ufuk.muted; }
+                    Text { x: 46px; y: 0; width: parent.width - 46px - 140px; height: parent.height; text: f.name; color: Ufuk.text; font-size: 13.5px; font-weight: f.dir ? 700 : 600; vertical-alignment: center; overflow: elide; }
+                    Text { x: parent.width - 130px - 44px; y: 0; width: 120px; height: parent.height; text: f.sub; color: Ufuk.faint; font-size: 12px; vertical-alignment: center; horizontal-alignment: right; }
+                    fa := TouchArea { mouse-cursor: pointer; clicked => { DetailState.file-open(f.name); } }
+                    if f.editable : IconBtn { x: parent.width - 40px; y: 4px; icon: "edit"; clicked => { DetailState.file-edit(f.name); } }
+                }
+            }
+        }
+    }
+    if DetailState.editing : Rectangle {
+        vertical-stretch: 1; border-radius: 18px; background: #060614cc; border-width: 1px; border-color: Ufuk.line; clip: true;
+        ScrollView {
+            x: 8px; y: 8px; width: parent.width - 16px; height: parent.height - 16px;
+            content-width: max(self.visible-width, ed.preferred-width + 24px);
+            content-height: max(self.visible-height, ed.preferred-height + 24px);
+            ed := TextInput {
+                x: 4px; y: 2px; width: max(parent.width - 8px, self.preferred-width); height: max(parent.height - 4px, self.preferred-height);
+                text <=> DetailState.edit-text; wrap: no-wrap; color: #e4e0f7; font-size: 12.5px;
+                selection-background-color: #ff8a4c66; selection-foreground-color: white;
+                edited => { DetailState.edit-dirty = true; }
+            }
+        }
+    }
+}

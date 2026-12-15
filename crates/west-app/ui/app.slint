@@ -7,7 +7,7 @@ import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem } from "widgets.slint";
 import { Icon } from "widgets/icon.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast } from "structs.slint";
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem } from "structs.slint";
 import { ServersPage } from "pages/servers.slint";
 import { NewsPage } from "pages/news.slint";
 import { SkinsPage } from "pages/skins.slint";
@@ -34,7 +34,7 @@ import { TourState, TourOverlay } from "overlays/tour.slint";
 import { PaletteState, PaletteOverlay } from "overlays/palette.slint";
 import { ConfirmState, ConfirmOverlay } from "overlays/confirm.slint";
 import { ToastState, ToastLayer } from "overlays/toast.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast }
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem }
 export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, PhotoState, LightboxState, InstDlgState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState }
 
 // Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
@@ -116,17 +116,9 @@ export component App inherits Window {
     callback acc-select(string);
     callback acc-remove(string);
     callback acc-ms();
-    in property <[DetailRow]> det-mods;
-    in property <[DetailRow]> det-worlds;
-    in property <int> det-mod-count;
-    in property <int> det-world-count;
-    in property <int> det-res-count;
     in-out property <InstanceItem> det-inst;
     in-out property <string> det-id;
-    in-out property <string> det-tab: "general";
     callback open-instance(string);
-    callback det-toggle(string);
-    callback det-open-folder();
     in property <string> home-eyebrow;
     in property <[HomeRow]> home-worlds;
     in property <[HomeRow]> home-servers;
@@ -247,9 +239,8 @@ export component App inherits Window {
                     }
                     if root.page == 8 : Rectangle { DetailPage {
                         x: 0; y: 0; width: parent.width; height: parent.height;
-                        inst: root.det-inst; mods: root.det-mods; worlds: root.det-worlds; mod-count: root.det-mod-count; world-count: root.det-world-count; res-count: root.det-res-count;
-                        tab <=> root.det-tab; back => { root.page = 1; } play(id) => { root.play(id); }
-                        open-folder => { root.det-open-folder(); } toggle-mod(k) => { root.det-toggle(k); }
+                        inst: root.det-inst;
+                        back => { root.page = 1; } play(id) => { root.play(id); }
                     } }
                     if root.page == 1 : LibraryPage {
                         instances: root.lib-items; filters: root.lib-filters; eyebrow: root.lib-eyebrow;

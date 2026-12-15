@@ -20,3 +20,10 @@ export struct AccountItem { letter: string, uuid: string, name: string, microsof
 export struct ListRow { title: string, sub: string, key: string, color: color, extra: string }
 export struct ModItem { title: string, version: string, meta: string, letter: string }
 export struct Toast { id: int, kind: string, text: string }
+export struct ContentRow { id: string, title: string, sub: string, on: bool, color: color, letter: string, update: string, managed: bool, versionable: bool }
+export struct WorldRow { folder: string, sub: string, color: color, letter: string }
+export struct BackupRow { file: string, world: string, sub: string }
+export struct LogRow { path: string, title: string, sub: string, crash: bool }
+export struct LogLine { text: string, level: int }
+export struct FileRow { name: string, sub: string, dir: bool, editable: bool }
+export struct PickItem { key: string, label: string, sub: string }

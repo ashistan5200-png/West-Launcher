@@ -222,6 +222,8 @@ pub fn reload(app: &App) {
     let home = library(&entries, &crate::host::running_ids(), "", "all", 0);
     app.set_instances(ModelRc::new(VecModel::from(home.items)));
     refresh_library(app);
+    crate::detail::sync_inst(app);
+    crate::detail::sync_running(app);
 }
 
 pub fn wire(app: &App, svc: Option<Services>) {

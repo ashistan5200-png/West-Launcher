@@ -1,0 +1,83 @@
+// İçerik sekmesi: mod / kaynak paketi / shader / veri paketi listesi (Paket G)
+import { Ufuk } from "../../theme.slint";
+import { Chip, SearchBox, SegBar } from "../../widgets.slint";
+import { Icon } from "../../widgets/icon.slint";
+import { ListView } from "std-widgets.slint";
+import { ContentRow } from "../../structs.slint";
+import { DetailState } from "state.slint";
+import { ActBtn, IconBtn, Switch, Empty, RunBanner } from "parts.slint";
+
+component Row inherits Rectangle {
+    in property <ContentRow> r;
+    in property <bool> locked;
+    in property <bool> datapack;
+    height: 62px;
+    Rectangle {
+        x: 0; y: 4px; width: parent.width; height: 54px; border-radius: 16px; background: #19163aa8; border-width: 1px; border-color: Ufuk.line;
+        opacity: root.r.on ? 1 : 0.6;
+        Rectangle {
+            x: 10px; y: 7px; width: 40px; height: 40px; border-radius: 12px; background: root.r.color;
+            Text { text: root.r.letter; color: white; font-family: Ufuk.display; font-size: 17px; font-weight: 800; }
+        }
+        property <length> right: 66px + 44px + (root.r.versionable ? 40px : 0px) + (root.r.update != "" ? 128px : 0px) + 10px;
+        Text { x: 64px; y: 9px; width: parent.width - 64px - parent.right; text: root.r.title; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
+        Text { x: 64px; y: 29px; width: parent.width - 64px - parent.right; text: root.r.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+        // sağdan sola: aç/kapa, sil, sürüm, güncelle
+        Switch { x: parent.width - 66px; y: 13px; on: root.r.on; enabled: !root.locked && !root.r.managed; toggled => { DetailState.content-toggle(root.r.id); } }
+        IconBtn { x: parent.width - 66px - 44px; y: 10px; icon: "trash"; danger: true; enabled: !root.locked && !root.r.managed; clicked => { DetailState.content-delete(root.r.id); } }
+        if root.r.versionable : IconBtn { x: parent.width - 66px - 44px - 40px; y: 10px; icon: "layers"; enabled: !root.locked; clicked => { DetailState.content-version(root.r.id); } }
+        if root.r.update != "" : Rectangle {
+            x: parent.width - 66px - 44px - (root.r.versionable ? 40px : 0px) - 128px; y: 13px; width: 120px; height: 28px; border-radius: 14px;
+            background: root.locked ? #ffffff14 : (ua.has-hover ? Ufuk.accent-hover : Ufuk.accent);
+            Text { text: "→ " + root.r.update; color: root.locked ? Ufuk.faint : Ufuk.on-accent; font-size: 12px; font-weight: 800; overflow: elide; width: parent.width - 16px; horizontal-alignment: center; }
+            ua := TouchArea { enabled: !root.locked; mouse-cursor: pointer; clicked => { DetailState.content-update(root.r.id); } }
+        }
+    }
+}
+
+export component ContentTab inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 12px; height: 42px;
+        Rectangle {
+            horizontal-stretch: 1; height: 42px;
+            SegBar {
+                x: 0; y: 3px;
+                items: [
+                    { key: "mods", label: @tr("Modlar"), count: DetailState.mod-count },
+                    { key: "resourcepacks", label: @tr("Kaynak paketleri"), count: DetailState.res-count },
+                    { key: "shaders", label: @tr("Shader"), count: DetailState.shader-count },
+                    { key: "datapacks", label: @tr("Veri paketleri"), count: DetailState.dp-count },
+                ];
+                value <=> DetailState.sub;
+                changed => { DetailState.sub-changed(DetailState.sub); }
+            }
+        }
+        SearchBox { min-width: 260px; max-width: 260px; placeholder: @tr("İçerikte ara…"); text <=> DetailState.query; edited => { DetailState.filter-edited(); } }
+    }
+    HorizontalLayout {
+        spacing: 8px; height: 38px; alignment: start;
+        ActBtn { icon: "refresh"; text: DetailState.checking ? @tr("Denetleniyor…") : @tr("Güncellemeleri denetle"); enabled: !DetailState.checking && DetailState.sub != "datapacks"; clicked => { DetailState.content-refresh(); } }
+        if DetailState.updates > 0 : ActBtn { icon: "download"; text: @tr("Tümünü güncelle") + " (" + DetailState.updates + ")"; primary: true; enabled: !DetailState.running; clicked => { DetailState.content-update-all(); } }
+        ActBtn { icon: "plus"; text: @tr("Dosya ekle"); enabled: !DetailState.running && DetailState.sub != "datapacks"; clicked => { DetailState.content-add(); } }
+        ActBtn { icon: "compass"; text: @tr("Keşfet'te ara"); clicked => { DetailState.content-discover(); } }
+        Rectangle { }
+    }
+    if DetailState.running : RunBanner { }
+    if DetailState.sub == "datapacks" : HorizontalLayout {
+        spacing: 6px; height: 36px; alignment: start;
+        if DetailState.dp-worlds.length == 0 : Text { text: @tr("Veri paketleri için önce bir dünya gerekir."); color: Ufuk.muted; font-size: 13px; vertical-alignment: center; }
+        for w in DetailState.dp-worlds : Chip { label: w.label; on: DetailState.dp-world == w.key; clicked => { DetailState.dp-world-picked(w.key); } }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        if DetailState.content.length == 0 : Empty {
+            x: 0; y: 8px; width: parent.width;
+            text: DetailState.loading ? @tr("Yükleniyor…") : (DetailState.query != "" ? @tr("Aramayla eşleşen dosya yok.") : @tr("Burada henüz dosya yok."));
+        }
+        ListView {
+            x: 0; y: 0; width: parent.width; height: parent.height;
+            for r in DetailState.content : Row { r: r; locked: DetailState.running; datapack: DetailState.sub == "datapacks"; }
+        }
+    }
+}

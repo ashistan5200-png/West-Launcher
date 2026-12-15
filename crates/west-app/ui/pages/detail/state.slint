@@ -1,4 +1,103 @@
-// Sahip paket: G. P0 iskeleti (DetailPage içinde kullanılacak).
+// Paket ayrıntı sayfasının durumu (Paket G). Veriyi `src/detail.rs` yazar, düğmeleri `src/detail.rs` bağlar.
+import { ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem } from "../../structs.slint";
+
 export global DetailState {
     in-out property <bool> open;
+    in-out property <string> id;
+    in-out property <string> tab: "general";
+    in-out property <bool> running;
+    in-out property <bool> loading;
+
+    // Genel
+    in-out property <[PickItem]> info;
+    in-out property <int> mod-count;
+    in-out property <int> world-count;
+    in-out property <int> res-count;
+    in-out property <int> shader-count;
+    in-out property <int> dp-count;
+    in-out property <bool> comp-ok;
+    in-out property <bool> comp-fullbright;
+    in-out property <bool> comp-fps;
+
+    // İçerik
+    in-out property <string> sub: "mods";
+    in-out property <string> query;
+    in-out property <[ContentRow]> content;
+    in-out property <int> updates;
+    in-out property <bool> checking;
+    in-out property <string> dp-world;
+    in-out property <[PickItem]> dp-worlds;
+
+    // Dünyalar
+    in-out property <[WorldRow]> worlds;
+    in-out property <[BackupRow]> backups;
+
+    // Loglar
+    in-out property <[LogRow]> logs;
+    in-out property <string> log-sel;
+    in-out property <string> log-title;
+    in-out property <[LogLine]> lines;
+    in-out property <string> log-query;
+    in-out property <bool> log-busy;
+    in-out property <int> log-scroll;
+
+    // Dosyalar
+    in-out property <string> path;
+    in-out property <[FileRow]> files;
+    in-out property <bool> editing;
+    in-out property <string> edit-path;
+    in-out property <string> edit-text;
+    in-out property <bool> edit-dirty;
+
+    // Ayarlar
+    in-out property <string> set-name;
+    in-out property <string> set-mc;
+    in-out property <string> set-loader: "vanilla";
+    in-out property <string> set-loader-ver;
+    in-out property <string> set-mem;
+    in-out property <string> set-java;
+    in-out property <string> set-jvm;
+    in-out property <string> set-w;
+    in-out property <string> set-h;
+    in-out property <bool> set-dirty;
+    in-out property <string> jvm-preview;
+
+    callback tab-changed(string);
+    callback sub-changed(string);
+    callback filter-edited();
+    callback content-refresh();
+    callback content-update-all();
+    callback content-update(string);
+    callback content-toggle(string);
+    callback content-delete(string);
+    callback content-version(string);
+    callback content-add();
+    callback content-discover();
+    callback dp-world-picked(string);
+    callback world-backup(string);
+    callback world-delete(string);
+    callback world-folder();
+    callback backup-restore(string);
+    callback backups-folder();
+    callback log-open(string);
+    callback log-query-edited();
+    callback log-share();
+    callback log-pack();
+    callback log-folder();
+    callback file-open(string);
+    callback file-up();
+    callback file-edit(string);
+    callback file-save();
+    callback file-close();
+    callback files-folder();
+    callback set-save();
+    callback set-pick-mc();
+    callback set-pick-loader-ver();
+    callback set-loader-picked(string);
+    callback set-pick-java();
+    callback set-java-auto();
+    callback set-mem-step(int);
+    callback set-image(string);
+    callback comp-toggle(string);
+    callback act(string);
 }

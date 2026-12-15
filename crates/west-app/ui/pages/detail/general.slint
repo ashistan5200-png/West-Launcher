@@ -1,0 +1,54 @@
+// Genel sekmesi: özet kartları, bilgi, paket işlemleri (Paket G)
+import { Ufuk } from "../../theme.slint";
+import { Glass } from "../../widgets.slint";
+import { InstanceItem } from "../../structs.slint";
+import { ScrollView } from "std-widgets.slint";
+import { DetailState } from "state.slint";
+import { ActBtn, Cap } from "parts.slint";
+
+export component GeneralTab inherits ScrollView {
+    in property <InstanceItem> inst;
+    vertical-stretch: 1;
+    content-width: self.width - 12px;
+    property <length> ih: 28px + DetailState.info.length * 30px;
+    Rectangle {
+        x: 0; y: 0; width: parent.content-width; height: 100px + 30px + root.ih + 40px + 2 * 54px + 40px;
+        HorizontalLayout {
+            x: 0; y: 0; width: parent.width; height: 92px; spacing: 14px;
+            for st in [
+                { k: @tr("OYNAMA SÜRESİ"), v: root.inst.playtime },
+                { k: @tr("SON OYNANAN"), v: root.inst.ago },
+                { k: @tr("MOD"), v: DetailState.mod-count },
+                { k: @tr("DÜNYA"), v: DetailState.world-count },
+                { k: @tr("KAYNAK / SHADER"), v: DetailState.res-count + DetailState.shader-count },
+            ] : Glass {
+                horizontal-stretch: 1;
+                Text { x: 16px; y: 18px; width: parent.width - 32px; text: st.k; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; overflow: elide; }
+                Text { x: 16px; y: 44px; width: parent.width - 32px; text: st.v; color: Ufuk.text; font-family: Ufuk.display; font-size: 18px; font-weight: 800; overflow: elide; }
+            }
+        }
+        Cap { x: 2px; y: 112px; text: @tr("BİLGİ"); }
+        Glass {
+            x: 0; y: 134px; width: parent.width; height: root.ih;
+            for it[i] in DetailState.info : Rectangle {
+                x: 0; y: 14px + i * 30px; width: parent.width; height: 30px;
+                Text { x: 18px; width: 170px; text: it.label; color: Ufuk.faint; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                Text { x: 190px; width: parent.width - 190px - 18px; text: it.sub; color: Ufuk.text; font-size: 13px; vertical-alignment: center; overflow: elide; }
+            }
+        }
+        Cap { x: 2px; y: 134px + root.ih + 18px; text: @tr("İŞLEMLER"); }
+        HorizontalLayout {
+            x: 0; y: 134px + root.ih + 40px; width: parent.width; height: 38px; spacing: 8px; alignment: start;
+            ActBtn { icon: "copy"; text: @tr("Klonla"); clicked => { DetailState.act("clone"); } }
+            ActBtn { icon: "edit"; text: @tr("Yeniden adlandır"); clicked => { DetailState.act("rename"); } }
+            ActBtn { icon: "layers"; text: @tr("Şablon yap"); clicked => { DetailState.act("template"); } }
+            ActBtn { icon: "upload"; text: @tr("Dışa aktar (.mrpack)"); clicked => { DetailState.act("export"); } }
+        }
+        HorizontalLayout {
+            x: 0; y: 134px + root.ih + 86px; width: parent.width; height: 38px; spacing: 8px; alignment: start;
+            ActBtn { icon: "external-link"; text: @tr("Masaüstü kısayolu"); clicked => { DetailState.act("shortcut"); } }
+            ActBtn { icon: "refresh"; text: @tr("Onar"); enabled: !DetailState.running; clicked => { DetailState.act("repair"); } }
+            ActBtn { icon: "trash"; text: @tr("Sil"); danger: true; enabled: !DetailState.running; clicked => { DetailState.act("delete"); } }
+        }
+    }
+}
