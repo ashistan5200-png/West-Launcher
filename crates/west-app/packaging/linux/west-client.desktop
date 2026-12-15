@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=West Client
+Comment=Minecraft launcher
+Comment[tr]=Minecraft launcher
+Exec=west-client %u
+Icon=west-launcher
+Terminal=false
+Categories=Game;
+MimeType=x-scheme-handler/westclient;
+StartupWMClass=west-client

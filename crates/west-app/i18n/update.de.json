@@ -1,0 +1,20 @@
+{
+ "Yeni sürüm {}": "Neue Version {}",
+ "Yeni sürüm hazır": "Neue Version bereit",
+ "Denetleniyor…": "Suche läuft…",
+ "Denetlenemedi": "Suche fehlgeschlagen",
+ "Güncelsin": "Alles aktuell",
+ "Sürüm {} yüklü, yeni sürüm {}": "Version {} installiert, neue Version {}",
+ "Sürüm {}": "Version {}",
+ "İndirildi, kurulmaya hazır": "Heruntergeladen, bereit zur Installation",
+ "İndiriliyor… {}": "Wird heruntergeladen… {}",
+ "İndiriliyor…": "Wird heruntergeladen…",
+ "Kur ve yeniden başlat": "Installieren und neu starten",
+ "Sonra": "Später",
+ "İndir": "Herunterladen",
+ "Sürüm sayfası": "Release-Seite",
+ "Kapat": "Schließen",
+ "Yeniden denetle": "Erneut suchen",
+ "Yeni sürüm {0} hazır; ayrıntılar için üstteki düğmeye tıkla": "Version {0} ist bereit; Details über die Schaltfläche oben",
+ "Güncelleme indirilemedi: bağlantı kesildi": "Update konnte nicht heruntergeladen werden: Verbindung unterbrochen"
+}

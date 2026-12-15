@@ -1,0 +1,34 @@
+# West Client (Rust) için macOS (.app, .dmg) ve Linux (AppImage) paketleri: cargo-packager.
+# Yollar depo köküne göredir; scripts/package-rust.sh bu dosyayı kökten çalıştırır.
+# Windows kurulumu NSIS ile (installer/make-installer.py), Linux .deb ise elle (packaging/linux/build-deb.sh) üretilir.
+# `version` aşağıda yer tutucudur: scripts/package-rust.sh dosyayı kökte geçici olarak kopyalayıp package.json'daki
+# sürümü yazar ve `cargo packager --config` ile onu kullanır.
+product-name = "West Client"
+identifier = "dev.west.launcher"
+version = "0.0.0"
+description = "West Client — Minecraft launcher"
+long-description = "West Client: sürümleri, modları, skinleri ve ekran görüntülerini tek yerden yöneten Minecraft launcher'ı."
+authors = ["West"]
+publisher = "West"
+homepage = "https://github.com/ashistan5200-png/West-Launcher"
+out-dir = "dist-rust/packager"
+binaries-dir = "dist-rust/stage/bin"
+icons = ["src-tauri/icons/32x32.png", "src-tauri/icons/128x128.png", "src-tauri/icons/128x128@2x.png", "src-tauri/icons/icon.icns"]
+
+# Ana ikili west-client; klasik Tauri ikilisi "Klasik sürüme geç" için yanında durur
+[[binaries]]
+path = "west-client"
+main = true
+
+[[binaries]]
+path = "west-launcher"
+
+# Oyun içi eşlikçi (companion) jar'ları: macOS'ta Contents/Resources/companion, AppImage'de usr/lib/<ürün>/companion
+[[resources]]
+src = "src-tauri/resources/companion/*.jar"
+target = "companion"
+
+[macos]
+minimum-system-version = "11.0"
+info-plist-path = "crates/west-app/packaging/macos/Info.plist"
+# İmzasız (klasik sürümle aynı); imzalama sırları eklenirse signing-identity burada verilir.

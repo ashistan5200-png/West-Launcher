@@ -1,0 +1,20 @@
+{
+ "Yeni sürüm {}": "New version {}",
+ "Yeni sürüm hazır": "New version ready",
+ "Denetleniyor…": "Checking…",
+ "Denetlenemedi": "Could not check",
+ "Güncelsin": "You are up to date",
+ "Sürüm {} yüklü, yeni sürüm {}": "Version {} installed, new version {}",
+ "Sürüm {}": "Version {}",
+ "İndirildi, kurulmaya hazır": "Downloaded, ready to install",
+ "İndiriliyor… {}": "Downloading… {}",
+ "İndiriliyor…": "Downloading…",
+ "Kur ve yeniden başlat": "Install and restart",
+ "Sonra": "Later",
+ "İndir": "Download",
+ "Sürüm sayfası": "Release page",
+ "Kapat": "Close",
+ "Yeniden denetle": "Check again",
+ "Yeni sürüm {0} hazır; ayrıntılar için üstteki düğmeye tıkla": "Version {0} is ready; click the button at the top for details",
+ "Güncelleme indirilemedi: bağlantı kesildi": "Update could not be downloaded: connection lost"
+}
