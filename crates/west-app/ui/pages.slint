@@ -17,6 +17,7 @@ export struct SetRow { key: string, title: string, desc: string, kind: int, on: 
 export struct SetGroup { title: string, rows: [SetRow], y: length, h: length }
 export struct HitItem { title: string, author: string, desc: string, tags: string, downloads: string, letter: string, color: color, url: string }
 export struct HomeRow { title: string, sub: string, letter: string, color: color, key: string }
+export struct DetailRow { title: string, sub: string, on: bool, key: string, color: color }
 export struct ModItem { title: string, version: string, meta: string, letter: string }
 
 export component PageTitle inherits VerticalLayout {
@@ -849,3 +850,95 @@ export component LibraryPage inherits VerticalLayout {
         }
     }
 }
+
+export component DetailPage inherits VerticalLayout {
+    in property <InstanceItem> inst;
+    in property <[DetailRow]> mods;
+    in property <[DetailRow]> worlds;
+    in property <int> mod-count;
+    in property <int> world-count;
+    in property <int> res-count;
+    in-out property <string> tab: "general";
+    callback back();
+    callback play(string);
+    callback open-folder();
+    callback toggle-mod(string);
+    horizontal-stretch: 1;
+    spacing: 16px;
+    HorizontalLayout {
+        height: 36px; alignment: start;
+        SmallBtn { text: "←  Kütüphane"; clicked => { root.back(); } }
+    }
+    Rectangle {
+        height: 170px; border-radius: 22px; clip: true; border-width: 1px; border-color: Ufuk.line;
+        Cover {
+            x: 0; y: 0; width: parent.width; height: parent.height; sky-a: root.inst.sky-a; sky-b: root.inst.sky-b; sun: 0.8;
+            Rectangle { background: @linear-gradient(90deg, #0a0924f2 0%, #0a092499 55%, #0a092400 100%); }
+        }
+        Rectangle {
+            x: 26px; y: 29px; width: 112px; height: 112px; border-radius: 28px; background: @linear-gradient(135deg, root.inst.sky-a, root.inst.sky-b); border-width: 1px; border-color: #ffffff2e;
+            Text { text: root.inst.initial; color: white; font-family: Ufuk.display; font-size: 52px; font-weight: 800; }
+        }
+        LoaderBadge { x: 160px; y: 28px; text: root.inst.loader; kind: root.inst.loader-kind; }
+        Text { x: 160px; y: 52px; width: parent.width - 160px - 40px; text: root.inst.name; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; overflow: elide; }
+        Text { x: 160px; y: 94px; width: parent.width - 160px - 40px; text: root.inst.meta; color: #ffffffcc; font-size: 14px; overflow: elide; }
+        Rectangle {
+            x: 160px; y: 122px; width: 118px; height: 38px; border-radius: 19px; background: pa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+            Text { text: root.inst.running ? "■  Durdur" : "▶  Oyna"; color: Ufuk.on-accent; font-size: 14px; font-weight: 800; }
+            pa := TouchArea { mouse-cursor: pointer; clicked => { root.play(root.inst.id); } }
+        }
+        Rectangle {
+            x: 290px; y: 122px; width: 130px; height: 38px; border-radius: 19px; background: fa.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
+            Text { text: "▤  Klasörü aç"; color: white; font-size: 13px; font-weight: 700; }
+            fa := TouchArea { mouse-cursor: pointer; clicked => { root.open-folder(); } }
+        }
+    }
+    SegBar {
+        items: [
+            { key: "general", label: "Genel", count: -1 },
+            { key: "mods", label: "Modlar", count: root.mod-count },
+            { key: "worlds", label: "Dünyalar", count: root.world-count },
+        ];
+        value <=> root.tab;
+    }
+    if root.tab == "general" : HorizontalLayout {
+        spacing: 14px; height: 120px;
+        for st in [
+            { k: "OYNAMA SÜRESİ", v: root.inst.playtime },
+            { k: "SON OYNANAN", v: root.inst.ago },
+            { k: "MOD", v: root.mod-count },
+            { k: "DÜNYA", v: root.world-count },
+            { k: "RESOURCE / SHADER", v: root.res-count },
+        ] : Glass {
+            horizontal-stretch: 1;
+            Text { x: 18px; y: 22px; text: st.k; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+            Text { x: 18px; y: 50px; width: parent.width - 36px; text: st.v; color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
+        }
+    }
+    if root.tab == "mods" || root.tab == "worlds" : ScrollView {
+        vertical-stretch: 1;
+        content-width: self.width - 12px;
+        Rectangle {
+            x: 0; y: 0; width: parent.content-width;
+            height: (root.tab == "mods" ? root.mods.length : root.worlds.length) * 62px + 10px;
+            if (root.tab == "mods" ? root.mods.length : root.worlds.length) == 0 : Text {
+                y: 10px; text: root.tab == "mods" ? "Bu pakette mod yok." : "Henüz dünya yok."; color: Ufuk.muted; font-size: 14px;
+            }
+            for r[i] in (root.tab == "mods" ? root.mods : root.worlds) : Rectangle {
+                x: 0; y: i * 62px; width: parent.width; height: 54px; border-radius: 16px; background: #19163aa8; border-width: 1px; border-color: Ufuk.line;
+                opacity: (root.tab == "mods" && !r.on) ? 0.55 : 1;
+                Rectangle { x: 10px; y: 7px; width: 40px; height: 40px; border-radius: 12px; background: r.color; Text { text: r.title; color: white; font-family: Ufuk.display; font-size: 17px; font-weight: 800; overflow: clip; } }
+                Text { x: 64px; y: 9px; width: parent.width - 64px - 90px; text: r.title; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
+                Text { x: 64px; y: 29px; width: parent.width - 64px - 90px; text: r.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+                if root.tab == "mods" : Rectangle {
+                    x: parent.width - 66px; y: 13px; width: 50px; height: 28px; border-radius: 14px; background: r.on ? Ufuk.accent : #ffffff1f;
+                    animate background { duration: Ufuk.quick; }
+                    Rectangle { y: 3px; width: 22px; height: 22px; border-radius: 11px; x: r.on ? 25px : 3px; background: r.on ? Ufuk.on-accent : #e8e6ff; animate x { duration: Ufuk.quick; } }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.toggle-mod(r.key); } }
+                }
+            }
+        }
+    }
+    if root.tab == "general" : Rectangle { vertical-stretch: 1; }
+}
+

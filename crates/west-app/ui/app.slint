@@ -6,8 +6,8 @@ import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, SegItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, DetailRow, DetailPage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, SegItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -48,6 +48,17 @@ export component App inherits Window {
     callback srv-copy(string);
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
+    in property <[DetailRow]> det-mods;
+    in property <[DetailRow]> det-worlds;
+    in property <int> det-mod-count;
+    in property <int> det-world-count;
+    in property <int> det-res-count;
+    in-out property <InstanceItem> det-inst;
+    in-out property <string> det-id;
+    in-out property <string> det-tab: "general";
+    callback open-instance(string);
+    callback det-toggle(string);
+    callback det-open-folder();
     in property <string> home-eyebrow;
     in property <[HomeRow]> home-worlds;
     in property <[HomeRow]> home-servers;
@@ -155,11 +166,17 @@ export component App inherits Window {
                     worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top;
                     play(id) => { root.play(id); } go(p) => { root.page = p; }
                 }
+                if root.page == 8 : Rectangle { DetailPage {
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    inst: root.det-inst; mods: root.det-mods; worlds: root.det-worlds; mod-count: root.det-mod-count; world-count: root.det-world-count; res-count: root.det-res-count;
+                    tab <=> root.det-tab; back => { root.page = 1; } play(id) => { root.play(id); }
+                    open-folder => { root.det-open-folder(); } toggle-mod(k) => { root.det-toggle(k); }
+                } }
                 if root.page == 1 : LibraryPage {
                     instances: root.lib-items; filters: root.lib-filters; eyebrow: root.lib-eyebrow;
                     query <=> root.lib-query; filter <=> root.lib-filter; sort <=> root.lib-sort; view <=> root.lib-view;
                     changed => { root.lib-changed(); }
-                    play(id) => { root.play(id); }
+                    play(id) => { root.play(id); } open(id) => { root.open-instance(id); }
                 }
                 if root.page == 3 : ServersPage {
                     servers: root.servers; regions: root.srv-regions; query <=> root.srv-query; region <=> root.srv-region;

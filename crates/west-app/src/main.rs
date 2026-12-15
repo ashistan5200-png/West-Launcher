@@ -1,3 +1,4 @@
+use slint::Model as _;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::{ModelRc, Rgb8Pixel, SharedString, VecModel};
 use std::rc::Rc;
@@ -7,6 +8,7 @@ use west_core::paths::Paths;
 slint::include_modules!();
 
 mod data;
+mod detail;
 mod host;
 mod news;
 mod gallery;
@@ -82,6 +84,20 @@ fn setup(app: &App, host: Option<host::Services>) {
         });
         h2_initial_search(&host, app);
     }
+    let weak = app.as_weak();
+    app.on_open_instance(move |id| detail::open(weak.clone(), id.to_string()));
+    let weak = app.as_weak();
+    app.on_det_toggle(move |k| {
+        if let Some(a) = weak.upgrade() {
+            detail::toggle(&a, &k);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_det_open_folder(move || {
+        if let Some(a) = weak.upgrade() {
+            detail::open_folder(&a.get_det_id());
+        }
+    });
     app.on_open_url(|u| open_url(&u));
     let svc = host.clone();
     let cur = move || svc.as_ref().map(|h| h.settings()).unwrap_or_default();
@@ -176,6 +192,10 @@ fn setup(app: &App, host: Option<host::Services>) {
             servers::push(app);
             *news::NOTES.lock().unwrap() = news::demo();
             news::push(app);
+            detail::demo(app);
+            if let Some(i) = app.get_instances().iter().next() {
+                app.set_det_inst(i);
+            }
             home::demo(app);
             browse::demo(app);
             *gallery::SHOTS.lock().unwrap() = gallery::demo();
