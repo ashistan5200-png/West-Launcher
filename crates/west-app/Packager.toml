@@ -3,6 +3,7 @@
 # Windows kurulumu NSIS ile (installer/make-installer.py), Linux .deb ise elle (packaging/linux/build-deb.sh) üretilir.
 # `version` aşağıda yer tutucudur: scripts/package-rust.sh dosyayı kökte geçici olarak kopyalayıp package.json'daki
 # sürümü yazar ve `cargo packager  ile onu kullanır.
+name = "west-client"
 product-name = "West Client"
 identifier = "dev.west.launcher"
 version = "0.0.0"
