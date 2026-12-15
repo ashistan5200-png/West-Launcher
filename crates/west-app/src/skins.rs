@@ -172,10 +172,13 @@ pub fn wire(app: &App, svc: Option<Services>) {
     {
         let (weak, svc_u) = (app.as_weak(), svc.clone());
         app.on_skin_upload(move || {
-            if let (Some(a), Some(h)) = (weak.upgrade(), svc_u.as_ref()) {
-                if let Some(f) = rfd::FileDialog::new().add_filter("Skin (PNG)", &["png"]).pick_file() {
-                    h.import_skin(a.as_weak(), f.display().to_string());
-                }
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc_u.clone()) {
+                let w = a.as_weak();
+                crate::ui_util::pick_file("Skin (PNG)", &["png"], move |f| {
+                    if let (Some(a), Some(f)) = (w.upgrade(), f) {
+                        h.import_skin(a.as_weak(), f.display().to_string());
+                    }
+                });
             }
         });
         if let Some(h) = &svc {
@@ -235,12 +238,26 @@ pub fn wire(app: &App, svc: Option<Services>) {
     app.on_skin_delete(move || {
         if let Some(a) = weak.upgrade() {
             let id = a.get_skin_selected().to_string();
-            if let Some(h) = &svc_del {
-                h.delete_skin(id.clone());
+            if id.is_empty() {
+                return;
             }
-            SKINS.lock().unwrap().retain(|s| s.id != id);
-            a.set_skin_selected("".into());
-            push(&a);
+            let name = SKINS.lock().unwrap().iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
+            let (w, svc_del) = (a.as_weak(), svc_del.clone());
+            crate::ui_util::confirm(&a, &tr("Skin silinsin mi?"), &crate::i18n::trf("\"{0}\" skin kütüphanesinden kalıcı olarak silinir.", &[&name]), &tr("Sil"), true, move |yes| {
+                let Some(a) = w.upgrade() else { return };
+                if !yes {
+                    return;
+                }
+                if let Some(h) = &svc_del {
+                    if let Err(e) = h.delete_skin(id.clone()) {
+                        crate::ui_util::toast(&a, "error", &e);
+                        return;
+                    }
+                }
+                SKINS.lock().unwrap().retain(|s| s.id != id);
+                a.set_skin_selected("".into());
+                push(&a);
+            });
         }
     });
 }

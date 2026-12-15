@@ -78,7 +78,8 @@ pub fn export_screenshot(state: &AppState, path: String, dest: String) -> Result
 /// Silme işletim sisteminin çöp kutusuna gider; yanlışlıkla silinen geri alınabilir.
 pub fn delete_screenshot(state: &AppState, path: String) -> Result<()> {
     let p = guard(&state.paths, &path)?;
-    trash::delete(&p).or_else(|_| std::fs::remove_file(&p)).map_err(|e| AppError::msg(format!("silinemedi: {e}")))
+    // Çöp Kutusu kullanılamıyorsa dosya kalıcı silinmez; hata bildirilir
+    trash::delete(&p).map_err(|e| AppError::msg(crate::i18n::tf("Çöp Kutusu'na taşınamadı, dosya silinmedi: {0}", &[&e])))
 }
 
 pub fn save_screenshot_edit(state: &AppState, source: String, png_base64: String) -> Result<Screenshot> {

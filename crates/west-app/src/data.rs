@@ -218,15 +218,27 @@ pub fn refresh_library(app: &App) {
 }
 
 /// Diskten paketleri yeniden okur (oluşturma/aktarma/geri yükleme sonrası)
+/// Disk okuması arka planda yapılır; yalnızca en yeni isteğin sonucu uygulanır
 pub fn reload(app: &App) {
-    let paths = Paths::new(Paths::default_root());
-    let entries = from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
-    ALL.with(|a| *a.borrow_mut() = entries.clone());
-    let home = library(&entries, &crate::host::running_ids(), "", "all", 0);
-    app.set_instances(ModelRc::new(VecModel::from(home.items)));
-    refresh_library(app);
-    crate::detail::sync_inst(app);
-    crate::detail::sync_running(app);
+    use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
+    static GEN: AtomicU64 = AtomicU64::new(0);
+    let my = GEN.fetch_add(1, SeqCst) + 1;
+    let weak = app.as_weak();
+    std::thread::spawn(move || {
+        let paths = crate::host::paths();
+        let entries = from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
+        let _ = weak.upgrade_in_event_loop(move |app| {
+            if GEN.load(SeqCst) != my {
+                return;
+            }
+            ALL.with(|a| *a.borrow_mut() = entries.clone());
+            let home = library(&entries, &crate::host::running_ids(), "", "all", 0);
+            app.set_instances(ModelRc::new(VecModel::from(home.items)));
+            refresh_library(&app);
+            crate::detail::sync_inst(&app);
+            crate::detail::sync_running(&app);
+        });
+    });
 }
 
 pub fn wire(app: &App, svc: Option<Services>) {

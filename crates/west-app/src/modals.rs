@@ -1,6 +1,6 @@
 //! Modallar: yeni instance, Çöp Kutusu, başka launcher'dan aktarma
 
-use crate::i18n::trf;
+use crate::i18n::{tr, trf};
 use crate::{host::Services, App, ListRow};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::sync::Mutex;
@@ -80,24 +80,36 @@ pub fn wire(app: &App, svc: Option<Services>) {
     });
     let (weak, s) = (app.as_weak(), svc.clone());
     app.on_modal_row_del(move |k| {
-        if let (Some(a), Some(h)) = (weak.upgrade(), s.as_ref()) {
-            h.trash_purge(a.as_weak(), Some(k.to_string()));
+        if let (Some(a), Some(h)) = (weak.upgrade(), s.clone()) {
+            let (w, k) = (a.as_weak(), k.to_string());
+            crate::ui_util::confirm(&a, &tr("Kalıcı olarak silinsin mi?"), &tr("Paket Çöp Kutusu'ndan silinir ve geri getirilemez."), &tr("Kalıcı sil"), true, move |yes| {
+                if let (true, Some(a)) = (yes, w.upgrade()) {
+                    h.trash_purge(a.as_weak(), Some(k));
+                }
+            });
         }
     });
     let (weak, s) = (app.as_weak(), svc.clone());
     app.on_modal_empty(move || {
-        if let (Some(a), Some(h)) = (weak.upgrade(), s.as_ref()) {
-            h.trash_purge(a.as_weak(), None);
+        if let (Some(a), Some(h)) = (weak.upgrade(), s.clone()) {
+            let w = a.as_weak();
+            crate::ui_util::confirm(&a, &tr("Çöp Kutusu boşaltılsın mı?"), &tr("Çöp Kutusu'ndaki bütün paketler kalıcı olarak silinir; geri getirilemez."), &tr("Boşalt"), true, move |yes| {
+                if let (true, Some(a)) = (yes, w.upgrade()) {
+                    h.trash_purge(a.as_weak(), None);
+                }
+            });
         }
     });
     let (weak, s) = (app.as_weak(), svc);
     app.on_modal_pick(move || {
-        if let (Some(a), Some(h)) = (weak.upgrade(), s.as_ref()) {
-            let file = rfd::FileDialog::new().add_filter("Modpack", &["mrpack", "zip"]).pick_file();
-            if let Some(f) = file {
-                a.set_modal_msg(crate::i18n::tr("Modpack kuruluyor…").into());
-                h.import_modpack(a.as_weak(), f.display().to_string());
-            }
+        if let (Some(a), Some(h)) = (weak.upgrade(), s.clone()) {
+            let w = a.as_weak();
+            crate::ui_util::pick_file("Modpack", &["mrpack", "zip"], move |file| {
+                if let (Some(a), Some(f)) = (w.upgrade(), file) {
+                    a.set_modal_msg(crate::i18n::tr("Modpack kuruluyor…").into());
+                    h.import_modpack(a.as_weak(), f.display().to_string());
+                }
+            });
         }
     });
 }

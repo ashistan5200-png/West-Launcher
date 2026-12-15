@@ -225,7 +225,18 @@ fn schedule_push(app: &App) {
     });
 }
 
+static REFRESH_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Bir yenileme sürerken gelen istekler birleştirilir: bitince tek bir yenileme daha yapılır
+static REFRESH_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static REFRESH_AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn refresh(app: slint::Weak<App>) {
+    use std::sync::atomic::Ordering::SeqCst;
+    if REFRESH_BUSY.swap(true, SeqCst) {
+        REFRESH_AGAIN.store(true, SeqCst);
+        return;
+    }
+    let my = REFRESH_GEN.fetch_add(1, SeqCst) + 1;
     let svc = svc();
     if let Some(a) = app.upgrade() {
         a.global::<GalleryState>().set_loading(true);
@@ -235,11 +246,21 @@ pub fn refresh(app: slint::Weak<App>) {
         if let Some(s) = &svc {
             s.gallery_thumbs(missing);
         }
-        let _ = app.upgrade_in_event_loop(move |a| {
-            *SHOTS.lock().unwrap() = shots;
-            a.global::<GalleryState>().set_loading(false);
-            push(&a);
+        let again = app.clone();
+        let sent = app.upgrade_in_event_loop(move |a| {
+            if REFRESH_GEN.load(SeqCst) == my {
+                *SHOTS.lock().unwrap() = shots;
+                a.global::<GalleryState>().set_loading(false);
+                push(&a);
+            }
+            REFRESH_BUSY.store(false, SeqCst);
+            if REFRESH_AGAIN.swap(false, SeqCst) {
+                refresh(again);
+            }
         });
+        if sent.is_err() {
+            REFRESH_BUSY.store(false, SeqCst);
+        }
     });
 }
 

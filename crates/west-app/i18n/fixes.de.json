@@ -7,5 +7,13 @@
  "{0} oyununu {1} sunucusunda başlat?": "{0} auf dem Server {1} starten?",
  "{0} oyununu başlat?": "{0} starten?",
  "Bir bağlantı oyunu başlatmak istiyor": "Ein Link möchte ein Spiel starten",
- "Başlat": "Starten"
+ "Başlat": "Starten",
+ "Skin silinsin mi?": "Diesen Skin löschen?",
+ "\"{0}\" skin kütüphanesinden kalıcı olarak silinir.": "„{0}“ wird endgültig aus der Skin-Bibliothek gelöscht.",
+ "Kalıcı olarak silinsin mi?": "Endgültig löschen?",
+ "Paket Çöp Kutusu'ndan silinir ve geri getirilemez.": "Die Instanz wird aus dem Papierkorb entfernt und kann nicht wiederhergestellt werden.",
+ "Kalıcı sil": "Endgültig löschen",
+ "Çöp Kutusu boşaltılsın mı?": "Papierkorb leeren?",
+ "Çöp Kutusu'ndaki bütün paketler kalıcı olarak silinir; geri getirilemez.": "Alle Instanzen im Papierkorb werden endgültig gelöscht und können nicht wiederhergestellt werden.",
+ "Boşalt": "Leeren"
 }

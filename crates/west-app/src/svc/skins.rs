@@ -26,8 +26,8 @@ impl Services {
         let _ = west_core::commands::skins::update_skin(self.state, id, None, slim, favorite);
     }
 
-    pub fn delete_skin(&self, id: String) {
-        let _ = west_core::commands::skins::delete_skin(self.state, id);
+    pub fn delete_skin(&self, id: String) -> Result<(), String> {
+        west_core::commands::skins::delete_skin(self.state, id).map_err(|e| e.to_string())
     }
 
     pub fn import_skin(&self, ui: Weak<App>, path: String) {

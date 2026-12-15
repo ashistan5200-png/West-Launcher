@@ -6,16 +6,22 @@ use super::Services;
 impl Services {
     /// Sunucuya en son oynanan pakette katıl
     pub fn join_server(&self, addr: String) {
-        let paths = &self.state.paths;
-        let mut list = west_core::instance::InstanceManager::new(paths).list().unwrap_or_default();
-        list.retain(|i| !i.is_template);
-        list.sort_by(|a, b| b.last_played.cmp(&a.last_played));
-        match list.first() {
-            Some(i) => self.launch(i.id.clone(), Some(addr)),
-            None => {
-                let _ = self.ui.upgrade_in_event_loop(|a| a.set_status(tr("Önce bir instance oluştur.").into()));
+        // Paket listesi diskten okunur: arayüz iş parçacığını bekletmemek için arka planda
+        let me = self.clone();
+        self.rt.spawn_blocking(move || {
+            let mut list = west_core::instance::InstanceManager::new(&me.state.paths).list().unwrap_or_default();
+            list.retain(|i| !i.is_template);
+            list.sort_by(|a, b| b.last_played.cmp(&a.last_played));
+            match list.first().map(|i| i.id.clone()) {
+                Some(id) => {
+                    let m = me.clone();
+                    let _ = me.ui.upgrade_in_event_loop(move |_| m.launch(id, Some(addr)));
+                }
+                None => {
+                    let _ = me.ui.upgrade_in_event_loop(|a| a.set_status(tr("Önce bir instance oluştur.").into()));
+                }
             }
-        }
+        });
     }
 
     pub fn spawn_servers(&self) {
@@ -29,11 +35,22 @@ impl Services {
                 .filter(|s| s.java != Some(false))
                 .map(|s| crate::servers::Row { name: s.name, address: s.address, desc: s.desc, region: s.region, tags: s.tags.join(" "), ..Default::default() })
                 .collect();
+            // Daha yeni bir yenileme başladıysa eski sonucu yazma
+            if SRV_GEN.load(std::sync::atomic::Ordering::SeqCst) != my {
+                return;
+            }
             *crate::servers::ROWS.lock().unwrap() = rows.clone();
             let u = ui.clone();
             let _ = u.upgrade_in_event_loop(|a| crate::servers::push(&a));
             let next = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let rows = std::sync::Arc::new(rows);
+            // Aynı adres birden çok satırda olabilir: bir kez sorgula, hepsini güncelle
+            let mut uniq: Vec<String> = Vec::new();
+            for r in &rows {
+                if !uniq.contains(&r.address) {
+                    uniq.push(r.address.clone());
+                }
+            }
+            let rows = std::sync::Arc::new(uniq);
             let mut workers = Vec::new();
             for _ in 0..4 {
                 let (next, rows, ui) = (next.clone(), rows.clone(), ui.clone());
@@ -46,14 +63,14 @@ impl Services {
                         if SRV_GEN.load(std::sync::atomic::Ordering::SeqCst) != my {
                             break;
                         }
-                        let addr = rows[i].address.clone();
+                        let addr = rows[i].clone();
                         let res = west_core::features::probe(&addr).await;
                         if SRV_GEN.load(std::sync::atomic::Ordering::SeqCst) != my {
                             break;
                         }
                         {
                             let mut g = crate::servers::ROWS.lock().unwrap();
-                            if let Some(r) = g.iter_mut().find(|r| r.address == addr) {
+                            for r in g.iter_mut().filter(|r| r.address == addr) {
                                 match &res {
                                     Ok(p) => {
                                         r.state = 1;

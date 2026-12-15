@@ -75,7 +75,28 @@ impl Services {
         west_core::commands::settings::get_settings(self.state)
     }
 
+    /// Bellekteki ayar hemen güncellenir (ardışık okumalar tutarlı kalsın); disk yazımı ve Discord ayarı sıralı bir arka plan iş parçacığında yapılır
     pub fn save_settings(&self, s: west_core::settings::Settings) {
-        let _ = west_core::commands::settings::save_settings(self.state, s);
+        use std::sync::{mpsc, OnceLock};
+        static SAVER: OnceLock<mpsc::Sender<west_core::settings::Settings>> = OnceLock::new();
+        let state = self.state;
+        crate::i18n::apply_lang(&s.language);
+        *state.settings.write() = s.clone();
+        let tx = SAVER.get_or_init(|| {
+            let (tx, rx) = mpsc::channel::<west_core::settings::Settings>();
+            std::thread::spawn(move || {
+                while let Ok(mut s) = rx.recv() {
+                    // aradaki eski kayıtları atla: yalnızca en sonuncusu yazılır
+                    while let Ok(next) = rx.try_recv() {
+                        s = next;
+                    }
+                    if let Err(e) = west_core::commands::settings::save_settings(state, s) {
+                        tracing::warn!("ayarlar kaydedilemedi: {e}");
+                    }
+                }
+            });
+            tx
+        });
+        let _ = tx.send(s);
     }
 }

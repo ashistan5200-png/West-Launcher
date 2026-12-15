@@ -250,5 +250,6 @@ fn main() {
     app.show().unwrap();
     slint::run_event_loop_until_quit().unwrap();
     single::shutdown();
+    prefs::flush();
     std::process::exit(0);
 }

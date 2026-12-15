@@ -7,5 +7,13 @@
  "{0} oyununu {1} sunucusunda başlat?": "Start {0} on the server {1}?",
  "{0} oyununu başlat?": "Start {0}?",
  "Bir bağlantı oyunu başlatmak istiyor": "A link wants to start a game",
- "Başlat": "Start"
+ "Başlat": "Start",
+ "Skin silinsin mi?": "Delete this skin?",
+ "\"{0}\" skin kütüphanesinden kalıcı olarak silinir.": "\"{0}\" will be permanently deleted from the skin library.",
+ "Kalıcı olarak silinsin mi?": "Delete permanently?",
+ "Paket Çöp Kutusu'ndan silinir ve geri getirilemez.": "The instance is removed from the Trash and cannot be restored.",
+ "Kalıcı sil": "Delete forever",
+ "Çöp Kutusu boşaltılsın mı?": "Empty the Trash?",
+ "Çöp Kutusu'ndaki bütün paketler kalıcı olarak silinir; geri getirilemez.": "All instances in the Trash are permanently deleted and cannot be restored.",
+ "Boşalt": "Empty"
 }

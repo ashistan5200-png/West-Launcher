@@ -131,8 +131,11 @@ impl Library {
         let mut items = self.list();
         items.retain(|e| e.id != id);
         self.save(&items)?;
-        let _ = std::fs::remove_file(self.png_path(id));
-        Ok(())
+        match std::fs::remove_file(self.png_path(id)) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(AppError::at(&self.png_path(id), e)),
+        }
     }
 }
 

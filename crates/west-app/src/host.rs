@@ -147,6 +147,14 @@ pub fn running_ids() -> Vec<String> {
     STATE.get().map(|s| s.running.lock().keys().cloned().collect()).unwrap_or_default()
 }
 
+/// Uygulama durumundaki yollar (dizinli; her çağrıda diski taramaz)
+pub fn paths() -> west_core::paths::Paths {
+    match STATE.get() {
+        Some(s) => s.paths.clone(),
+        None => west_core::paths::Paths::new(west_core::paths::Paths::default_root()),
+    }
+}
+
 pub fn is_running(id: &str) -> bool {
     STATE.get().is_some_and(|s| s.running.lock().contains_key(id))
 }

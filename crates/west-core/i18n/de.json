@@ -360,5 +360,6 @@
  "\"{0}\" zaten ekli.": "\"{0}\" ist bereits hinzugefügt.",
  "Bu sürümde indirilecek dosya yok.": "Diese Version hat keine herunterladbare Datei.",
  "Güncellemenin doğrulama özeti yok; güvenlik için kurulmadı": "Das Update hat keine Prüfsumme; aus Sicherheitsgründen nicht installiert",
- "Sürüm kimliği belirlenemedi": "Versions-ID konnte nicht ermittelt werden"
+ "Sürüm kimliği belirlenemedi": "Versions-ID konnte nicht ermittelt werden",
+ "Çöp Kutusu'na taşınamadı, dosya silinmedi: {0}": "Konnte nicht in den Papierkorb verschoben werden, Datei wurde nicht gelöscht: {0}"
 }

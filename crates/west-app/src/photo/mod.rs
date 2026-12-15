@@ -181,6 +181,8 @@ thread_local! {
     static ED: RefCell<Option<Editor>> = const { RefCell::new(None) };
     static SVC: RefCell<Option<Services>> = const { RefCell::new(None) };
     static TIMER: RefCell<Option<Timer>> = const { RefCell::new(None) };
+    /// Açılması beklenen dosya: gecikmeli ya da eski bir yükleme sonucu yeni açılanı ezmesin
+    static WANT: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 fn with_ed<R>(f: impl FnOnce(&mut Editor) -> R) -> Option<R> {
@@ -1157,6 +1159,7 @@ pub fn open(app: &App, path: &str) {
     };
     let st = app.global::<PhotoState>();
     ED.with(|e| *e.borrow_mut() = None);
+    WANT.with(|w| *w.borrow_mut() = Some(path.to_string()));
     st.set_view(Image::default());
     st.set_name(file_name(path).into());
     st.set_pro(pro_enabled());
@@ -1168,9 +1171,10 @@ pub fn open(app: &App, path: &str) {
 
 pub fn loaded(app: &App, path: &str, res: Result<(u32, u32, Vec<u8>), String>) {
     let st = app.global::<PhotoState>();
-    if !st.get_open() {
+    if !st.get_open() || WANT.with(|w| w.borrow().as_deref() != Some(path)) {
         return;
     }
+    WANT.with(|w| *w.borrow_mut() = None);
     match res {
         Ok((w, h, rgba)) => {
             let doc = Doc::from_rgba(w, h, &rgba, &tr("Arka plan"));
@@ -1198,6 +1202,7 @@ fn guide_once(app: &App) {
 
 fn do_close(app: &App) {
     ED.with(|e| *e.borrow_mut() = None);
+    WANT.with(|w| *w.borrow_mut() = None);
     TIMER.with(|c| *c.borrow_mut() = None);
     let st = app.global::<PhotoState>();
     st.set_open(false);
