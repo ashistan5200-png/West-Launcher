@@ -12,7 +12,7 @@ impl Services {
             let _ = west_core::commands::launch::kill_instance(state, id);
             return;
         }
-        let name = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_else(|_| "Oyuncu".into());
+        let name = crate::prefs::get::<String>("offline.name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_else(|_| "Oyuncu".into()));
         let name: String = name.chars().take(16).collect();
         let _ = ui.upgrade_in_event_loop(|a| {
             a.set_busy(true);

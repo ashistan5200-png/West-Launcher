@@ -8,3 +8,6 @@ pub fn shot(_app: &App, _overlay: &str) {}
 
 /// Tanıtım turunu başlatır
 pub fn start_tour(_app: &App) {}
+
+/// Kurulum sihirbazını yeniden açar (Paket K doldurur)
+pub fn start_wizard(_app: &App) {}

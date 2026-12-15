@@ -1,17 +1,185 @@
 import { Ufuk } from "../theme.slint";
-import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
+import { Glass, PageHead, SegBar } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
 import { SetRow, SetGroup, AccountItem, SegItem } from "../structs.slint";
 import { ScrollView } from "std-widgets.slint";
 
-// Sahip paket: J. P0 iskeleti
+// Sahip paket: J. Satır yükseklikleri ve konumları Rust'ta hesaplanır (settings.rs::layout_row); burada yalnızca çizilir.
 export global SettingsState {
     in-out property <bool> open;
-}
-
-export component SettingsPage inherits VerticalLayout {
     in property <[SetGroup]> groups;
     in property <[SegItem]> tabs;
     in-out property <string> tab: "general";
+    // kaydırma alanının içerik genişliği; değişince Rust açıklama yüksekliklerini yeniden hesaplar
+    in-out property <length> width: 800px;
+    // West hesabı kartı: 0 yükleniyor, 1 çıkış yapılmış, 2 giriş yapılmış, 3 bu sürümde kapalı
+    in property <int> west-state: 0;
+    in property <string> west-user;
+    in property <string> west-email;
+    in property <string> west-msg;
+    in property <bool> west-busy;
+    in-out property <string> west-mail-in;
+    in-out property <string> west-pass-in;
+    callback width-changed();
+    callback tab-changed();
+    callback toggle(string);
+    callback choose(string, string);
+    callback step(string, int);
+    callback text(string, string);
+    callback action(string, string);
+    callback west-login(string, string);
+    callback west-logout();
+}
+
+// Tek satırlık metin alanı: Enter ya da odak kaybında `commit` çağrılır
+component SetInput inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> secret: false;
+    in-out property <string> text;
+    callback commit(string);
+    height: 36px; border-radius: 18px;
+    background: #08081a73; border-width: 1px; border-color: ti.has-focus ? #ff8a4cb3 : Ufuk.line;
+    animate border-color { duration: Ufuk.quick; }
+    Rectangle {
+        x: 14px; width: parent.width - 28px; clip: true;
+        ti := TextInput {
+            x: 0; width: parent.width; text <=> root.text; color: Ufuk.text; font-size: 13px; vertical-alignment: center;
+            input-type: root.secret ? InputType.password : InputType.text;
+            selection-background-color: #ff8a4c66; selection-foreground-color: white;
+            accepted => { root.commit(self.text); }
+            changed has-focus => { if !self.has-focus { root.commit(self.text); } }
+        }
+        if ti.text == "" : Text { x: 0; width: parent.width; text: root.placeholder; color: Ufuk.faint; font-size: 13px; vertical-alignment: center; overflow: elide; }
+    }
+}
+
+// tone: 0 sade, 1 asıl eylem (turuncu), 2 tehlikeli
+component SetPill inherits Rectangle {
+    in property <string> text;
+    in property <int> tone: 0;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 36px; width: l.preferred-width + 36px; border-radius: 18px;
+    background: !enabled ? #ffffff0c
+        : tone == 1 ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent)
+        : tone == 2 ? (ta.has-hover ? #ff6b7a4d : #ff6b7a26)
+        : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: tone == 1 ? 0px : 1px;
+    border-color: tone == 2 ? #ff6b7a66 : Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    l := Text {
+        text: root.text; font-size: 13px; font-weight: 700;
+        color: !enabled ? Ufuk.faint : tone == 1 ? Ufuk.on-accent : tone == 2 ? Ufuk.danger : Ufuk.text;
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Bir ayar satırı. Düzen alanları (h, hd, dh, cw, st) Rust'tan gelir.
+// kind: 0 anahtar, 1 seçenek, 2 −/+, 3 bilgi, 4 düğme, 5 metin alanı, 6 klasör seçici, 7 renk örnekleri + özel renk,
+//       8 tehlikeli düğme, 9 çok satırlı bilgi, 10 liste (eylemli), 11 çoklu seçenek
+component SetRowView inherits Rectangle {
+    in property <SetRow> r;
+    in property <bool> first;
+    property <length> cy: r.st ? r.hd + 2px : (r.hd - 36px) / 2;
+    pure function ax(w: length) -> length { return r.st ? 20px : root.width - 20px - w; }
+    pure function descw() -> length { return r.st || r.cw == 0px ? root.width - 40px : root.width - 40px - r.cw - 24px; }
+    y: r.y; height: r.h;
+    if !first : Rectangle { x: 20px; y: 0; width: parent.width - 40px; height: 1px; background: Ufuk.line; }
+    Text { x: 20px; y: r.desc == "" && !r.st && r.kind < 9 ? (r.hd - 20px) / 2 : 13px; width: root.descw(); text: r.title; color: Ufuk.text; font-size: 14.5px; font-weight: 700; overflow: elide; }
+    if r.desc != "" : Text { x: 20px; y: 35px; width: root.descw(); height: r.dh; text: r.desc; color: Ufuk.muted; font-size: 12px; wrap: word-wrap; }
+
+    if r.kind == 0 : Rectangle {
+        x: root.ax(50px); y: root.cy + 4px; width: 50px; height: 28px; border-radius: 14px;
+        background: r.on ? Ufuk.accent : #ffffff1f;
+        animate background { duration: Ufuk.quick; }
+        Rectangle {
+            y: 3px; width: 22px; height: 22px; border-radius: 11px;
+            x: r.on ? 25px : 3px; background: r.on ? Ufuk.on-accent : #e8e6ff;
+            animate x { duration: Ufuk.quick; }
+        }
+        TouchArea { mouse-cursor: pointer; clicked => { SettingsState.toggle(r.key); } }
+    }
+    if r.kind == 1 || r.kind == 11 : Rectangle {
+        x: root.ax(self.width); y: root.cy; height: 36px; width: ol.preferred-width + 6px;
+        border-radius: 18px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+        ol := HorizontalLayout {
+            padding: 3px; spacing: 2px;
+            for o in r.opts : Rectangle {
+                property <bool> sel: r.kind == 11 ? o.count == 1 : r.value == o.key;
+                width: ot.preferred-width + 22px; border-radius: 15px;
+                background: sel ? Ufuk.accent : (ta.has-hover ? #ffffff12 : transparent);
+                ot := Text { text: o.label; color: sel ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; }
+                ta := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.choose(r.key, o.key); } }
+            }
+        }
+    }
+    if r.kind == 2 : Rectangle {
+        x: root.ax(170px); y: root.cy; width: 170px; height: 36px;
+        Rectangle { x: 0; y: 0; width: 36px; height: 36px; border-radius: 18px; background: mi.has-hover ? #ffffff26 : #ffffff14; Icon { width: 16px; height: 16px; name: "minus"; tint: Ufuk.text; } mi := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.step(r.key, -1); } } }
+        Text { x: 36px; y: 0; width: 98px; height: 36px; text: r.value; color: Ufuk.text; font-size: 13.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        Rectangle { x: 134px; y: 0; width: 36px; height: 36px; border-radius: 18px; background: pl.has-hover ? #ffffff26 : #ffffff14; Icon { width: 16px; height: 16px; name: "plus"; tint: Ufuk.text; } pl := TouchArea { mouse-cursor: pointer; clicked => { SettingsState.step(r.key, 1); } } }
+    }
+    if r.kind == 4 || r.kind == 8 : SetPill {
+        x: root.ax(self.width); y: root.cy; text: r.value; tone: r.kind == 8 ? 2 : (r.extra == "primary" ? 1 : 0);
+        clicked => { SettingsState.action(r.key, ""); }
+    }
+    if r.kind == 5 : SetInput {
+        x: root.ax(r.cw); y: root.cy; width: r.cw; text: r.value; placeholder: r.hint; secret: r.extra == "secret";
+        commit(t) => { SettingsState.text(r.key, t); }
+    }
+    if r.kind == 6 : HorizontalLayout {
+        x: root.ax(self.preferred-width); y: root.cy; width: self.preferred-width; height: 36px; spacing: 8px;
+        if r.extra != "" : SetPill { text: r.extra; clicked => { SettingsState.action(r.key, "reset"); } }
+        SetPill { text: r.value; clicked => { SettingsState.action(r.key, "pick"); } }
+    }
+    if r.kind == 7 : HorizontalLayout {
+        x: root.ax(self.preferred-width); y: root.cy; width: self.preferred-width; height: 36px; spacing: 8px;
+        for c in r.list : Rectangle {
+            width: 28px;
+            Rectangle {
+                y: 4px; width: 28px; height: 28px; border-radius: 14px; background: c.color;
+                border-width: c.extra == "on" ? 2px : 1px; border-color: c.extra == "on" ? Ufuk.text : #ffffff40;
+                if c.extra == "on" : Icon { width: 14px; height: 14px; name: "check"; tint: #1a0e08; }
+                TouchArea { mouse-cursor: pointer; clicked => { SettingsState.choose(r.key, c.key); } }
+            }
+        }
+        SetInput { width: 96px; text: r.value; placeholder: "#rrggbb"; commit(t) => { SettingsState.text(r.key, t); } }
+    }
+    // çok satırlı bilgi: satırlar başlık/açıklamanın altında
+    if r.kind == 9 : Rectangle {
+        y: r.hd; height: r.h - r.hd;
+        for p[i] in r.list : Rectangle {
+            x: 20px; y: i * 26px; width: parent.width - 40px; height: 26px;
+            Text { x: 0; width: parent.width - 130px; text: p.title; color: p.key == "" ? Ufuk.text : Ufuk.accent; font-size: 13px; font-weight: p.key == "" ? 500 : 700; vertical-alignment: center; overflow: elide; }
+            Text { x: parent.width - 120px; width: 120px; text: p.sub; color: Ufuk.muted; font-size: 12.5px; horizontal-alignment: right; vertical-alignment: center; }
+            if p.key != "" : TouchArea { mouse-cursor: pointer; clicked => { SettingsState.action(r.key, p.key); } }
+        }
+    }
+    // eylemli liste (Java çalışma ortamları)
+    if r.kind == 10 : Rectangle {
+        y: r.hd; height: r.h - r.hd;
+        for p[i] in r.list : Rectangle {
+            x: 20px; y: i * 46px; width: parent.width - 40px; height: 46px;
+            Rectangle { x: 0; y: 0; width: parent.width; height: 1px; background: Ufuk.line; }
+            Text { x: 0; y: 7px; width: parent.width - 150px; text: p.title; color: Ufuk.text; font-size: 13.5px; font-weight: 700; overflow: elide; }
+            Text { x: 0; y: 25px; width: parent.width - 150px; text: p.sub; color: Ufuk.muted; font-size: 12px; overflow: elide; }
+            if p.extra != "" : SetPill { x: parent.width - self.width; y: 5px; height: 34px; text: p.extra; clicked => { SettingsState.action(r.key, p.key); } }
+            if p.extra == "" : Icon { x: parent.width - 18px; y: 14px; width: 18px; height: 18px; name: "check"; tint: Ufuk.success; }
+        }
+    }
+}
+
+component SetGroupView inherits Rectangle {
+    in property <SetGroup> g;
+    y: g.y; height: g.h;
+    if g.title != "" : Text { x: 2px; y: 0; text: g.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
+    Glass {
+        x: 0; y: g.title == "" ? 0px : 30px; width: parent.width; height: parent.height - (g.title == "" ? 0px : 30px);
+        for r[i] in g.rows : SetRowView { x: 0; width: parent.width; r: r; first: i == 0; }
+    }
+}
+
+export component SettingsPage inherits VerticalLayout {
     in property <[AccountItem]> accounts;
     in property <string> acc-code;
     in property <string> acc-url;
@@ -22,123 +190,72 @@ export component SettingsPage inherits VerticalLayout {
     callback acc-remove(string);
     callback acc-ms();
     callback acc-open-url(string);
-    callback tab-changed();
-    callback toggle(string);
-    callback choose(string, string);
-    callback step(string, int);
     horizontal-stretch: 1; spacing: 18px;
-    PageHead { title: "Ayarlar"; sub: "Her değişiklik anında kaydedilir"; }
-    SegBar { items: root.tabs; value <=> root.tab; changed => { root.tab-changed(); } }
-    if root.tab == "accounts" : ScrollView {
+    // Hesaplar sekmesinde gruplardan önce gelen özel bölümün yüksekliği (hesap listesi, hesap ekleme, West hesabı)
+    property <length> acc-block: root.ao + 334px + (SettingsState.west-state == 2 ? 90px : SettingsState.west-state == 1 ? 220px : 50px) + 24px;
+    property <length> ao: root.accounts.length * 66px + (root.accounts.length == 0 ? 30px : 0px);
+    property <length> top: SettingsState.tab == "accounts" ? root.acc-block : 0px;
+    changed width => { SettingsState.width = root.width - 12px; SettingsState.width-changed(); }
+    PageHead { title: @tr("Ayarlar"); sub: @tr("Her değişiklik anında kaydedilir"); }
+    SegBar { items: SettingsState.tabs; value <=> SettingsState.tab; changed => { SettingsState.tab-changed(); } }
+    ScrollView {
         vertical-stretch: 1;
         content-width: self.width - 12px;
         Rectangle {
             x: 0; y: 0; width: parent.content-width;
-            height: root.accounts.length * 66px + 330px;
-            Text { x: 2px; y: 0; text: "Hesapların"; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
-            if root.accounts.length == 0 : Text { x: 2px; y: 34px; text: "Henüz hesap yok. Aşağıdan Microsoft ile giriş yap ya da offline bir ad ekle."; color: Ufuk.muted; font-size: 13px; }
-            for a[i] in root.accounts : Glass {
-                x: 0; y: 30px + i * 66px; width: parent.width; height: 58px;
-                Rectangle { x: 12px; y: 9px; width: 40px; height: 40px; border-radius: 12px; background: a.microsoft ? #3b7be8 : #6b5aa8; Text { text: a.letter; color: white; font-family: Ufuk.display; font-size: 18px; font-weight: 800; } }
-                Text { x: 66px; y: 10px; width: parent.width - 66px - 240px; text: a.name; color: Ufuk.text; font-size: 14.5px; font-weight: 700; overflow: elide; }
-                Text { x: 66px; y: 31px; text: (a.microsoft ? "Microsoft" : "Offline") + (a.active ? "  ·  etkin" : ""); color: a.active ? Ufuk.success : Ufuk.faint; font-size: 12px; }
-                if !a.active : Rectangle {
-                    x: parent.width - 176px; y: 12px; width: 84px; height: 34px; border-radius: 17px; background: sa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
-                    Text { text: "Etkin yap"; color: Ufuk.on-accent; font-size: 12px; font-weight: 800; }
-                    sa := TouchArea { mouse-cursor: pointer; clicked => { root.acc-select(a.uuid); } }
+            height: root.top + (SettingsState.groups.length == 0 ? 10px : SettingsState.groups[SettingsState.groups.length - 1].y + SettingsState.groups[SettingsState.groups.length - 1].h + 24px);
+            if SettingsState.tab == "accounts" : Rectangle {
+                x: 0; y: 0; width: parent.width; height: root.acc-block;
+                Text { x: 2px; y: 0; text: @tr("Hesapların"); color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
+                if root.accounts.length == 0 : Text { x: 2px; y: 34px; width: parent.width - 4px; text: @tr("Henüz hesap yok. Aşağıdan Microsoft ile giriş yap ya da offline bir ad ekle."); color: Ufuk.muted; font-size: 13px; wrap: word-wrap; }
+                for a[i] in root.accounts : Glass {
+                    x: 0; y: 30px + i * 66px; width: parent.width; height: 58px;
+                    Rectangle { x: 12px; y: 9px; width: 40px; height: 40px; border-radius: 12px; background: a.microsoft ? #3b7be8 : #6b5aa8; Text { text: a.letter; color: white; font-family: Ufuk.display; font-size: 18px; font-weight: 800; } }
+                    Text { x: 66px; y: 10px; width: parent.width - 66px - 240px; text: a.name; color: Ufuk.text; font-size: 14.5px; font-weight: 700; overflow: elide; }
+                    Text { x: 66px; y: 31px; text: (a.microsoft ? @tr("Microsoft") : @tr("Offline")) + (a.active ? "  ·  " + @tr("etkin") : ""); color: a.active ? Ufuk.success : Ufuk.faint; font-size: 12px; }
+                    if !a.active : SetPill { x: parent.width - 176px - 14px; y: 12px; height: 34px; text: @tr("Etkin yap"); tone: 1; clicked => { root.acc-select(a.uuid); } }
+                    SetPill { x: parent.width - self.width - 14px; y: 12px; height: 34px; text: @tr("Kaldır"); tone: 2; clicked => { root.acc-remove(a.uuid); } }
                 }
-                Rectangle {
-                    x: parent.width - 84px; y: 12px; width: 70px; height: 34px; border-radius: 17px; background: ra.has-hover ? #ff6b7a59 : #ffffff14;
-                    Text { text: "Kaldır"; color: Ufuk.danger; font-size: 12px; font-weight: 700; }
-                    ra := TouchArea { mouse-cursor: pointer; clicked => { root.acc-remove(a.uuid); } }
-                }
-            }
-            Text { x: 2px; y: 54px + root.accounts.length * 66px; text: "Hesap ekle"; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
-            Glass {
-                x: 0; y: 84px + root.accounts.length * 66px; width: parent.width; height: 200px;
-                Text { x: 20px; y: 16px; text: "Microsoft hesabı"; color: Ufuk.text; font-size: 14.5px; font-weight: 700; }
-                Text { x: 20px; y: 38px; width: parent.width - 220px; text: "Tarayıcıda bir kod girerek giriş yaparsın; şifren West Client'a hiç ulaşmaz."; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
-                Rectangle {
-                    x: parent.width - 170px; y: 18px; width: 150px; height: 38px; border-radius: 19px; background: ma.has-hover ? Ufuk.accent-hover : Ufuk.accent;
-                    Text { text: "Microsoft ile giriş"; color: Ufuk.on-accent; font-size: 13px; font-weight: 800; }
-                    ma := TouchArea { mouse-cursor: pointer; clicked => { root.acc-ms(); } }
-                }
-                if root.acc-code != "" : Rectangle {
-                    x: 20px; y: 70px; width: parent.width - 40px; height: 52px; border-radius: 14px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
-                    Text { x: 16px; text: root.acc-code; color: Ufuk.accent; font-family: Ufuk.display; font-size: 24px; font-weight: 800; letter-spacing: 3px; horizontal-alignment: left; }
-                    Text { x: 190px; width: parent.width - 190px - 140px; text: root.acc-url + " adresine bu kodu gir"; color: Ufuk.muted; font-size: 12.5px; overflow: elide; }
-                    Rectangle {
-                        x: parent.width - 126px; y: 9px; width: 110px; height: 34px; border-radius: 17px; background: oa.has-hover ? #ffffff26 : #ffffff14;
-                        Text { text: "Tarayıcıda aç"; color: Ufuk.text; font-size: 12px; font-weight: 700; }
-                        oa := TouchArea { mouse-cursor: pointer; clicked => { root.acc-open-url(root.acc-url); } }
-                    }
-                }
-                if root.acc-msg != "" : Text { x: 20px; y: 130px; width: parent.width - 40px; text: root.acc-msg; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
-                Rectangle { x: 20px; y: 152px; width: parent.width - 40px; height: 1px; background: Ufuk.line; }
-                SearchBox { x: 20px; y: 156px + 0px; width: 280px; height: 36px; placeholder: "Offline kullanıcı adı"; text <=> root.acc-name; }
-                Rectangle {
-                    x: 312px; y: 156px; width: 120px; height: 36px; border-radius: 18px; background: oa2.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
-                    Text { text: "Offline ekle"; color: Ufuk.text; font-size: 12.5px; font-weight: 700; }
-                    oa2 := TouchArea { mouse-cursor: pointer; clicked => { root.acc-add(root.acc-name); root.acc-name = ""; } }
-                }
-            }
-        }
-    }
-    if root.tab != "accounts" : ScrollView {
-        vertical-stretch: 1;
-        content-width: self.width - 12px;
-        Rectangle {
-            x: 0; y: 0; width: parent.content-width;
-            height: root.groups.length == 0 ? 10px : root.groups[root.groups.length - 1].y + root.groups[root.groups.length - 1].h + 24px;
-            for g in root.groups : Rectangle {
-                x: 0; y: g.y; width: parent.width; height: g.h;
-                Text { x: 2px; y: 0; text: g.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
+                Text { x: 2px; y: 54px + root.ao; text: @tr("Hesap ekle"); color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
                 Glass {
-                    x: 0; y: g.title == "" ? 0px : 30px; width: parent.width; height: g.rows.length * 68px;
-                    for r[i] in g.rows : Rectangle {
-                        x: 0; y: i * 68px; width: parent.width; height: 68px;
-                        if i > 0 : Rectangle { x: 20px; y: 0; width: parent.width - 40px; height: 1px; background: Ufuk.line; }
-                        Text { x: 20px; y: 13px; width: parent.width - 360px; text: r.title; color: Ufuk.text; font-size: 14.5px; font-weight: 700; overflow: elide; }
-                        Text { x: 20px; y: 35px; width: parent.width - 360px; height: 30px; text: r.desc; color: Ufuk.muted; font-size: 12px; wrap: word-wrap; overflow: elide; }
-                        if r.kind == 0 : Rectangle {
-                            x: parent.width - 70px; y: 20px; width: 50px; height: 28px; border-radius: 14px;
-                            background: r.on ? Ufuk.accent : #ffffff1f;
-                            animate background { duration: Ufuk.quick; }
-                            Rectangle {
-                                y: 3px; width: 22px; height: 22px; border-radius: 11px;
-                                x: r.on ? 25px : 3px; background: r.on ? Ufuk.on-accent : #e8e6ff;
-                                animate x { duration: Ufuk.quick; }
-                            }
-                            TouchArea { mouse-cursor: pointer; clicked => { root.toggle(r.key); } }
-                        }
-                        if r.kind == 1 : Rectangle {
-                            x: parent.width - self.width - 20px; y: 16px; height: 36px; width: ol.preferred-width + 6px;
-                            border-radius: 18px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
-                            ol := HorizontalLayout {
-                                padding: 3px; spacing: 2px;
-                                for o in r.opts : Rectangle {
-                                    width: ot.preferred-width + 22px; border-radius: 15px;
-                                    background: r.value == o.key ? Ufuk.accent : transparent;
-                                    ot := Text { text: o.label; color: r.value == o.key ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; }
-                                    TouchArea { mouse-cursor: pointer; clicked => { root.choose(r.key, o.key); } }
-                                }
-                            }
-                        }
-                        if r.kind == 4 : Rectangle {
-                            x: parent.width - bt.preferred-width - 60px; y: 16px; height: 36px; width: bt.preferred-width + 40px; border-radius: 18px;
-                            background: bh.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
-                            bt := Text { text: r.value; color: Ufuk.text; font-size: 13px; font-weight: 700; }
-                            bh := TouchArea { mouse-cursor: pointer; clicked => { root.toggle(r.key); } }
-                        }
-                        if r.kind == 2 : Rectangle {
-                            x: parent.width - 190px; y: 16px; width: 170px; height: 36px;
-                            Rectangle { x: 0; y: 0; width: 36px; height: 36px; border-radius: 18px; background: m.has-hover ? #ffffff26 : #ffffff14; Text { text: "−"; color: Ufuk.text; font-size: 18px; } m := TouchArea { mouse-cursor: pointer; clicked => { root.step(r.key, -1); } } }
-                            Text { x: 36px; y: 0; width: 98px; height: 36px; text: r.value; color: Ufuk.text; font-size: 13.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
-                            Rectangle { x: 134px; y: 0; width: 36px; height: 36px; border-radius: 18px; background: p.has-hover ? #ffffff26 : #ffffff14; Text { text: "+"; color: Ufuk.text; font-size: 18px; } p := TouchArea { mouse-cursor: pointer; clicked => { root.step(r.key, 1); } } }
-                        }
+                    x: 0; y: 84px + root.ao; width: parent.width; height: 200px;
+                    Text { x: 20px; y: 16px; text: @tr("Microsoft hesabı"); color: Ufuk.text; font-size: 14.5px; font-weight: 700; }
+                    Text { x: 20px; y: 38px; width: parent.width - 240px; height: 32px; text: @tr("Tarayıcıda bir kod girerek giriş yaparsın; şifren West Client'a hiç ulaşmaz."); color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
+                    SetPill { x: parent.width - self.width - 20px; y: 18px; height: 38px; text: @tr("Microsoft ile giriş"); tone: 1; clicked => { root.acc-ms(); } }
+                    if root.acc-code != "" : Rectangle {
+                        x: 20px; y: 70px; width: parent.width - 40px; height: 52px; border-radius: 14px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+                        Text { x: 16px; text: root.acc-code; color: Ufuk.accent; font-family: Ufuk.display; font-size: 24px; font-weight: 800; letter-spacing: 3px; horizontal-alignment: left; }
+                        Text { x: 190px; width: parent.width - 190px - 160px; text: root.acc-url + " " + @tr("adresine bu kodu gir"); color: Ufuk.muted; font-size: 12.5px; overflow: elide; }
+                        SetPill { x: parent.width - self.width - 8px; y: 9px; height: 34px; text: @tr("Tarayıcıda aç"); clicked => { root.acc-open-url(root.acc-url); } }
+                    }
+                    if root.acc-msg != "" : Text { x: 20px; y: 130px; width: parent.width - 40px; height: 18px; text: root.acc-msg; color: Ufuk.muted; font-size: 12.5px; overflow: elide; }
+                    Rectangle { x: 20px; y: 152px; width: parent.width - 40px; height: 1px; background: Ufuk.line; }
+                    SetInput { x: 20px; y: 156px; width: 280px; placeholder: @tr("Offline kullanıcı adı"); text <=> root.acc-name; commit(t) => { } }
+                    SetPill { x: 312px; y: 156px; text: @tr("Offline ekle"); clicked => { root.acc-add(root.acc-name); root.acc-name = ""; } }
+                }
+                // West hesabı: buluta yedekleme ve paylaşım için
+                Text { x: 2px; y: 304px + root.ao; text: @tr("West hesabı"); color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
+                Glass {
+                    x: 0; y: 334px + root.ao; width: parent.width;
+                    height: SettingsState.west-state == 2 ? 90px : SettingsState.west-state == 1 ? 220px : 50px;
+                    if SettingsState.west-state == 0 : Text { x: 20px; width: parent.width - 40px; height: 50px; text: @tr("Yükleniyor…"); color: Ufuk.muted; font-size: 13px; vertical-alignment: center; }
+                    if SettingsState.west-state == 3 : Text { x: 20px; width: parent.width - 40px; height: 50px; text: @tr("West hesabı bu sürümde yapılandırılmamış."); color: Ufuk.muted; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                    if SettingsState.west-state == 2 : Rectangle {
+                        Rectangle { x: 20px; y: 25px; width: 40px; height: 40px; border-radius: 12px; background: Ufuk.accent; Icon { width: 20px; height: 20px; name: "user"; tint: Ufuk.on-accent; } }
+                        Text { x: 74px; y: 24px; width: parent.width - 74px - 160px; text: SettingsState.west-user; color: Ufuk.text; font-size: 14.5px; font-weight: 700; overflow: elide; }
+                        Text { x: 74px; y: 46px; width: parent.width - 74px - 160px; text: SettingsState.west-email; color: Ufuk.muted; font-size: 12.5px; overflow: elide; }
+                        SetPill { x: parent.width - self.width - 20px; y: 27px; text: @tr("Çıkış yap"); tone: 2; enabled: !SettingsState.west-busy; clicked => { SettingsState.west-logout(); } }
+                    }
+                    if SettingsState.west-state == 1 : Rectangle {
+                        Text { x: 20px; y: 16px; width: parent.width - 40px; height: 36px; text: @tr("West hesabıyla paketlerini ve dünyalarını buluta yedekleyebilirsin. Hesap açmak için West Client'ın klasik sürümünü ya da sitesini kullan."); color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
+                        SetInput { x: 20px; y: 62px; width: parent.width - 40px; placeholder: @tr("E-posta"); text <=> SettingsState.west-mail-in; commit(t) => { } }
+                        SetInput { x: 20px; y: 106px; width: parent.width - 40px; placeholder: @tr("Şifre"); secret: true; text <=> SettingsState.west-pass-in; commit(t) => { } }
+                        Text { x: 20px; y: 156px; width: parent.width - 200px; height: 18px; text: SettingsState.west-msg; color: Ufuk.muted; font-size: 12.5px; overflow: elide; }
+                        SetPill { x: parent.width - self.width - 20px; y: 150px; text: SettingsState.west-busy ? @tr("Bekle…") : @tr("Giriş yap"); tone: 1; enabled: !SettingsState.west-busy; clicked => { SettingsState.west-login(SettingsState.west-mail-in, SettingsState.west-pass-in); } }
                     }
                 }
             }
+            for g in SettingsState.groups : SetGroupView { x: 0; y: root.top + g.y; width: parent.width; g: g; }
         }
     }
 }

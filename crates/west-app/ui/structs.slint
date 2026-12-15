@@ -11,7 +11,13 @@ export struct NewsItem { title: string, version: string, date: string, kind: str
 export struct SkinItem { id: string, name: string, slim: bool, favorite: bool, head: image, front: image, back: image }
 export struct ShotItem { path: string, file: string, meta: string, edited: bool, sel: bool, thumb: image }
 export struct ShotGroup { day: string, count: int, items: [ShotItem] }
-export struct SetRow { key: string, title: string, desc: string, kind: int, on: bool, value: string, opts: [SegItem] }
+export struct ListRow { title: string, sub: string, key: string, color: color, extra: string }
+// Ayar satırı. Yükseklikler Rust'ta hesaplanır (settings.rs::row_geometry): hd = başlık+açıklama bölümü, h = tüm satır,
+// dh = açıklama yüksekliği, cw = sağdaki denetimin genişliği, st = denetim açıklamanın altına yığılı mı.
+export struct SetRow {
+    key: string, title: string, desc: string, kind: int, on: bool, value: string, opts: [SegItem],
+    list: [ListRow], extra: string, hint: string, y: length, h: length, hd: length, dh: length, cw: length, st: bool,
+}
 export struct SetGroup { title: string, rows: [SetRow], y: length, h: length }
 export struct HitItem {
     title: string, author: string, desc: string, tags: string, downloads: string, letter: string, color: color, url: string,
@@ -25,7 +31,6 @@ export struct PickRow { id: string, name: string, sub: string, color: color, let
 export struct HomeRow { title: string, sub: string, letter: string, color: color, key: string }
 export struct DetailRow { title: string, sub: string, on: bool, key: string, color: color }
 export struct AccountItem { letter: string, uuid: string, name: string, microsoft: bool, active: bool }
-export struct ListRow { title: string, sub: string, key: string, color: color, extra: string }
 export struct ModItem { title: string, version: string, meta: string, letter: string }
 export struct Toast { id: int, kind: string, text: string }
 export struct ContentRow { id: string, title: string, sub: string, on: bool, color: color, letter: string, update: string, managed: bool, versionable: bool }
