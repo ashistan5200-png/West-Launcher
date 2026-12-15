@@ -86,7 +86,7 @@ def main() -> None:
 
     # Tauri'nin yazdığı gibi UTF-16 (BOM'lu)
     dest.write_bytes(b"\xff\xfe" + t.replace("\n", "\r\n").encode("utf-16-le"))
-    print(f"{dest} yazıldı (ana: {MAIN_NAME}.exe, klasik: {CLASSIC_EXE}, çıktı: {out_exe})")
+    print(f"{dest} written (main: {MAIN_NAME}.exe, classic: {CLASSIC_EXE}, out: {out_exe})".encode("ascii", "replace").decode())
 
 
 if __name__ == "__main__":

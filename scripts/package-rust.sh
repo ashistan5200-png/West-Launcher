@@ -9,6 +9,7 @@
 # İki ad birden yüklenir: 0.8.x güncelleyicisi West-Launcher-*, yeni indirme sayfası West-Client-* arar.
 # Depo kökünden çalıştırılır; CI'da runner'ın kendi işletim sistemi gerekir (çapraz derleme yok).
 set -euo pipefail
+export PYTHONUTF8=1
 
 OS=${1:?kullanım: package-rust.sh <windows|macos|linux>}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -33,7 +34,7 @@ publish() { # <üretilen dosya> <West-Launcher-… adı>
 
 # Paketleme için sürümü yazılmış geçici Packager yapılandırması (cargo-packager kökten çalışır)
 packager_cfg() {
-  sed "s/^version = .*/version = \"$VERSION\"/" crates/west-app/Packager.toml > "$ROOT/Packager.generated.toml"
+  sed "s/^version = .*/version = \"$VERSION\"/" crates/west-app/Packager.toml > "$ROOT/Packager.toml"
 }
 
 ensure_packager() {
@@ -71,8 +72,8 @@ case "$OS" in
     chmod +x "$STAGE/bin/"*
     ensure_packager
     packager_cfg
-    cargo packager --config Packager.generated.toml --formats app,dmg --release
-    rm -f Packager.generated.toml
+    cargo packager --formats app,dmg --release
+    rm -f Packager.toml
     DMG=$(find "$DIST/packager" -name '*.dmg' -print -quit)
     [ -n "$DMG" ] || { echo "HATA: .dmg üretilmedi" >&2; exit 1; }
     publish "$DMG" West-Launcher-macOS.dmg
@@ -91,8 +92,8 @@ case "$OS" in
 
     ensure_packager
     packager_cfg
-    cargo packager --config Packager.generated.toml --formats appimage --release
-    rm -f Packager.generated.toml
+    cargo packager --formats appimage --release
+    rm -f Packager.toml
     APPIMAGE=$(find "$DIST/packager" -name '*.AppImage' -print -quit)
     [ -n "$APPIMAGE" ] || { echo "HATA: .AppImage üretilmedi" >&2; exit 1; }
     publish "$APPIMAGE" West-Launcher-Linux.AppImage
@@ -101,6 +102,6 @@ case "$OS" in
   *) echo "bilinmeyen işletim sistemi: $OS" >&2; exit 2 ;;
 esac
 
-rm -f "$ROOT/Packager.generated.toml"
+rm -f "$ROOT/Packager.toml"
 echo "--- dist-rust ---"
 ls -l "$DIST" | grep -v '^d' || true
