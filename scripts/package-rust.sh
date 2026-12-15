@@ -34,7 +34,7 @@ publish() { # <üretilen dosya> <West-Launcher-… adı>
 
 # Paketleme için sürümü yazılmış geçici Packager yapılandırması (cargo-packager kökten çalışır)
 packager_cfg() {
-  sed "s/^version = .*/version = \"$VERSION\"/" crates/west-app/Packager.toml > "$ROOT/Packager.toml"
+  sed "s/^version = .*/version = \"$VERSION\"/" crates/west-app/Packager.toml > "$ROOT/packager.toml"
 }
 
 ensure_packager() {
@@ -73,7 +73,7 @@ case "$OS" in
     ensure_packager
     packager_cfg
     cargo packager --formats app,dmg --release
-    rm -f Packager.toml
+    rm -f packager.toml
     DMG=$(find "$DIST/packager" -name '*.dmg' -print -quit)
     [ -n "$DMG" ] || { echo "HATA: .dmg üretilmedi" >&2; exit 1; }
     publish "$DMG" West-Launcher-macOS.dmg
@@ -93,7 +93,7 @@ case "$OS" in
     ensure_packager
     packager_cfg
     cargo packager --formats appimage --release
-    rm -f Packager.toml
+    rm -f packager.toml
     APPIMAGE=$(find "$DIST/packager" -name '*.AppImage' -print -quit)
     [ -n "$APPIMAGE" ] || { echo "HATA: .AppImage üretilmedi" >&2; exit 1; }
     publish "$APPIMAGE" West-Launcher-Linux.AppImage
@@ -102,6 +102,6 @@ case "$OS" in
   *) echo "bilinmeyen işletim sistemi: $OS" >&2; exit 2 ;;
 esac
 
-rm -f "$ROOT/Packager.toml"
+rm -f "$ROOT/packager.toml"
 echo "--- dist-rust ---"
 ls -l "$DIST" | grep -v '^d' || true
