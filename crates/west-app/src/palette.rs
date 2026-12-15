@@ -658,6 +658,18 @@ pub fn shot(app: &App, _overlay: &str) {
 
 /// Kök tuş işleyicisi; true = tuş tüketildi
 pub fn key(app: &App, text: &str, ctrl: bool, shift: bool) -> bool {
+    // Kilit ve onay penceresi her şeyin üstündedir: arkadaki hiçbir şeye tuş gitmez
+    if app.global::<crate::LockState>().get_open() {
+        return false;
+    }
+    if app.global::<ConfirmState>().get_open() {
+        if text == "\u{1b}" {
+            app.global::<ConfirmState>().set_open(false);
+            app.global::<ConfirmState>().invoke_answered(false);
+            return true;
+        }
+        return false;
+    }
     if app.global::<PaletteState>().get_open() {
         return palette_key(app, text, ctrl, shift);
     }
@@ -676,7 +688,61 @@ pub fn key(app: &App, text: &str, ctrl: bool, shift: bool) -> bool {
     if app.global::<WizardState>().get_open() {
         return false;
     }
+    if let Some(consumed) = dialog_key(app, text) {
+        return consumed;
+    }
     global_key(app, text, ctrl, shift)
+}
+
+/// Pencere ya da iletişim kutusu açıkken tuşlar arkadaki sayfaya gitmez; Esc yalnızca en üsttekini kapatır.
+/// None: açık bir pencere yok.
+fn dialog_key(app: &App, text: &str) -> Option<bool> {
+    use crate::{InstDlgState, InviteState, PickerState, ProjectState, UpdateState};
+    let esc = text == "\u{1b}";
+    let (inv, upd) = (app.global::<InviteState>(), app.global::<UpdateState>());
+    let (prj, pick, dlg) = (app.global::<ProjectState>(), app.global::<PickerState>(), app.global::<InstDlgState>());
+    // yığındaki sıra (üstten alta): güncelleme, davet, proje, kurulum seçici, paket pencereleri, modal
+    if upd.get_open() {
+        if esc {
+            upd.invoke_later();
+        }
+        return Some(esc);
+    }
+    if inv.get_open() {
+        if esc && !inv.get_busy() {
+            inv.invoke_cancel();
+        }
+        return Some(esc);
+    }
+    if prj.get_open() {
+        if esc {
+            prj.invoke_close();
+        }
+        return Some(esc);
+    }
+    if pick.get_open() {
+        if esc {
+            pick.invoke_cancelled();
+        }
+        return Some(esc);
+    }
+    if dlg.get_open() || dlg.get_menu_open() {
+        if esc {
+            if dlg.get_open() {
+                dlg.invoke_cancelled();
+            } else {
+                dlg.set_menu_open(false);
+            }
+        }
+        return Some(esc);
+    }
+    if app.get_modal() != 0 {
+        if esc {
+            app.set_modal(0);
+        }
+        return Some(esc);
+    }
+    None
 }
 
 fn is_ctrl(text: &str, ctrl: bool, ch: char, code: &str) -> bool {

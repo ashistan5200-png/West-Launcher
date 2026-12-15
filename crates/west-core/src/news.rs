@@ -294,6 +294,10 @@ pub fn read_texture(paths: &Paths, version: &str, path: &str) -> Result<Vec<u8>>
     if !path.starts_with("assets/minecraft/textures/") || path.contains("..") {
         return Err(AppError::msg(crate::i18n::t("geçersiz doku yolu")));
     }
+    // Sürüm adı dosya yolu olarak kullanılır: ayırıcı ve üst dizin içermemeli
+    if version.is_empty() || !version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+')) || version.contains("..") {
+        return Err(AppError::msg(crate::i18n::t("geçersiz sürüm")));
+    }
     let mut zip = zip::ZipArchive::new(std::fs::File::open(paths.version_jar(version))?)?;
     let mut f = zip.by_name(path).map_err(|_| AppError::NotFound(path.into()))?;
     let mut buf = Vec::with_capacity(f.size() as usize);
@@ -312,4 +316,17 @@ pub async fn read_sound(http: &Http, paths: &Paths, hash: &str) -> Result<Vec<u8
         http.download(&task).await?;
     }
     Ok(tokio::fs::read(&path).await?)
+}
+
+#[cfg(test)]
+mod texture_tests {
+    use super::*;
+
+    #[test]
+    fn read_texture_rejects_bad_versions() {
+        let paths = Paths::new(std::env::temp_dir().join("west-news-tex-test"));
+        for v in ["", "../x", "a/b", "a\\b", ".."] {
+            assert!(read_texture(&paths, v, "assets/minecraft/textures/a.png").is_err(), "{v}");
+        }
+    }
 }

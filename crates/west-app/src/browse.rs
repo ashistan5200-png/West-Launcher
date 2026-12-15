@@ -16,6 +16,33 @@ pub const PAGE: u32 = 25;
 const MAX_OFFSET: u64 = 10_000;
 const LOADER_KEYS: [&str; 4] = ["fabric", "neoforge", "forge", "quilt"];
 
+/// En çok `CAP` simge tutar; dolunca en eskiler atılır (kaydırdıkça bellek şişmesin)
+#[derive(Default)]
+struct IconCache {
+    map: HashMap<String, Image>,
+    order: std::collections::VecDeque<String>,
+}
+
+impl IconCache {
+    const CAP: usize = 300;
+    fn get(&self, k: &str) -> Option<&Image> {
+        self.map.get(k)
+    }
+    fn contains_key(&self, k: &str) -> bool {
+        self.map.contains_key(k)
+    }
+    fn insert(&mut self, k: String, v: Image) {
+        if self.map.insert(k.clone(), v).is_none() {
+            self.order.push_back(k);
+            while self.order.len() > Self::CAP {
+                if let Some(old) = self.order.pop_front() {
+                    self.map.remove(&old);
+                }
+            }
+        }
+    }
+}
+
 thread_local! {
     static SVC: RefCell<Option<Services>> = const { RefCell::new(None) };
     static HITS: RefCell<Vec<ContentHit>> = const { RefCell::new(Vec::new()) };
@@ -27,7 +54,7 @@ thread_local! {
     static LAST_KIND: RefCell<String> = RefCell::new(String::new());
     static PENDING: RefCell<Option<Pending>> = const { RefCell::new(None) };
     static PROJECT: RefCell<Option<Pending>> = const { RefCell::new(None) };
-    static ICONS: RefCell<HashMap<String, Image>> = RefCell::new(HashMap::new());
+    static ICONS: RefCell<IconCache> = RefCell::new(IconCache::default());
     static ICON_GEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static PROJ_GEN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -1142,5 +1169,21 @@ mod tests {
         assert_eq!(version_range(&v).as_deref(), Some("1.20.1 – 1.21.4"));
         assert_eq!(version_range(&["1.21".to_string()]).as_deref(), Some("1.21"));
         assert_eq!(version_range(&["24w01a".to_string()]), None);
+    }
+}
+
+#[cfg(test)]
+mod icon_cache_tests {
+    use super::*;
+
+    #[test]
+    fn icon_cache_is_capped_and_drops_oldest() {
+        let mut c = IconCache::default();
+        for i in 0..(IconCache::CAP + 50) {
+            c.insert(format!("https://x/{i}"), Image::default());
+        }
+        assert_eq!(c.map.len(), IconCache::CAP);
+        assert!(!c.contains_key("https://x/0"));
+        assert!(c.contains_key(&format!("https://x/{}", IconCache::CAP + 49)));
     }
 }

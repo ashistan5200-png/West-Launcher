@@ -331,8 +331,22 @@ pub fn after_share(app: &App, r: Result<String, String>) {
     }
 }
 
+thread_local! {
+    /// Son istenen klasör ve düzenlenecek dosya: gecikmiş yanıtlar yenisini ezmesin
+    static WANT_FILES: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+    static WANT_EDIT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+pub fn want_files(path: &str) {
+    WANT_FILES.with(|w| *w.borrow_mut() = path.to_string());
+}
+
+pub fn want_edit(rel: &str) {
+    WANT_EDIT.with(|w| *w.borrow_mut() = rel.to_string());
+}
+
 pub fn apply_files(app: &App, id: &str, path: &str, r: Result<Vec<FileEntry>, String>) {
-    if cur_id(app) != id {
+    if cur_id(app) != id || WANT_FILES.with(|w| *w.borrow() != path) {
         return;
     }
     let s = st(app);
@@ -352,7 +366,7 @@ pub fn apply_files(app: &App, id: &str, path: &str, r: Result<Vec<FileEntry>, St
 }
 
 pub fn apply_edit(app: &App, id: &str, rel: &str, r: Result<String, String>) {
-    if cur_id(app) != id {
+    if cur_id(app) != id || WANT_EDIT.with(|w| *w.borrow() != rel) {
         return;
     }
     let s = st(app);

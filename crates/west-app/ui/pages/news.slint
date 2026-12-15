@@ -15,7 +15,7 @@ export component NewsPage inherits VerticalLayout {
     PageHead { title: @tr("Haberler"); sub: @tr("Minecraft sürüm notları, kurduğun modların güncellemeleri ve yeni içerikler"); }
     HorizontalLayout {
         spacing: 6px; alignment: start; height: 38px;
-        for t in [{ k: "minecraft", l: "Minecraft" }, { k: "mods", l: @tr("Mod güncellemeleri") }, { k: "assets", l: @tr("Yeni bloklar ve sesler") }] : Rectangle {
+        for t in [{ k: "minecraft", l: "Minecraft" }, { k: "mods", l: @tr("Mod güncellemeleri") }] : Rectangle {
             width: tl.preferred-width + 32px; border-radius: 19px;
             background: root.tab == t.k ? #ff8a4c2e : (ta.has-hover ? #ffffff12 : transparent);
             border-width: root.tab == t.k ? 1px : 0px; border-color: #ff8a4c66;
@@ -76,6 +76,5 @@ export component NewsPage inherits VerticalLayout {
                 }
             }
         }
-        if root.tab == "assets" : Text { x: 0; y: 0; text: @tr("Bu sekme Rust sürümüne henüz taşınmadı; klasik sürümde çalışıyor."); color: Ufuk.muted; font-size: 14px; }
     }
 }

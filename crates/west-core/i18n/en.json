@@ -361,5 +361,7 @@
  "Bu sürümde indirilecek dosya yok.": "This version has no file to download.",
  "Güncellemenin doğrulama özeti yok; güvenlik için kurulmadı": "The update has no verification digest; not installed for safety",
  "Sürüm kimliği belirlenemedi": "Could not determine the version id",
- "Çöp Kutusu'na taşınamadı, dosya silinmedi: {0}": "Could not move to the Trash, file was not deleted: {0}"
+ "Çöp Kutusu'na taşınamadı, dosya silinmedi: {0}": "Could not move to the Trash, file was not deleted: {0}",
+ "Oyun açıkken dosya düzenlenemez; önce oyunu kapat": "Files cannot be edited while the game is running; close the game first",
+ "geçersiz sürüm": "invalid version"
 }

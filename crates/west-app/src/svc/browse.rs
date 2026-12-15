@@ -57,9 +57,16 @@ impl Services {
 
     /// Her adres için resmi indirip çözer; hazır olan her resim arayüz iş parçacığında `done(app, sıra, resim)` ile gelir
     pub fn images(&self, urls: Vec<String>, max: u32, done: Arc<dyn Fn(&App, usize, Image) + Send + Sync>) {
+        // Aynı anda en fazla 6 resim iner; yalnızca https adresleri alınır
+        static LIMIT: std::sync::OnceLock<Arc<tokio::sync::Semaphore>> = std::sync::OnceLock::new();
+        let limit = LIMIT.get_or_init(|| Arc::new(tokio::sync::Semaphore::new(6))).clone();
         for (i, url) in urls.into_iter().enumerate() {
-            let (client, ui, done) = (self.state.http.client.clone(), self.ui.clone(), done.clone());
+            if !url.starts_with("https://") {
+                continue;
+            }
+            let (client, ui, done, limit) = (self.state.http.client.clone(), self.ui.clone(), done.clone(), limit.clone());
             self.rt.spawn(async move {
+                let Ok(_permit) = limit.acquire_owned().await else { return };
                 let Ok(resp) = client.get(&url).send().await else { return };
                 let Ok(resp) = resp.error_for_status() else { return };
                 if resp.content_length().is_some_and(|n| n > 12_000_000) {

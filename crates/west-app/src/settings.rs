@@ -683,7 +683,10 @@ pub fn apply(s: &mut Settings, key: &str, val: Option<&str>, delta: i32) {
         "resolution" => {
             s.game.resolution = val.and_then(|v| {
                 let (w, h) = v.split_once('x')?;
-                Some((w.parse().ok()?, h.parse().ok()?))
+                let (w, h): (u32, u32) = (w.trim().parse().ok()?, h.trim().parse().ok()?);
+                // 0 ya da saçma büyük boyut geçersiz sayılır (alan boş bırakılırsa otomatik çözünürlük)
+                (1..=16384).contains(&w).then_some(())?;
+                (1..=16384).contains(&h).then_some((w, h))
             })
         }
         "shared" => {
@@ -1134,6 +1137,17 @@ pub fn shot(app: &App, tab: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resolution_rejects_zero_and_garbage() {
+        let mut s = Settings::default();
+        apply(&mut s, "resolution", Some("1280x720"), 0);
+        assert_eq!(s.game.resolution, Some((1280, 720)));
+        for bad in ["0x720", "1280x0", "0x0", "axb", "99999x10", ""] {
+            apply(&mut s, "resolution", Some(bad), 0);
+            assert_eq!(s.game.resolution, None, "{bad}");
+        }
+    }
 
     const LONG: &str = "Oyundan çıkınca paketin ve o oturumda değişen dünyalar West hesabına da yedeklenir (dünya başına en fazla 50 MB, toplam 250 MB). West hesabına giriş gerekir.";
 

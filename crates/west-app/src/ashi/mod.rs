@@ -98,6 +98,11 @@ fn avatar_render(app: &App, step: Option<f32>, jump: Option<f32>) {
 }
 
 fn tick(app: &App) {
+    // Pencere gizliyken ya da küçültülmüşken çizim yapma (CPU/GPU harcama)
+    let w = app.window();
+    if !w.is_visible() || w.is_minimized() {
+        return;
+    }
     pet::tick(app);
     if avatar_active(app) {
         let dt = AVATAR.with(|a| {

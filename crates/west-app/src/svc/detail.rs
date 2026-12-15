@@ -372,6 +372,7 @@ impl Services {
     // ───── dosyalar ─────
 
     pub fn files_list(&self, id: String, path: String) {
+        crate::detail::want_files(&path);
         self.run(
             {
                 let (id, path) = (id.clone(), path.clone());
@@ -396,6 +397,7 @@ impl Services {
     }
 
     pub fn file_read(&self, id: String, rel: String) {
+        crate::detail::want_edit(&rel);
         self.run(
             {
                 let (id, rel) = (id.clone(), rel.clone());

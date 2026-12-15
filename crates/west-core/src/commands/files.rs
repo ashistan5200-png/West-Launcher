@@ -87,6 +87,9 @@ pub fn read_instance_text(state: &AppState, instance_id: String, path: String) -
 }
 
 pub fn write_instance_text(state: &AppState, instance_id: String, path: String, content: String) -> Result<()> {
+    if state.running.lock().contains_key(&instance_id) || state.hunts.lock().contains_key(&instance_id) {
+        return Err(AppError::msg(crate::i18n::t("Oyun açıkken dosya düzenlenemez; önce oyunu kapat")));
+    }
     let p = instance_file(&state, &instance_id, &path)?;
     if !p.is_file() {
         return Err(AppError::msg(crate::i18n::t("Dosya bulunamadı")));
@@ -94,9 +97,15 @@ pub fn write_instance_text(state: &AppState, instance_id: String, path: String, 
     if content.len() as u64 > TEXT_MAX {
         return Err(AppError::msg(crate::i18n::t("Dosya çok büyük")));
     }
-    let tmp = p.with_extension("west-tmp");
+    // Geçici dosya tam adı korur (a.txt ve a.json aynı geçici dosyayı paylaşmasın)
+    let mut tmp_name = p.file_name().unwrap_or_default().to_os_string();
+    tmp_name.push(".west-tmp");
+    let tmp = p.with_file_name(tmp_name);
     std::fs::write(&tmp, content.as_bytes())?;
-    std::fs::rename(&tmp, &p)?;
+    if let Err(e) = std::fs::rename(&tmp, &p) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.into());
+    }
     Ok(())
 }
 

@@ -485,6 +485,12 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
                 }
             });
         }
+        // Oyun açıkken ertelenen klasör yeniden adlandırması şimdi yapılır (oyun sonrası komut varsa çalışma klasörü bozulmasın diye sonraya kalır)
+        if !relaunching && post.is_empty() {
+            if let Ok(inst) = mgr.get(&exit_id) {
+                mgr.rename_folder(&exit_id, &inst.name);
+            }
+        }
         // "Gizle" seçiliyse oyun kapanınca launcher geri gelir
         if mode == LaunchMode::Play && !relaunching && st.running.lock().is_empty() && st.settings.read().launch_behavior == "hide" {
             exit_app.0.window(crate::host::WindowCmd::Show);
