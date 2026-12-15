@@ -1,8 +1,220 @@
-// Sahip paket: K. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+// Sahip paket: K. Kurulum sihirbazı (SetupWizard.tsx portu): hoş geldin, giriş, aktarım, hazır.
+// Rust tarafı: src/onboarding.rs ve src/svc/onboarding.rs.
+import { Ufuk } from "../theme.slint";
+import { Glass } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+
+export struct WizRow { title: string, sub: string, checked: bool }
+
 export global WizardState {
     in-out property <bool> open;
+    // 0 hoş geldin, 1 giriş, 2 aktarım, 3 hazır
+    in-out property <int> step;
+    in-out property <string> lang: "tr";
+    in property <bool> has-account;
+    in property <string> account-names;
+    in-out property <string> name;
+    in property <string> error;
+    in property <bool> busy;
+    // Microsoft cihaz kodu
+    in property <bool> ms-busy;
+    in property <string> code;
+    in property <string> url;
+    in property <bool> scanning;
+    in property <[WizRow]> found;
+    in property <string> found-text;
+    in property <string> import-msg;
+    in-out property <bool> tour: true;
+    callback set-lang(string);
+    callback ms-login();
+    callback open-url();
+    callback toggle-found(int);
+    callback next();
+    callback back();
+    callback skip();
+    callback finish();
+}
+
+component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 40px;
+    border-radius: 20px;
+    background: !enabled ? #ffffff0c
+        : primary ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent)
+        : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: primary ? 0px : 1px;
+    border-color: Ufuk.line;
+    Text {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        text: root.text; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+        color: !enabled ? Ufuk.faint : primary ? Ufuk.on-accent : Ufuk.text;
+        font-size: 14px; font-weight: 800;
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Check inherits Rectangle {
+    in property <bool> on;
+    in property <string> text;
+    callback toggled();
+    height: 28px;
+    Rectangle {
+        x: 0; y: 4px; width: 20px; height: 20px; border-radius: 6px;
+        background: root.on ? Ufuk.accent : #ffffff14; border-width: 1px; border-color: Ufuk.line-strong;
+        if root.on : Icon { x: 3px; y: 3px; width: 14px; height: 14px; name: "check"; tint: Ufuk.on-accent; }
+    }
+    Text { x: 30px; y: 0; width: parent.width - 30px; height: parent.height; text: root.text; color: Ufuk.text; font-size: 13.5px; vertical-alignment: center; overflow: elide; }
+    TouchArea { mouse-cursor: pointer; clicked => { root.toggled(); } }
+}
+
+component LangPill inherits Rectangle {
+    in property <string> label;
+    in property <bool> sel;
+    callback clicked();
+    height: 38px; border-radius: 19px;
+    background: sel ? Ufuk.accent : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: sel ? 0px : 1px; border-color: Ufuk.line;
+    Text { x: 0; y: 0; width: parent.width; height: parent.height; text: root.label; horizontal-alignment: center; vertical-alignment: center; color: sel ? Ufuk.on-accent : Ufuk.text; font-size: 13.5px; font-weight: 800; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component WizardOverlay inherits Rectangle {
-    if WizardState.open : Rectangle { }
+    if WizardState.open : Rectangle {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        background: #040410d9;
+        TouchArea { }
+        Glass {
+            width: 480px; height: 470px;
+            x: (parent.width - self.width) / 2; y: max(16px, (parent.height - self.height) / 2);
+            r: 24px;
+            Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 24px; }
+            TouchArea { }
+
+            // üst satır: logo ve adım noktaları
+            Image { x: 28px; y: 26px; width: 34px; height: 34px; source: @image-url("../icons/logo.svg"); image-fit: contain; }
+            for k in 4 : Rectangle {
+                x: parent.width - 28px - (4 - k) * 18px + 6px; y: 38px; width: k == WizardState.step ? 12px : 8px; height: 8px; border-radius: 4px;
+                background: k == WizardState.step ? Ufuk.accent : k < WizardState.step ? #ff8a4c80 : #ffffff29;
+            }
+
+            // adımlar
+            if WizardState.step == 0 : Rectangle {
+                x: 28px; y: 84px; width: parent.width - 56px; height: 290px;
+                Text { x: 0; y: 0; width: parent.width; height: 32px; text: @tr("West Client'a hoş geldin"); color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
+                Text {
+                    x: 0; y: 44px; width: parent.width; height: 100px;
+                    text: @tr("Ben Ashi. Seni birkaç adımda hazır edeyim: hesabını bağlayalım, eski paketlerini taşıyalım, sonra oyuna.");
+                    color: Ufuk.muted; font-size: 14px; wrap: word-wrap; overflow: elide;
+                }
+                Text { x: 0; y: 160px; width: parent.width; height: 18px; text: @tr("Dil"); color: Ufuk.faint; font-size: 12px; font-weight: 700; }
+                LangPill { x: 0; y: 184px; width: (parent.width - 20px) / 3; label: "Türkçe"; sel: WizardState.lang == "tr"; clicked => { WizardState.set-lang("tr"); } }
+                LangPill { x: (parent.width - 20px) / 3 + 10px; y: 184px; width: (parent.width - 20px) / 3; label: "English"; sel: WizardState.lang == "en"; clicked => { WizardState.set-lang("en"); } }
+                LangPill { x: 2 * ((parent.width - 20px) / 3 + 10px); y: 184px; width: (parent.width - 20px) / 3; label: "Deutsch"; sel: WizardState.lang == "de"; clicked => { WizardState.set-lang("de"); } }
+            }
+
+            if WizardState.step == 1 : Rectangle {
+                x: 28px; y: 84px; width: parent.width - 56px; height: 290px;
+                Text { x: 0; y: 0; width: parent.width; height: 32px; text: @tr("Giriş yap"); color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
+                Text { x: 0; y: 40px; width: parent.width; height: 40px; text: @tr("Minecraft hesabını bağla. İstersen sonra Ayarlar'dan da ekleyebilirsin."); color: Ufuk.muted; font-size: 13.5px; wrap: word-wrap; overflow: elide; }
+                if WizardState.has-account : Rectangle {
+                    x: 0; y: 100px; width: parent.width; height: 48px; border-radius: 14px; background: #5ee2a01f; border-width: 1px; border-color: #5ee2a04d;
+                    Icon { x: 16px; y: 15px; width: 18px; height: 18px; name: "check"; tint: Ufuk.success; }
+                    Text { x: 44px; y: 0; width: parent.width - 60px; height: parent.height; text: WizardState.account-names + " " + @tr("bağlandı"); color: Ufuk.success; font-size: 14px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                }
+                if !WizardState.has-account : Rectangle {
+                    x: 0; y: 92px; width: parent.width; height: 198px;
+                    if WizardState.code == "" : Btn {
+                        x: 0; y: 0; width: parent.width;
+                        primary: true; enabled: !WizardState.ms-busy;
+                        text: WizardState.ms-busy ? @tr("Microsoft penceresi hazırlanıyor…") : @tr("Microsoft ile giriş yap");
+                        clicked => { WizardState.ms-login(); }
+                    }
+                    if WizardState.code != "" : Rectangle {
+                        x: 0; y: 0; width: parent.width; height: 92px; border-radius: 14px; background: #ffffff0f; border-width: 1px; border-color: Ufuk.line;
+                        Text { x: 0; y: 10px; width: parent.width; height: 18px; text: @tr("Bu kodu tarayıcıda gir"); horizontal-alignment: center; color: Ufuk.muted; font-size: 12px; }
+                        Text { x: 0; y: 28px; width: parent.width; height: 36px; text: WizardState.code; horizontal-alignment: center; vertical-alignment: center; color: Ufuk.accent; font-family: Ufuk.display; font-size: 28px; font-weight: 800; }
+                        Rectangle {
+                            x: (parent.width - 190px) / 2; y: 66px; width: 190px; height: 22px;
+                            Text { x: 0; y: 0; width: parent.width; height: parent.height; text: @tr("Tarayıcıda aç"); horizontal-alignment: center; vertical-alignment: center; color: Ufuk.accent; font-size: 12.5px; font-weight: 700; }
+                            TouchArea { mouse-cursor: pointer; clicked => { WizardState.open-url(); } }
+                        }
+                    }
+                    Text { x: 0; y: 106px; width: parent.width; height: 18px; text: @tr("veya offline oyna"); horizontal-alignment: center; color: Ufuk.faint; font-size: 12px; }
+                    Rectangle {
+                        x: 0; y: 130px; width: parent.width; height: 42px; border-radius: 21px; background: #08081a73; border-width: 1px; border-color: ti.has-focus ? Ufuk.accent : Ufuk.line;
+                        Icon { x: 16px; y: 12px; width: 18px; height: 18px; name: "user"; tint: Ufuk.muted; }
+                        ti := TextInput {
+                            x: 44px; y: 0; width: parent.width - 60px; height: parent.height;
+                            text <=> WizardState.name; font-size: 14px; color: Ufuk.text; vertical-alignment: center; single-line: true;
+                            accepted => { WizardState.next(); }
+                        }
+                        if WizardState.name == "" && !ti.has-focus : Text { x: 44px; y: 0; width: parent.width - 60px; height: parent.height; text: @tr("Kullanıcı adı"); color: Ufuk.faint; font-size: 14px; vertical-alignment: center; }
+                    }
+                    if WizardState.error != "" : Text { x: 0; y: 176px; width: parent.width; height: 20px; text: WizardState.error; color: Ufuk.danger; font-size: 12.5px; overflow: elide; }
+                }
+            }
+
+            if WizardState.step == 2 : Rectangle {
+                x: 28px; y: 84px; width: parent.width - 56px; height: 290px;
+                Text { x: 0; y: 0; width: parent.width; height: 32px; text: @tr("Eski paketlerin"); color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
+                if WizardState.scanning : Text { x: 0; y: 44px; width: parent.width; height: 40px; text: @tr("Bilgisayarındaki launcher'lara bakıyorum…"); color: Ufuk.muted; font-size: 13.5px; wrap: word-wrap; }
+                if !WizardState.scanning && WizardState.found.length == 0 : Text {
+                    x: 0; y: 44px; width: parent.width; height: 80px;
+                    text: @tr("Başka bir launcher bulamadım. İstersen sonra Kütüphane'deki \"Aktar\" düğmesiyle bir klasör seçebilirsin.");
+                    color: Ufuk.muted; font-size: 13.5px; wrap: word-wrap; overflow: elide;
+                }
+                if !WizardState.scanning && WizardState.found.length > 0 : Rectangle {
+                    x: 0; y: 40px; width: parent.width; height: 250px;
+                    Text { x: 0; y: 0; width: parent.width; height: 54px; text: WizardState.found-text; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; overflow: elide; }
+                    Flickable {
+                        x: 0; y: 60px; width: parent.width; height: 166px;
+                        content-height: WizardState.found.length * 54px;
+                        for r[i] in WizardState.found : Rectangle {
+                            x: 0; y: i * 54px; width: parent.width; height: 50px; border-radius: 12px;
+                            background: ta.has-hover ? #ffffff14 : #ffffff0a; border-width: 1px; border-color: Ufuk.line;
+                            Rectangle {
+                                x: 14px; y: 15px; width: 20px; height: 20px; border-radius: 6px;
+                                background: r.checked ? Ufuk.accent : #ffffff14; border-width: 1px; border-color: Ufuk.line-strong;
+                                if r.checked : Icon { x: 3px; y: 3px; width: 14px; height: 14px; name: "check"; tint: Ufuk.on-accent; }
+                            }
+                            Text { x: 46px; y: 7px; width: parent.width - 60px; height: 20px; text: r.title; color: Ufuk.text; font-size: 13.5px; font-weight: 700; overflow: elide; }
+                            Text { x: 46px; y: 26px; width: parent.width - 60px; height: 18px; text: r.sub; color: Ufuk.muted; font-size: 12px; overflow: elide; }
+                            ta := TouchArea { mouse-cursor: pointer; clicked => { WizardState.toggle-found(i); } }
+                        }
+                    }
+                    Text { x: 0; y: 230px; width: parent.width; height: 20px; text: WizardState.import-msg; color: Ufuk.accent; font-size: 12.5px; font-weight: 700; overflow: elide; }
+                }
+            }
+
+            if WizardState.step == 3 : Rectangle {
+                x: 28px; y: 84px; width: parent.width - 56px; height: 290px;
+                Text { x: 0; y: 0; width: parent.width; height: 32px; text: @tr("Hazırsın!"); color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
+                Text {
+                    x: 0; y: 44px; width: parent.width; height: 100px;
+                    text: @tr("Mod aramak, skin değiştirmek ya da çöken bir paketin suçlusunu bulmak için sol menüdeki simgeleri kullan. Takılırsan bana sor.");
+                    color: Ufuk.muted; font-size: 14px; wrap: word-wrap; overflow: elide;
+                }
+                Check { x: 0; y: 160px; width: parent.width; on: WizardState.tour; text: @tr("Ashi bana launcher'ı kısaca gezdirsin"); toggled => { WizardState.tour = !WizardState.tour; } }
+            }
+
+            // alt satır
+            Rectangle {
+                x: 28px; y: parent.height - 28px - 40px; width: parent.width - 56px; height: 40px;
+                if WizardState.step > 0 : Btn { x: 0; y: 0; width: 100px; text: @tr("Geri"); enabled: !WizardState.busy; clicked => { WizardState.back(); } }
+                if WizardState.step == 1 && !WizardState.has-account : Rectangle {
+                    x: 110px; y: 0; width: parent.width - 110px - 140px - 10px; height: 40px;
+                    Text { x: 0; y: 0; width: parent.width; height: parent.height; text: @tr("Şimdilik atla"); horizontal-alignment: center; vertical-alignment: center; color: Ufuk.muted; font-size: 13px; font-weight: 700; }
+                    TouchArea { mouse-cursor: pointer; clicked => { WizardState.skip(); } }
+                }
+                if WizardState.step < 3 : Btn {
+                    x: parent.width - 140px; y: 0; width: 140px; primary: true; enabled: !WizardState.busy;
+                    text: @tr("İleri"); clicked => { WizardState.next(); }
+                }
+                if WizardState.step == 3 : Btn { x: parent.width - 140px; y: 0; width: 140px; primary: true; text: @tr("Başla"); clicked => { WizardState.finish(); } }
+            }
+        }
+    }
 }

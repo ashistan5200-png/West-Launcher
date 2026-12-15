@@ -1,8 +1,92 @@
-// Sahip paket: K. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+// Sahip paket: K. Ashi tanıtım turu (AshiTour.tsx portu): hedefi çerçeveler, çevresini karartır, balon gösterir.
+// Rust tarafı: src/onboarding.rs. Hedef: -1 yok (ekran ortası), 0..7 kenar çubuğu öğesi (sayfa numarası), 100 içerik alanı.
+import { Ufuk } from "../theme.slint";
+import { Glass } from "../widgets.slint";
+
 export global TourState {
     in-out property <bool> open;
+    in-out property <int> step;
+    in property <int> count: 1;
+    in property <int> target: -1;
+    in property <string> title;
+    in property <string> text;
+    in property <bool> last;
+    callback next();
+    callback back();
+    callback skip();
+}
+
+component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    callback clicked();
+    height: 36px;
+    min-width: lbl.preferred-width + 32px;
+    border-radius: 18px;
+    background: primary ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent) : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: primary ? 0px : 1px;
+    border-color: Ufuk.line;
+    lbl := Text {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        text: root.text; horizontal-alignment: center; vertical-alignment: center;
+        color: primary ? Ufuk.on-accent : Ufuk.text; font-size: 13px; font-weight: 800;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component TourOverlay inherits Rectangle {
-    if TourState.open : Rectangle { }
+    if TourState.open : Rectangle {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        property <int> t: TourState.target;
+        // Kenar çubuğu geometrisi app.slint::MainState ile aynı (14px dış + 16px iç boşluk, 30px logo, 44px adım)
+        property <length> nav-y: t >= 7 ? self.height - 14px - 16px - 14px - 6px - 38px : 80px + t * 44px;
+        property <length> hx: t == 100 ? 264px : 30px - 6px;
+        property <length> hy: t == 100 ? 20px : nav-y - 6px;
+        property <length> hw: t == 100 ? max(120px, self.width - 264px - 14px) : 204px + 12px;
+        property <length> hh: t == 100 ? max(120px, self.height - 34px) : 38px + 12px;
+        property <bool> hole: t >= 0;
+        property <color> dim: #040410b3;
+        TouchArea { }
+
+        if !hole : Rectangle { background: dim; }
+        if hole : Rectangle {
+            Rectangle { x: 0; y: 0; width: parent.width; height: max(0px, hy); background: dim; }
+            Rectangle { x: 0; y: hy + hh; width: parent.width; height: max(0px, parent.height - hy - hh); background: dim; }
+            Rectangle { x: 0; y: hy; width: max(0px, hx); height: hh; background: dim; }
+            Rectangle { x: hx + hw; y: hy; width: max(0px, parent.width - hx - hw); height: hh; background: dim; }
+            Rectangle {
+                x: hx; y: hy; width: hw; height: hh; border-radius: 14px; border-width: 2px; border-color: Ufuk.accent;
+                animate x, y, width, height { duration: 220ms; easing: ease-out; }
+            }
+        }
+
+        Rectangle {
+            width: 400px; height: 188px;
+            x: !hole ? (parent.width - self.width) / 2
+                : t == 100 ? hx + (hw - self.width) / 2
+                : min(parent.width - self.width - 12px, hx + hw + 18px);
+            y: !hole ? (parent.height - self.height) / 2
+                : t == 100 ? hy + (hh - self.height) / 2
+                : max(12px, min(parent.height - self.height - 12px, hy + hh / 2 - 70px));
+            border-radius: 20px; background: #121030; border-width: 1px; border-color: Ufuk.line-strong;
+            TouchArea { }
+            Text { x: 20px; y: 16px; width: parent.width - 40px - 80px; height: 26px; text: TourState.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 18px; font-weight: 800; overflow: elide; }
+            // adım noktaları
+            for k in TourState.count : Rectangle {
+                x: parent.width - 20px - (TourState.count - k) * 11px + 3px; y: 25px; width: 8px; height: 8px; border-radius: 4px;
+                background: k == TourState.step ? Ufuk.accent : k < TourState.step ? #ff8a4c80 : #ffffff29;
+            }
+            Text { x: 20px; y: 50px; width: parent.width - 40px; height: 84px; text: TourState.text; color: Ufuk.muted; font-size: 13.5px; wrap: word-wrap; overflow: elide; }
+            Rectangle {
+                x: 20px; y: parent.height - 20px - 36px; width: parent.width - 40px; height: 36px;
+                if TourState.step > 0 : Btn { x: 0; y: 0; width: 68px; text: @tr("Geri"); clicked => { TourState.back(); } }
+                Btn { x: TourState.step > 0 ? 76px : 0px; y: 0; width: 104px; primary: true; text: TourState.last ? @tr("Bitir") : @tr("Devam et"); clicked => { TourState.next(); } }
+                if !TourState.last : Rectangle {
+                    x: parent.width - 176px; y: 0; width: 176px; height: 36px;
+                    Text { x: 0; y: 0; width: parent.width; height: parent.height; text: @tr("Anladım, geç"); horizontal-alignment: right; vertical-alignment: center; color: Ufuk.muted; font-size: 12px; font-weight: 700; overflow: elide; }
+                    TouchArea { mouse-cursor: pointer; clicked => { TourState.skip(); } }
+                }
+            }
+        }
+    }
 }

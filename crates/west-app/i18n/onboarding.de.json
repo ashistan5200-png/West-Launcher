@@ -1,0 +1,22 @@
+{
+ "Bir kullanıcı adı yaz ya da \"Şimdilik atla\" de.": "Gib einen Benutzernamen ein oder wähle \"Vorerst überspringen\".",
+ "Bitir": "Fertig",
+ "Bu kodu tarayıcıda gir": "Gib diesen Code im Browser ein",
+ "Bu önizlemede giriş yapılamaz.": "Die Anmeldung ist in dieser Vorschau nicht verfügbar.",
+ "Instance, sayfa ya da ayar ara…": "Instanzen, Seiten oder Einstellungen suchen…",
+ "Kullanıcı adı en az 3 karakter olmalı.": "Der Benutzername muss mindestens 3 Zeichen lang sein.",
+ "Microsoft penceresi hazırlanıyor…": "Microsoft-Anmeldung wird vorbereitet…",
+ "Minecraft hesabını bağla. İstersen sonra Ayarlar'dan da ekleyebilirsin.": "Verbinde dein Minecraft-Konto. Du kannst es auch später in den Einstellungen hinzufügen.",
+ "veya offline oyna": "oder offline spielen",
+ "{0} paket aktarılamadı": "{0} Pakete konnten nicht importiert werden",
+ "{0} paket aktarıldı": "{0} Pakete importiert",
+ "{0} paket aktarılıyor…": "{0} Pakete werden importiert…",
+ "{0} · {1} · {2} mod · {3} dünya": "{0} · {1} · {2} Mods · {3} Welten",
+ "Veri klasörünü aç": "Datenordner öffnen",
+ "Kurulum sihirbazını aç": "Einrichtungsassistent öffnen",
+ "Discord": "Discord",
+ "Hızlı arama": "Schnellsuche",
+ "Son oynadığın paketler, dünyaların ve sunucuların burada. Oyna düğmesiyle tek tıkta oyuna girersin.": "Deine letzten Pakete, Welten und Server findest du hier. Mit Spielen startest du mit einem Klick.",
+ "Dil, görünüm, bellek, Java ve hesaplar burada. Sihirbazı ve bu turu da buradan yeniden açabilirsin.": "Sprache, Aussehen, Speicher, Java und Konten findest du hier. Den Assistenten und diese Tour kannst du von hier erneut öffnen.",
+ "Ctrl+K ile komut paletini aç: paket, sayfa ve ayar ara, hemen git. Hepsi bu kadar; iyi oyunlar!": "Mit Strg+K öffnest du die Befehlspalette: Pakete, Seiten und Einstellungen suchen und direkt dorthin springen. Das war's, viel Spaß!"
+}

@@ -1,0 +1,22 @@
+{
+ "Bir kullanıcı adı yaz ya da \"Şimdilik atla\" de.": "Enter a username or choose \"Skip for now\".",
+ "Bitir": "Finish",
+ "Bu kodu tarayıcıda gir": "Enter this code in your browser",
+ "Bu önizlemede giriş yapılamaz.": "Sign-in is not available in this preview.",
+ "Instance, sayfa ya da ayar ara…": "Search instances, pages or settings…",
+ "Kullanıcı adı en az 3 karakter olmalı.": "The username must be at least 3 characters.",
+ "Microsoft penceresi hazırlanıyor…": "Preparing Microsoft sign-in…",
+ "Minecraft hesabını bağla. İstersen sonra Ayarlar'dan da ekleyebilirsin.": "Connect your Minecraft account. You can also add it later in Settings.",
+ "veya offline oyna": "or play offline",
+ "{0} paket aktarılamadı": "{0} packs could not be imported",
+ "{0} paket aktarıldı": "{0} packs imported",
+ "{0} paket aktarılıyor…": "Importing {0} packs…",
+ "{0} · {1} · {2} mod · {3} dünya": "{0} · {1} · {2} mods · {3} worlds",
+ "Veri klasörünü aç": "Open data folder",
+ "Kurulum sihirbazını aç": "Open setup wizard",
+ "Discord": "Discord",
+ "Hızlı arama": "Quick search",
+ "Son oynadığın paketler, dünyaların ve sunucuların burada. Oyna düğmesiyle tek tıkta oyuna girersin.": "Your recent packs, worlds and servers live here. Hit Play to jump into the game with one click.",
+ "Dil, görünüm, bellek, Java ve hesaplar burada. Sihirbazı ve bu turu da buradan yeniden açabilirsin.": "Language, look, memory, Java and accounts are here. You can reopen the setup wizard and this tour from here too.",
+ "Ctrl+K ile komut paletini aç: paket, sayfa ve ayar ara, hemen git. Hepsi bu kadar; iyi oyunlar!": "Press Ctrl+K to open the command palette: search packs, pages and settings and jump right there. That's all, have fun!"
+}
