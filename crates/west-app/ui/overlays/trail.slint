@@ -1,0 +1,12 @@
+// İmleç parçacıkları: fare geçtiği yerde sönen küçük pikseller (Rust: trail.rs)
+export struct TrailDot { x: length, y: length, size: length, c: color, a: float }
+
+export global TrailState {
+    in property <[TrailDot]> dots;
+}
+
+export component TrailLayer inherits Rectangle {
+    for d in TrailState.dots : Rectangle {
+        x: d.x; y: d.y; width: d.size; height: d.size; background: d.c; opacity: d.a;
+    }
+}

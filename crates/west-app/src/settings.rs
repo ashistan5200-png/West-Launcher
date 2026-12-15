@@ -3,7 +3,7 @@
 
 use crate::i18n::{tr, trf};
 use crate::{App, ListRow, SegItem, Services, SetGroup, SetRow, SettingsState, Ufuk};
-use slint::{ComponentHandle as _, ModelRc, VecModel};
+use slint::{ComponentHandle as _, Model as _, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use west_core::settings::Settings;
@@ -419,6 +419,8 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
                 swatches("accent", &tr("Vurgu rengi"), &s.theme.accent),
                 choice("density", &tr("Yoğunluk"), &tr("Kompakt daha çok şey sığdırır."), &s.theme.density, &[("compact", tr("Kompakt")), ("comfortable", tr("Geniş"))]),
                 toggle("reduce_motion", &tr("Animasyonları azalt"), &tr("Geçişleri sadeleştirir; eski bilgisayarlarda daha akıcı."), s.theme.reduce_motion),
+                toggle("cursor_trail", &tr("İmleç parçacıkları"), &tr("Fare geçtiği yerde sönen küçük, parlak pikseller bırakır."), s.theme.cursor_trail),
+                choice("opacity", &tr("Yüzey opaklığı"), &tr("Kartların ve panellerin arkasının ne kadar dolu görüneceği."), &opacity_key(s.theme.opacity), &[("60", "%60".into()), ("75", "%75".into()), ("94", "%94".into()), ("100", "%100".into())]),
                 toggle("ashi_pet", &tr("Ashi köşede otursun"), &tr("Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur (tıklayınca uyanır)."), c.pet),
                 toggle("ashi_sfx", &tr("Ashi sesleri"), &tr("Ashi zıplarken, elma yerken ya da korkarken küçük sesler çıkarır."), c.sfx),
             ],
@@ -436,8 +438,8 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
                     ("language", tr("Dil ve sohbet"), s.shared_options.iter().any(|g| g == "language")),
                 ],
             )];
-            if let (false, Some((_, name)), true) = (s.shared_options.is_empty(), &c.cache.last_inst, c.cache.inst_count > 1) {
-                shared.push(button("sync_shared", &tr("Şimdi eşitle"), &trf("En son oynadığın paketin ({0}) seçili ayarlarını hemen bütün paketlere kopyala.", &[name]), &tr("Hepsine uygula")));
+            if let (false, _, true) = (s.shared_options.is_empty(), &c.cache.last_inst, c.cache.inst_count > 1) {
+                shared.push(button("sync_shared", &tr("Şimdi eşitle"), &tr("Bir paketin ayarlarını hemen bütün paketlere kopyala."), &tr("Hepsine uygula")));
             }
             let mut res: Vec<(String, String)> = vec![("auto".into(), tr("Otomatik"))];
             res.extend(RES_PRESETS.iter().map(|(w, h)| (format!("{w}x{h}"), format!("{w}×{h}"))));
@@ -655,6 +657,12 @@ pub fn apply(s: &mut Settings, key: &str, val: Option<&str>, delta: i32) {
         "music" => flip(&mut s.music),
         "music_in_game" => flip(&mut s.music_in_game),
         "reduce_motion" => flip(&mut s.theme.reduce_motion),
+        "cursor_trail" => flip(&mut s.theme.cursor_trail),
+        "opacity" => {
+            if let Some(v) = val.and_then(|v| v.parse::<u32>().ok()).filter(|v| (60..=100).contains(v)) {
+                s.theme.opacity = v as f32 / 100.0
+            }
+        }
         "language" => {
             if let Some(v) = val {
                 s.language = v.into()
@@ -1003,13 +1011,23 @@ fn on_action(app: &App, svc: &Option<Services>, key: &str, val: &str) {
             }
         }
         "sync_shared" => {
-            let (Some(h), Some((id, name))) = (svc.clone(), cache().last_inst) else { return };
+            let Some(h) = svc.clone() else { return };
             let groups = load_settings(svc).shared_options;
-            crate::ui_util::confirm(app, &tr("Ayarlar bütün paketlere yazılsın mı?"), &trf("\"{0}\" paketindeki seçili ayarlar bütün paketlere yazılsın mı? Açık oyunlar atlanır.", &[&name]), &tr("Uygula"), false, move |yes| {
-                if yes {
-                    h.copy_options(id, groups);
-                }
+            let last = cache().last_inst.map(|(id, _)| id).unwrap_or_default();
+            let mut items: Vec<(String, String, String)> = app.get_instances().iter().map(|i| (i.id.to_string(), i.name.to_string(), i.meta.to_string())).collect();
+            items.sort_by_key(|(id, _, _)| *id != last); // en son oynanan başta
+            let names = items.clone();
+            let weak = app.as_weak();
+            crate::instance_ops::open_pick_loading(app, &tr("Hangi paketin ayarları?"), move |_a, id| {
+                let (Some(a), Some((_, name, _))) = (weak.upgrade(), names.iter().find(|(i, _, _)| *i == id).cloned()) else { return };
+                let (h, groups) = (h.clone(), groups.clone());
+                crate::ui_util::confirm(&a, &tr("Ayarlar bütün paketlere yazılsın mı?"), &trf("\"{0}\" paketindeki seçili ayarlar bütün paketlere yazılsın mı? Açık oyunlar atlanır.", &[&name]), &tr("Uygula"), false, move |yes| {
+                    if yes {
+                        h.copy_options(id, groups);
+                    }
+                });
             });
+            crate::instance_ops::fill_pick(app, items.into_iter().map(|(key, label, sub)| crate::instance_ops::Pick { key, label, sub }).collect());
         }
         "reset_settings" => {
             let (weak, svc) = (app.as_weak(), svc.clone());
@@ -1094,6 +1112,17 @@ pub fn on_accent(c: (u8, u8, u8)) -> (u8, u8, u8) {
     if lum > 140.0 { (0x24, 0x0e, 0x08) } else { (255, 255, 255) }
 }
 
+/// Kayıtlı opaklığa en yakın seçenek anahtarı
+fn opacity_key(o: f32) -> String {
+    let p = (o * 100.0).round() as i32;
+    ["60", "75", "94", "100"].iter().min_by_key(|k| (k.parse::<i32>().unwrap_or(0) - p).abs()).unwrap_or(&"94").to_string()
+}
+
+/// Yüzey rengi: opaklık 0.94 iken özgün alfa (0xbd), sınırlar 0.6..1.0
+pub fn glass_alpha(opacity: f32) -> u8 {
+    (opacity.clamp(0.6, 1.0) / 0.94 * 189.0).round().min(235.0) as u8
+}
+
 /// Vurgu rengi, yoğunluk, animasyon azaltma ve gökyüzünü `Ufuk`'a uygular
 pub fn apply_theme(app: &App, s: &Settings) {
     let u = app.global::<Ufuk>();
@@ -1107,6 +1136,8 @@ pub fn apply_theme(app: &App, s: &Settings) {
     u.set_radius(if roomy { 20.0 } else { 16.0 });
     u.set_radius_sm(if roomy { 14.0 } else { 12.0 });
     u.set_quick(if s.theme.reduce_motion { 0i64 } else { 140i64 });
+    u.set_glass(slint::Color::from_argb_u8(glass_alpha(s.theme.opacity), 0x0f, 0x0e, 0x28));
+    crate::trail::set_enabled(app, s.theme.cursor_trail);
     apply_sky(app);
 }
 

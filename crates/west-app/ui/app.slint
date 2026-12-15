@@ -35,9 +35,11 @@ import { TourState, TourOverlay } from "overlays/tour.slint";
 import { PaletteState, PaletteOverlay, PalRow } from "overlays/palette.slint";
 import { ConfirmState, ConfirmOverlay } from "overlays/confirm.slint";
 import { ToastState, ToastLayer } from "overlays/toast.slint";
+import { TrailState, TrailLayer, TrailDot } from "overlays/trail.slint";
 import { LockState, LockOverlay } from "overlays/lock.slint";
+export { TrailDot }
 export { WizRow, PalRow, HomeCardSlot, HomeChip, RowExtra, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem, ModeRow, CloudRow }
-export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, SolverState, HintEdge, PhotoState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState, LockState }
+export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, SolverState, HintEdge, PhotoState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState, LockState, TrailState }
 
 // Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
 // logo satırı 30px + 14px boşluk, öğeler 38px yüksekliğinde ve 6px aralıklı. Ayarlar altta olduğundan pencere yüksekliğine bağlıdır.
@@ -319,5 +321,6 @@ export component App inherits Window {
         AshiLayer { x: 0; y: 0; width: parent.width; height: parent.height; visible: !(PhotoState.open || SkinEditState.open || LightboxState.open || ProjectState.open || PickerState.open || PaletteState.open || SolverState.open); }
         LockOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         ToastLayer { x: 0; y: 0; width: parent.width; height: parent.height; }
+        TrailLayer { x: 0; y: 0; width: parent.width; height: parent.height; }
     }
 }

@@ -37,6 +37,7 @@ mod skin3d;
 mod skinedit;
 mod skins;
 mod svc;
+mod trail;
 mod ui_util;
 mod update;
 
