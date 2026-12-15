@@ -123,8 +123,12 @@ pub fn push(app: &App) {
             app.set_skin_has(true);
             let back = app.get_skin_back();
             app.set_skin_preview(mannequin(&s.png, s.slim, back, 10));
+            crate::skin3d::set_skin(app, &s.png, s.slim);
         }
-        None => app.set_skin_has(false),
+        None => {
+            app.set_skin_has(false);
+            crate::skin3d::clear(app);
+        }
     }
 }
 

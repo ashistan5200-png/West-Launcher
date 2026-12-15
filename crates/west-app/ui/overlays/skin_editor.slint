@@ -1,8 +1,285 @@
-// Sahip paket: C. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+// Skin editörü: 3B modelde ve düz dokuda boyama. Rust tarafı `src/skinedit/`.
+import { Ufuk } from "../theme.slint";
+import { Glass, Pill, Field, SegBar, SmallBtn } from "../widgets.slint";
+import { SegItem } from "../structs.slint";
+import { Icon } from "../widgets/icon.slint";
+import { Viewer3D } from "../widgets/viewer3d.slint";
+import { ScrollView } from "std-widgets.slint";
+
 export global SkinEditState {
     in-out property <bool> open;
+    in property <image> view;
+    in property <image> canvas;
+    in property <length> canvas-size: 320px;
+    in-out property <string> tool: "pencil";
+    in-out property <string> name;
+    in-out property <string> slim-key: "classic";
+    in-out property <string> layer: "inner";
+    in-out property <string> shade: "dark";
+    in-out property <string> size-key: "1";
+    in-out property <string> noise-key: "2";
+    in property <bool> mirror;
+    in property <bool> grid: true;
+    in property <bool> walk;
+    in property <color> cur-color: #3a86ff;
+    in property <color> hue-color: #0066ff;
+    in property <float> hue;
+    in property <float> sat;
+    in property <float> val;
+    in-out property <string> hex: "#3a86ff";
+    in property <[color]> recent;
+    // sıra: taban katman, dış katman, kafa, gövde, sağ kol, sol kol, sağ bacak, sol bacak
+    in property <[bool]> vis: [true, true, true, true, true, true, true, true];
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    in property <bool> dirty;
+    in property <bool> saving;
+    in property <string> hover;
+    callback open-new();
+    callback open-edit();
+    callback import-player(string);
+    callback close();
+    callback save();
+    callback export-png();
+    callback undo();
+    callback redo();
+    callback tool-set(string);
+    callback hsv-set(float, float, float);
+    callback hex-edited(string);
+    callback color-picked(color);
+    callback opts-changed();
+    callback toggle(string);
+    callback template(string);
+    callback canvas-pointer(length, length, int, int);
+    callback canvas-wheel(float);
+    callback view-pointer(length, length, int, int, bool);
+    callback view-wheel(float);
+    callback view-reset();
+    callback view-resized(length, length);
+    callback refocus();
+}
+
+component Heading inherits Text {
+    color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; height: 16px;
+}
+
+component ToolRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> active;
+    callback clicked();
+    height: 40px; border-radius: 20px;
+    background: active ? #ff8a4c2e : (ta.has-hover ? #ffffff14 : transparent);
+    border-width: active ? 1px : 0px; border-color: #ff8a4c66;
+    animate background { duration: Ufuk.quick; }
+    Icon { x: 14px; y: 11px; width: 18px; height: 18px; name: root.icon; tint: root.active ? Ufuk.accent : Ufuk.muted; }
+    Text { x: 44px; width: parent.width - 44px - 40px; height: parent.height; text: root.label; color: root.active ? Ufuk.text : Ufuk.muted; font-size: 13.5px; font-weight: root.active ? 700 : 500; vertical-alignment: center; overflow: elide; }
+    Text { x: parent.width - 36px; width: 24px; height: parent.height; text: root.hint; color: Ufuk.faint; font-size: 11px; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Chip2 inherits Rectangle {
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> subtle: false;
+    in property <string> icon;
+    callback clicked();
+    height: 32px; border-radius: 16px;
+    background: on ? (subtle ? #ffffff1a : #ff8a4c2e) : (ta.has-hover ? #ffffff1f : #ffffff0d);
+    border-width: 1px; border-color: on ? (subtle ? Ufuk.line-strong : #ff8a4c66) : Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    if root.icon != "" : Icon { x: 10px; y: 8px; width: 16px; height: 16px; name: root.icon; tint: root.on ? Ufuk.accent : Ufuk.faint; }
+    Text {
+        x: root.icon != "" ? 30px : 0px; width: parent.width - self.x - (root.icon != "" ? 6px : 0px); height: parent.height;
+        text: root.label; color: root.on ? Ufuk.text : Ufuk.muted; font-size: 12.5px; font-weight: 700;
+        horizontal-alignment: root.icon != "" ? left : center; vertical-alignment: center; overflow: elide;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component IconBtn inherits Rectangle {
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 38px; height: 38px; border-radius: 19px;
+    background: !enabled ? #ffffff08 : (ta.has-hover ? #ffffff26 : #ffffff12);
+    Icon { x: 11px; y: 11px; width: 16px; height: 16px; name: root.icon; tint: root.enabled ? Ufuk.text : Ufuk.faint; }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Swatch inherits Rectangle {
+    in property <color> c;
+    callback clicked();
+    width: 28px; height: 28px; border-radius: 7px; background: root.c;
+    border-width: 1px; border-color: ta.has-hover ? #ffffffb3 : #ffffff33;
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component SkinEditorOverlay inherits Rectangle {
-    if SkinEditState.open : Rectangle { }
+    if SkinEditState.open : Rectangle {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #04040fd9; TouchArea { } }
+        Glass {
+            x: 28px; y: 28px; width: parent.width - 56px; height: parent.height - 56px;
+            background: #0d0c26f7;
+            property <length> body-y: 76px;
+            property <length> right-w: max(330px, min(408px, self.width * 0.3));
+            property <length> body-h: self.height - 76px - 44px;
+            // ── başlık ──
+            HorizontalLayout {
+                x: 0; y: 0; width: parent.width; height: 64px; padding-left: 24px; padding-right: 16px; spacing: 10px; alignment: start;
+                Text { text: @tr("Skin editörü"); color: Ufuk.text; font-family: Ufuk.display; font-size: 20px; font-weight: 800; vertical-alignment: center; }
+                Rectangle { width: 6px; }
+                Rectangle { width: 240px; Field { x: 0; y: 11px; width: parent.width; placeholder: @tr("Skin adı"); text <=> SkinEditState.name; } }
+                if SkinEditState.dirty : Text { text: @tr("Kaydedilmedi"); color: Ufuk.warn; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle { width: 38px; IconBtn { y: 13px; icon: "undo"; enabled: SkinEditState.can-undo; clicked => { SkinEditState.undo(); } } }
+                Rectangle { width: 38px; IconBtn { y: 13px; icon: "redo"; enabled: SkinEditState.can-redo; clicked => { SkinEditState.redo(); } } }
+                Rectangle { width: 4px; }
+                Rectangle { width: exp.width; exp := SmallBtn { x: 0; y: 14px; text: @tr("PNG olarak aktar"); clicked => { SkinEditState.export-png(); } } }
+                Rectangle { width: sv-btn.width; sv-btn := SmallBtn { x: 0; y: 14px; text: SkinEditState.saving ? @tr("Kaydediliyor…") : @tr("Kaydet"); primary: true; clicked => { SkinEditState.save(); } } }
+                Rectangle { width: 38px; IconBtn { y: 13px; icon: "x"; clicked => { SkinEditState.close(); } } }
+            }
+            Rectangle { x: 16px; y: 64px; width: parent.width - 32px; height: 1px; background: Ufuk.line; }
+
+            // ── sol sütun: araçlar ──
+            ScrollView {
+                x: 12px; y: parent.body-y; width: 244px; height: parent.body-h;
+                content-width: self.width - 12px;
+                Rectangle {
+                    x: 0; y: 0; width: parent.content-width; height: 806px;
+                    Heading { x: 4px; y: 0; text: @tr("ARAÇLAR"); }
+                    for t[i] in [
+                        { id: "pencil", icon: "brush", label: @tr("Kalem"), key: "B" },
+                        { id: "eraser", icon: "eraser", label: @tr("Silgi"), key: "E" },
+                        { id: "fill", icon: "bucket", label: @tr("Kova"), key: "G" },
+                        { id: "picker", icon: "pipette", label: @tr("Damlalık"), key: "I" },
+                        { id: "shade", icon: "moon", label: @tr("Gölge / ışık"), key: "S" },
+                        { id: "noise", icon: "sparkles", label: @tr("Doku fırçası"), key: "N" },
+                    ] : ToolRow {
+                        x: 0; y: 22px + i * 44px; width: parent.width; icon: t.icon; label: t.label; hint: t.key; active: SkinEditState.tool == t.id;
+                        clicked => { SkinEditState.tool-set(t.id); SkinEditState.refocus(); }
+                    }
+                    Heading { x: 4px; y: 296px; text: @tr("FIRÇA BOYUTU"); }
+                    SegBar { x: 0; y: 316px; items: [{ key: "1", label: "1", count: -1 }, { key: "2", label: "2", count: -1 }, { key: "3", label: "3", count: -1 }]; value <=> SkinEditState.size-key; changed => { SkinEditState.opts-changed(); } }
+                    Heading { x: 4px; y: 362px; text: @tr("GÖLGELENDİRME"); }
+                    SegBar { x: 0; y: 382px; items: [{ key: "dark", label: @tr("Koyulaştır"), count: -1 }, { key: "light", label: @tr("Aydınlat"), count: -1 }]; value <=> SkinEditState.shade; changed => { SkinEditState.opts-changed(); } }
+                    Heading { x: 4px; y: 428px; text: @tr("DOKU ŞİDDETİ"); }
+                    SegBar { x: 0; y: 448px; items: [{ key: "1", label: @tr("Hafif"), count: -1 }, { key: "2", label: @tr("Orta"), count: -1 }, { key: "3", label: @tr("Güçlü"), count: -1 }]; value <=> SkinEditState.noise-key; changed => { SkinEditState.opts-changed(); } }
+                    Heading { x: 4px; y: 494px; text: @tr("BOYANAN KATMAN"); }
+                    SegBar { x: 0; y: 514px; items: [{ key: "inner", label: @tr("Taban"), count: -1 }, { key: "outer", label: @tr("Dış katman"), count: -1 }]; value <=> SkinEditState.layer; changed => { SkinEditState.opts-changed(); } }
+                    Heading { x: 4px; y: 560px; text: @tr("KOL MODELİ"); }
+                    SegBar { x: 0; y: 580px; items: [{ key: "classic", label: @tr("Klasik"), count: -1 }, { key: "slim", label: @tr("İnce"), count: -1 }]; value <=> SkinEditState.slim-key; changed => { SkinEditState.opts-changed(); } }
+                    Heading { x: 4px; y: 626px; text: @tr("GÖRÜNÜRLÜK"); }
+                    for lbl[i] in [@tr("Taban"), @tr("Dış katman"), @tr("Kafa"), @tr("Gövde"), @tr("Sağ kol"), @tr("Sol kol"), @tr("Sağ bacak"), @tr("Sol bacak")] : Chip2 {
+                        x: mod(i, 2) * (parent.width / 2 + 2px); y: 646px + floor(i / 2) * 38px; width: parent.width / 2 - 2px;
+                        label: lbl; icon: SkinEditState.vis[i] ? "eye" : "eye-off"; on: SkinEditState.vis[i]; subtle: true;
+                        clicked => { SkinEditState.toggle("vis" + i); }
+                    }
+                }
+            }
+
+            // ── orta: 3B görünüm ──
+            Rectangle {
+                x: 268px; y: parent.body-y; width: parent.width - 268px - parent.right-w - 12px; height: parent.body-h;
+                border-radius: 16px; background: #08081a80; border-width: 1px; border-color: Ufuk.line; clip: true;
+                Viewer3D {
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    frame: SkinEditState.view; left-rotates: false; crosshair: true;
+                    pointer(x, y, k, b, alt) => { SkinEditState.view-pointer(x, y, k, b, alt); }
+                    wheel(d) => { SkinEditState.view-wheel(d); }
+                    reset => { SkinEditState.view-reset(); }
+                    resized(w, h) => { SkinEditState.view-resized(w, h); }
+                }
+                HorizontalLayout {
+                    x: 12px; y: parent.height - 44px; width: 300px; height: 32px; spacing: 8px; alignment: start;
+                    Chip2 { width: 104px; label: @tr("Yürüt"); icon: "play"; on: SkinEditState.walk; clicked => { SkinEditState.toggle("walk"); } }
+                    Chip2 { width: 86px; label: @tr("Ayna"); on: SkinEditState.mirror; clicked => { SkinEditState.toggle("mirror"); } }
+                    Chip2 { width: 92px; label: @tr("Izgara"); on: SkinEditState.grid; clicked => { SkinEditState.toggle("grid"); } }
+                }
+            }
+
+            // ── sağ sütun: doku ve renk ──
+            ScrollView {
+                x: parent.width - parent.right-w; y: parent.body-y; width: parent.right-w - 12px; height: parent.body-h;
+                content-width: self.width - 4px;
+                col := Rectangle {
+                    x: 0; y: 0; width: parent.content-width;
+                    property <length> y0: 20px + SkinEditState.canvas-size + 14px;
+                    property <length> sw: min(28px, (self.width - 4px - 44px) / 12);
+                    height: self.y0 + 420px;
+                    Heading { x: 4px; y: 0; text: @tr("DOKU (64×64)"); }
+                    Rectangle {
+                        x: 0; y: 20px; width: SkinEditState.canvas-size; height: SkinEditState.canvas-size; clip: true; border-radius: 6px;
+                        Image { x: 0; y: 0; width: parent.width; height: parent.height; source: SkinEditState.canvas; image-fit: fill; image-rendering: pixelated; }
+                        cta := TouchArea {
+                            mouse-cursor: MouseCursor.crosshair;
+                            pointer-event(e) => {
+                                if e.kind == PointerEventKind.down {
+                                    SkinEditState.refocus();
+                                    SkinEditState.canvas-pointer(cta.mouse-x, cta.mouse-y, 0, e.button == PointerEventButton.left ? 0 : 1);
+                                } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                                    SkinEditState.canvas-pointer(cta.mouse-x, cta.mouse-y, 2, 0);
+                                } else if e.kind == PointerEventKind.move {
+                                    SkinEditState.canvas-pointer(cta.mouse-x, cta.mouse-y, 1, 0);
+                                }
+                            }
+                            scroll-event(e) => { SkinEditState.canvas-wheel(e.delta-y / 1px); return accept; }
+                        }
+                    }
+                    Heading { x: 4px; y: col.y0; text: @tr("RENK"); }
+                    Rectangle { x: 0; y: col.y0 + 22px; width: 40px; height: 40px; border-radius: 12px; background: SkinEditState.cur-color; border-width: 1px; border-color: #ffffff4d; }
+                    Field { x: 52px; y: col.y0 + 21px; width: 130px; placeholder: "#rrggbb"; text <=> SkinEditState.hex; edited => { SkinEditState.hex-edited(SkinEditState.hex); } }
+                    Text { x: 196px; y: col.y0 + 22px; width: parent.width - 196px; height: 40px; text: SkinEditState.hover; color: Ufuk.muted; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                    // doygunluk/parlaklık karesi
+                    Rectangle {
+                        x: 0; y: col.y0 + 74px; width: parent.width - 4px; height: 140px; border-radius: 10px; clip: true; background: SkinEditState.hue-color;
+                        Rectangle { background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
+                        Rectangle { background: @linear-gradient(0deg, #000000 0%, #00000000 100%); }
+                        Rectangle {
+                            x: SkinEditState.sat * parent.width - 7px; y: (1 - SkinEditState.val) * parent.height - 7px; width: 14px; height: 14px; border-radius: 7px;
+                            border-width: 2px; border-color: white; background: transparent;
+                        }
+                        sv := TouchArea {
+                            mouse-cursor: MouseCursor.crosshair;
+                            pointer-event(e) => { if e.kind == PointerEventKind.down { SkinEditState.hsv-set(SkinEditState.hue, clamp(sv.mouse-x / sv.width, 0, 1), 1 - clamp(sv.mouse-y / sv.height, 0, 1)); } }
+                            moved => { if sv.pressed { SkinEditState.hsv-set(SkinEditState.hue, clamp(sv.mouse-x / sv.width, 0, 1), 1 - clamp(sv.mouse-y / sv.height, 0, 1)); } }
+                        }
+                    }
+                    // ton çubuğu
+                    Rectangle {
+                        x: 0; y: col.y0 + 224px; width: parent.width - 4px; height: 20px; border-radius: 10px; clip: true;
+                        background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.66%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.66%, #ff00ff 83.33%, #ff0000 100%);
+                        Rectangle { x: SkinEditState.hue * (parent.width - 8px) + 1px; y: 1px; width: 6px; height: 18px; border-radius: 3px; background: white; border-width: 1px; border-color: #00000066; }
+                        hu := TouchArea {
+                            mouse-cursor: pointer;
+                            pointer-event(e) => { if e.kind == PointerEventKind.down { SkinEditState.hsv-set(clamp(hu.mouse-x / hu.width, 0, 1), SkinEditState.sat, SkinEditState.val); } }
+                            moved => { if hu.pressed { SkinEditState.hsv-set(clamp(hu.mouse-x / hu.width, 0, 1), SkinEditState.sat, SkinEditState.val); } }
+                        }
+                    }
+                    Heading { x: 4px; y: col.y0 + 258px; text: @tr("PALET"); }
+                    for c[i] in [
+                        #f9d3b4, #e8b48f, #c68863, #a0663f, #6f4426, #3e2414, #ffffff, #c8c8c8, #8a8a8a, #4a4a4a, #1e1e1e, #000000,
+                        #e63946, #f77f00, #fcbf49, #90be6d, #2a9d8f, #3a86ff, #5e60ce, #9d4edd, #ff70a6, #7b2cbf, #264653, #6a4c93,
+                    ] : Swatch {
+                        x: mod(i, 12) * (col.sw + 4px); y: col.y0 + 278px + floor(i / 12) * (col.sw + 4px); width: col.sw; height: col.sw; c: c;
+                        clicked => { SkinEditState.color-picked(c); }
+                    }
+                    Heading { x: 4px; y: col.y0 + 350px; text: @tr("SON KULLANILANLAR"); }
+                    for c[i] in SkinEditState.recent : Swatch {
+                        x: mod(i, 12) * (col.sw + 4px); y: col.y0 + 370px; width: col.sw; height: col.sw; c: c;
+                        clicked => { SkinEditState.color-picked(c); }
+                    }
+                }
+            }
+
+            // ── alt şerit ──
+            Text {
+                x: 24px; y: parent.height - 38px; width: parent.width - 48px; height: 28px; vertical-alignment: center;
+                text: @tr("Sol tık: boya   ·   Sağ tık ya da Alt + sürükle: döndür   ·   Tekerlek: yakınlaştır   ·   Çift tık: görünümü sıfırla   ·   Ctrl+Z / Ctrl+Y: geri al / yinele   ·   Ctrl+S: kaydet");
+                color: Ufuk.faint; font-size: 11.5px; overflow: elide;
+            }
+        }
+    }
 }

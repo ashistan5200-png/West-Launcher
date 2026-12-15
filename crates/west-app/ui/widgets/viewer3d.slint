@@ -1,9 +1,63 @@
-// Sahip paket: C. P0 iskeleti.
+// 3B önizleme: Rust'ın çizdiği kareyi gösterir, fare olaylarını Rust'a iletir.
+// Skinler sayfası `Viewer3DState` ile, skin editörü kendi `SkinEditState` geri çağrılarıyla kullanır.
 export global Viewer3DState {
     in-out property <bool> open;
+    in property <image> frame;
+    in-out property <string> anim: "idle";
+    in-out property <bool> auto-rotate: true;
+    callback drag(float, float);
+    callback wheel(float);
+    callback reset();
+    callback resized(length, length);
+    callback anim-changed();
+    callback rotate-changed();
 }
 
 export component Viewer3D inherits Rectangle {
     in property <image> frame;
-    if Viewer3DState.open : Rectangle { }
+    // true: her düğmeyle sürükleme döndürür (`drag`); false: yalnızca `pointer` olayları gider (editör)
+    in property <bool> left-rotates: true;
+    in property <bool> crosshair: false;
+    // sürükleme (mantıksal piksel farkı), tekerlek, çift tıklama
+    callback drag(float, float);
+    callback wheel(float);
+    callback reset();
+    callback resized(length, length);
+    // x, y, tür (0 bas, 1 hareket, 2 bırak), düğme (0 sol, 1 sağ, 2 diğer), Alt basılı mı
+    callback pointer(length, length, int, int, bool);
+    clip: true;
+    init => { root.resized(root.width, root.height); }
+    changed width => { root.resized(root.width, root.height); }
+    changed height => { root.resized(root.width, root.height); }
+    property <length> last-x;
+    property <length> last-y;
+    property <bool> down;
+    property <int> btn;
+    Image {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        source: root.frame; image-fit: fill;
+    }
+    ta := TouchArea {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        mouse-cursor: root.crosshair ? MouseCursor.crosshair : (root.down ? MouseCursor.grabbing : MouseCursor.grab);
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.down = true;
+                root.last-x = ta.mouse-x; root.last-y = ta.mouse-y;
+                root.btn = e.button == PointerEventButton.left ? 0 : (e.button == PointerEventButton.right ? 1 : 2);
+                root.pointer(ta.mouse-x, ta.mouse-y, 0, root.btn, e.modifiers.alt);
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                root.down = false;
+                root.pointer(ta.mouse-x, ta.mouse-y, 2, root.btn, e.modifiers.alt);
+            } else if e.kind == PointerEventKind.move {
+                if root.down && root.left-rotates {
+                    root.drag((ta.mouse-x - root.last-x) / 1px, (ta.mouse-y - root.last-y) / 1px);
+                }
+                root.last-x = ta.mouse-x; root.last-y = ta.mouse-y;
+                root.pointer(ta.mouse-x, ta.mouse-y, 1, root.btn, e.modifiers.alt);
+            }
+        }
+        scroll-event(e) => { root.wheel(e.delta-y / 1px); return accept; }
+        double-clicked => { root.reset(); }
+    }
 }

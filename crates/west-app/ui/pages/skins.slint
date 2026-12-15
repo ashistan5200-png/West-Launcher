@@ -2,6 +2,9 @@ import { Ufuk } from "../theme.slint";
 import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
 import { SkinItem, SegItem } from "../structs.slint";
 import { ScrollView } from "std-widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { Viewer3D, Viewer3DState } from "../widgets/viewer3d.slint";
+import { SkinEditState } from "../overlays/skin_editor.slint";
 
 export component SkinsPage inherits VerticalLayout {
     in property <[SkinItem]> items;
@@ -25,11 +28,12 @@ export component SkinsPage inherits VerticalLayout {
     callback apply();
     in property <string> account;
     in property <string> apply-msg;
+    in-out property <string> player-name;
     spacing: 18px;
     PageHead {
-        title: "Skinler"; sub: root.sub;
-        SmallBtn { text: "⇪  Dosyadan yükle"; clicked => { root.upload(); } }
-        SmallBtn { text: "✎  Skin oluştur"; primary: true; }
+        title: @tr("Skinler"); sub: root.sub;
+        SmallBtn { text: @tr("Dosyadan yükle"); clicked => { root.upload(); } }
+        SmallBtn { text: @tr("Skin oluştur"); primary: true; clicked => { SkinEditState.open-new(); } }
     }
     HorizontalLayout {
         spacing: 18px; height: 400px;
@@ -38,24 +42,34 @@ export component SkinsPage inherits VerticalLayout {
             width: 340px;
             Rectangle {
                 x: 0; y: 0; width: parent.width; height: parent.height - 56px;
-                if root.has : Image {
+                if root.has && Viewer3DState.frame.width > 0 : Viewer3D {
+                    x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 1px;
+                    frame: Viewer3DState.frame;
+                    drag(dx, dy) => { Viewer3DState.drag(dx, dy); }
+                    wheel(d) => { Viewer3DState.wheel(d); }
+                    reset => { Viewer3DState.reset(); }
+                    resized(w, h) => { Viewer3DState.resized(w, h); }
+                }
+                if root.has && Viewer3DState.frame.width <= 0 : Image {
                     source: root.preview; image-rendering: pixelated;
                     width: 160px; height: 320px; x: (parent.width - self.width) / 2; y: 24px;
                 }
-                if !root.has : Text { text: "Henüz skin yok"; color: Ufuk.muted; font-size: 14px; }
+                if !root.has : Text { text: @tr("Henüz skin yok"); color: Ufuk.muted; font-size: 14px; }
                 Rectangle {
                     x: parent.width - 14px - 34px; y: 14px; width: 34px; height: 34px; border-radius: 17px;
-                    background: root.back ? #ff8a4c40 : #ffffff14;
-                    Text { text: "⟲"; color: root.back ? Ufuk.accent : Ufuk.text; font-size: 16px; }
-                    TouchArea { mouse-cursor: pointer; clicked => { root.back = !root.back; root.changed(); } }
+                    background: Viewer3DState.auto-rotate ? #ff8a4c40 : #ffffff14;
+                    Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "rotate"; tint: Viewer3DState.auto-rotate ? Ufuk.accent : Ufuk.text; }
+                    TouchArea { mouse-cursor: pointer; clicked => { Viewer3DState.auto-rotate = !Viewer3DState.auto-rotate; Viewer3DState.rotate-changed(); } }
                 }
             }
             HorizontalLayout {
-                y: parent.height - 48px; height: 36px; padding-left: 12px; padding-right: 12px; spacing: 6px; alignment: center;
-                for a in ["Durağan", "Kahraman", "Yürü", "Koş", "Selam", "Eğil"] : Rectangle {
-                    width: al.preferred-width + 18px; border-radius: 15px;
-                    background: a == "Durağan" ? Ufuk.accent : #ffffff0d;
-                    al := Text { text: a; color: a == "Durağan" ? Ufuk.on-accent : Ufuk.muted; font-size: 11.5px; font-weight: 700; }
+                y: parent.height - 48px; height: 36px; padding-left: 6px; padding-right: 6px; spacing: 3px; alignment: center;
+                for a in [{ key: "idle", label: @tr("Durağan") }, { key: "pose", label: @tr("Kahraman") }, { key: "walk", label: @tr("Yürü") }, { key: "run", label: @tr("Koş") }, { key: "wave", label: @tr("Selam") }, { key: "crouch", label: @tr("Eğil") }] : Rectangle {
+                    width: al.preferred-width + 14px; height: 30px; border-radius: 15px;
+                    background: Viewer3DState.anim == a.key ? Ufuk.accent : (ach.has-hover ? #ffffff1f : #ffffff0d);
+                    animate background { duration: Ufuk.quick; }
+                    al := Text { text: a.label; color: Viewer3DState.anim == a.key ? Ufuk.on-accent : Ufuk.muted; font-size: 11.5px; font-weight: 700; }
+                    ach := TouchArea { mouse-cursor: pointer; clicked => { Viewer3DState.anim = a.key; Viewer3DState.anim-changed(); } }
                 }
             }
         }
@@ -70,38 +84,43 @@ export component SkinsPage inherits VerticalLayout {
                         spacing: 10px;
                         VerticalLayout {
                             spacing: 2px;
-                            Text { text: "SEÇİLİ SKİN"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
-                            Text { text: root.has ? root.name : "Skin seç"; color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; overflow: elide; }
+                            Text { text: @tr("SEÇİLİ SKİN"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                            Text { text: root.has ? root.name : @tr("Skin seç"); color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; overflow: elide; }
                         }
                         Rectangle { horizontal-stretch: 1; }
                         if root.has : HorizontalLayout {
                             spacing: 8px; alignment: end;
                             Rectangle {
+                                width: 38px; height: 38px; border-radius: 19px; background: ea.has-hover ? #ffffff26 : #ffffff12;
+                                Icon { x: 11px; y: 11px; width: 16px; height: 16px; name: "edit"; tint: Ufuk.text; }
+                                ea := TouchArea { mouse-cursor: pointer; clicked => { SkinEditState.open-edit(); } }
+                            }
+                            Rectangle {
                                 width: 38px; height: 38px; border-radius: 19px; background: fa.has-hover ? #ffffff26 : #ffffff12;
-                                Text { text: root.fav ? "★" : "☆"; color: root.fav ? Ufuk.warn : Ufuk.text; font-size: 17px; }
+                                Icon { x: 11px; y: 11px; width: 16px; height: 16px; name: root.fav ? "star-fill" : "star"; tint: root.fav ? Ufuk.warn : Ufuk.text; }
                                 fa := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-fav(); } }
                             }
                             Rectangle {
                                 width: 38px; height: 38px; border-radius: 19px; background: da.has-hover ? #ff6b7a59 : #ffffff12;
-                                Text { text: "🗑"; color: Ufuk.danger; font-size: 15px; }
+                                Icon { x: 11px; y: 11px; width: 16px; height: 16px; name: "trash"; tint: Ufuk.danger; }
                                 da := TouchArea { mouse-cursor: pointer; clicked => { root.delete(); } }
                             }
                         }
                     }
                     if root.has : HorizontalLayout {
                         spacing: 12px; height: 34px; alignment: start;
-                        Text { text: "Kol modeli"; color: Ufuk.muted; font-size: 13px; vertical-alignment: center; }
+                        Text { text: @tr("Kol modeli"); color: Ufuk.muted; font-size: 13px; vertical-alignment: center; }
                         Rectangle {
                             width: 150px; border-radius: 17px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
                             HorizontalLayout {
                                 padding: 3px; spacing: 2px;
-                                Rectangle { border-radius: 14px; background: !root.slim ? Ufuk.accent : transparent; Text { text: "Klasik"; color: !root.slim ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; } TouchArea { mouse-cursor: pointer; clicked => { root.set-slim(false); } } }
-                                Rectangle { border-radius: 14px; background: root.slim ? Ufuk.accent : transparent; Text { text: "İnce"; color: root.slim ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; } TouchArea { mouse-cursor: pointer; clicked => { root.set-slim(true); } } }
+                                Rectangle { border-radius: 14px; background: !root.slim ? Ufuk.accent : transparent; Text { text: @tr("Klasik"); color: !root.slim ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; } TouchArea { mouse-cursor: pointer; clicked => { root.set-slim(false); } } }
+                                Rectangle { border-radius: 14px; background: root.slim ? Ufuk.accent : transparent; Text { text: @tr("İnce"); color: root.slim ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; } TouchArea { mouse-cursor: pointer; clicked => { root.set-slim(true); } } }
                             }
                         }
                     }
                     Rectangle { vertical-stretch: 1; }
-                    Pill { text: root.account == "" ? "Önce bir hesap ekle" : root.account + " hesabına uygula"; primary: root.account != ""; enabled: root.account != ""; height: 44px; clicked => { root.apply(); } }
+                    Rectangle { height: 44px; Pill { x: 0; y: 0; width: self.min-width; text: root.account == "" ? @tr("Önce bir hesap ekle") : @tr("{0} hesabına uygula", root.account); primary: root.account != ""; enabled: root.account != ""; height: 44px; clicked => { root.apply(); } } }
                     if root.apply-msg != "" : Text { text: root.apply-msg; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
                 }
             }
@@ -109,8 +128,14 @@ export component SkinsPage inherits VerticalLayout {
                 vertical-stretch: 1;
                 VerticalLayout {
                     padding: 20px; spacing: 8px; alignment: start;
-                    Text { text: "HESAP"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
-                    Text { text: root.account == "" ? "Hesap yok. Ayarlar > Hesaplar bölümünden Microsoft ile giriş yap." : "Etkin hesap: " + root.account; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; }
+                    Text { text: @tr("HESAP"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                    Text { text: root.account == "" ? @tr("Hesap yok. Ayarlar > Hesaplar bölümünden Microsoft ile giriş yap.") : @tr("Etkin hesap: {0}", root.account); color: Ufuk.muted; font-size: 13px; wrap: word-wrap; }
+                    Text { text: @tr("OYUNCUDAN AL"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                    HorizontalLayout {
+                        spacing: 8px; height: 42px;
+                        Field { placeholder: @tr("Oyuncu adı"); text <=> root.player-name; horizontal-stretch: 1; }
+                        SmallBtn { y: 3px; text: @tr("Skini al"); clicked => { SkinEditState.import-player(root.player-name); } }
+                    }
                 }
             }
         }
@@ -118,9 +143,9 @@ export component SkinsPage inherits VerticalLayout {
     // arşiv
     HorizontalLayout {
         spacing: 12px; height: 42px;
-        Text { text: "Arşiv"; color: Ufuk.text; font-family: Ufuk.display; font-size: 20px; font-weight: 800; vertical-alignment: center; }
+        Text { text: @tr("Arşiv"); color: Ufuk.text; font-family: Ufuk.display; font-size: 20px; font-weight: 800; vertical-alignment: center; }
         Rectangle { horizontal-stretch: 1; }
-        SearchBox { width: 240px; placeholder: "Skin ara"; text <=> root.query; edited => { root.changed(); } }
+        SearchBox { width: 240px; placeholder: @tr("Skin ara"); text <=> root.query; edited => { root.changed(); } }
         SegBar { items: root.filters; value <=> root.filter; changed => { root.changed(); } }
     }
     ScrollView {
@@ -141,7 +166,8 @@ export component SkinsPage inherits VerticalLayout {
                 animate background { duration: Ufuk.quick; }
                 Image { source: sk.head; image-rendering: pixelated; width: 96px; height: 96px; x: (parent.width - 96px) / 2; y: 22px; }
                 Text { x: 10px; y: 132px; width: parent.width - 20px; text: sk.name; color: Ufuk.text; font-size: 13.5px; font-weight: 700; horizontal-alignment: center; overflow: elide; }
-                Text { x: 10px; y: 154px; width: parent.width - 20px; text: (sk.favorite ? "★ " : "") + (sk.slim ? "İnce kol" : "Klasik kol"); color: Ufuk.faint; font-size: 11.5px; horizontal-alignment: center; }
+                Text { x: 10px; y: 154px; width: parent.width - 20px; text: sk.slim ? @tr("İnce kol") : @tr("Klasik kol"); color: Ufuk.faint; font-size: 11.5px; horizontal-alignment: center; }
+                if sk.favorite : Icon { x: parent.width - 26px; y: 10px; width: 14px; height: 14px; name: "star-fill"; tint: Ufuk.warn; }
                 sa := TouchArea { mouse-cursor: pointer; clicked => { root.select(sk.id); } }
             }
         }

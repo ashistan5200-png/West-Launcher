@@ -176,6 +176,26 @@ fn screenshot(path: &str, w: u32, h: u32, page: i32) {
     win.draw_if_needed(|r| {
         r.render(&mut buf, w as usize);
     });
+    if let Ok(sim) = std::env::var("WEST_SIM") {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        use slint::LogicalPosition as P;
+        let ev = |e: WindowEvent| win.dispatch_event(e);
+        for step in sim.split(';') {
+            let v: Vec<&str> = step.split(',').collect();
+            let (x, y) = (v.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.0f32), v.get(2).and_then(|s| s.parse().ok()).unwrap_or(0.0f32));
+            let position = P::new(x, y);
+            match v[0] {
+                "d" => ev(WindowEvent::PointerPressed { position, button: PointerEventButton::Left }),
+                "r" => ev(WindowEvent::PointerPressed { position, button: PointerEventButton::Right }),
+                "m" => ev(WindowEvent::PointerMoved { position }),
+                "u" => ev(WindowEvent::PointerReleased { position, button: PointerEventButton::Left }),
+                "ur" => ev(WindowEvent::PointerReleased { position, button: PointerEventButton::Right }),
+                _ => {}
+            }
+            slint::platform::update_timers_and_animations();
+            win.draw_if_needed(|r| { r.render(&mut buf, w as usize); });
+        }
+    }
     let raw: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     image::save_buffer(path, &raw, w, h, image::ColorType::Rgb8).unwrap();
 }
