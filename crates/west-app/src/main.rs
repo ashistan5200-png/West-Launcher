@@ -120,7 +120,7 @@ fn overlay_shot(app: &App, name: &str) {
         "lightbox" => gallery::shot(app, name),
         "photo" => photo::shot(app, name),
         "skinedit" => skinedit::shot(app, name),
-        "ashi" | "solver" => ashi::shot(app, name),
+        n if n.starts_with("ashi") || n.starts_with("solver") => ashi::shot(app, name),
         "wizard" | "tour" => onboarding::shot(app, name),
         "palette" => palette::shot(app, name),
         "project" | "picker" => browse::shot(app, name),

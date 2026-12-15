@@ -23,7 +23,7 @@ import { InviteState, InviteOverlay } from "overlays/invite.slint";
 import { UpdateState, UpdateOverlay } from "overlays/update.slint";
 import { Viewer3DState, Viewer3D } from "widgets/viewer3d.slint";
 import { SkinEditState, SkinEditorOverlay } from "overlays/skin_editor.slint";
-import { AshiState, AshiLayer, AshiSolverOverlay } from "overlays/ashi.slint";
+import { AshiState, SolverState, HintEdge, AshiLayer, AshiSolverOverlay } from "overlays/ashi.slint";
 import { PhotoState, PhotoOverlay, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow } from "overlays/photo.slint";
 import { LightboxState, LightboxOverlay } from "overlays/lightbox.slint";
 import { InstDlgState, InstanceDialogs } from "overlays/instance_dialogs.slint";
@@ -35,7 +35,7 @@ import { PaletteState, PaletteOverlay } from "overlays/palette.slint";
 import { ConfirmState, ConfirmOverlay } from "overlays/confirm.slint";
 import { ToastState, ToastLayer } from "overlays/toast.slint";
 export { PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem }
-export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, PhotoState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState }
+export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, SolverState, HintEdge, PhotoState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState }
 
 // Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
 // logo satırı 30px + 14px boşluk, öğeler 38px yüksekliğinde ve 6px aralıklı. Ayarlar altta olduğundan pencere yüksekliğine bağlıdır.
@@ -191,12 +191,13 @@ export component App inherits Window {
     callback check-update();
     public function refocus() { fs.focus(); }
     init => { fs.focus(); MainState.page = root.page; MainState.window-height = root.height; }
-    changed page => { MainState.page = root.page; fs.focus(); }
+    changed page => { MainState.page = root.page; AshiState.bump(); fs.focus(); }
     changed height => { MainState.window-height = root.height; }
 
     fs := FocusScope {
         x: 0; y: 0; width: parent.width; height: parent.height;
         key-pressed(e) => {
+            AshiState.bump();
             if PaletteState.key(e.text, e.modifiers.control || e.modifiers.meta, e.modifiers.shift) { return accept; }
             return reject;
         }
