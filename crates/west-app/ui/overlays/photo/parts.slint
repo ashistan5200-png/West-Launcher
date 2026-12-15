@@ -1,0 +1,100 @@
+// WestPhoto küçük bileşenleri (durumdan bağımsız).
+import { Ufuk } from "../../theme.slint";
+import { Icon } from "../../widgets/icon.slint";
+
+export component Heading inherits Text {
+    color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; height: 16px;
+}
+
+export component ToolBtn inherits Rectangle {
+    in property <string> icon;
+    in property <bool> active;
+    callback clicked();
+    width: 42px; height: 42px; border-radius: 21px;
+    background: active ? #ff8a4c2e : (ta.has-hover ? #ffffff14 : transparent);
+    border-width: active ? 1px : 0px; border-color: #ff8a4c66;
+    animate background { duration: Ufuk.quick; }
+    Icon { x: 11px; y: 11px; width: 20px; height: 20px; name: root.icon; tint: root.active ? Ufuk.accent : Ufuk.muted; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> primary;
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 32px; border-radius: 16px;
+    width: l.preferred-width + (root.icon != "" ? 40px : 26px);
+    background: !enabled ? #ffffff08 : primary ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent) : on ? #ff8a4c2e : (ta.has-hover ? #ffffff1f : #ffffff0d);
+    border-width: primary ? 0px : 1px; border-color: on ? #ff8a4c66 : Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    if root.icon != "" : Icon { x: 10px; y: 8px; width: 16px; height: 16px; name: root.icon; tint: !enabled ? Ufuk.faint : primary ? Ufuk.on-accent : on ? Ufuk.accent : Ufuk.muted; }
+    l := Text {
+        x: root.icon != "" ? 32px : 13px; width: max(10px, parent.width - self.x - 9px); height: parent.height; overflow: elide;
+        text: root.label; vertical-alignment: center; font-size: 12.5px; font-weight: 700;
+        color: !enabled ? Ufuk.faint : primary ? Ufuk.on-accent : on ? Ufuk.text : Ufuk.muted;
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component IconBtn inherits Rectangle {
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 36px; height: 36px; border-radius: 18px;
+    background: !enabled ? #ffffff08 : (ta.has-hover ? #ffffff26 : #ffffff12);
+    Icon { x: 10px; y: 10px; width: 16px; height: 16px; name: root.icon; tint: root.enabled ? Ufuk.text : Ufuk.faint; }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Swatch inherits Rectangle {
+    in property <color> c;
+    callback clicked();
+    width: 24px; height: 24px; border-radius: 6px; background: root.c;
+    border-width: 1px; border-color: ta.has-hover ? #ffffffb3 : #ffffff33;
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Yatay kaydırıcı. Değeri kendisi değiştirmez: `changed` ile sahibine bildirir (bağlama bozulmasın).
+export component PSlider inherits Rectangle {
+    in property <string> label;
+    in property <string> text;
+    in property <float> value;
+    in property <float> min: 0;
+    in property <float> max: 100;
+    callback changed(float);
+    property <float> frac: root.max > root.min ? clamp((root.value - root.min) / (root.max - root.min), 0, 1) : 0;
+    height: 38px;
+    Text { x: 0; y: 0; width: parent.width - 52px; height: 16px; text: root.label; color: Ufuk.muted; font-size: 11.5px; font-weight: 700; overflow: elide; }
+    Text { x: parent.width - 52px; y: 0; width: 52px; height: 16px; text: root.text; color: Ufuk.text; font-size: 11.5px; font-weight: 700; horizontal-alignment: right; }
+    Rectangle { x: 0; y: 23px; width: parent.width; height: 6px; border-radius: 3px; background: #ffffff1f; }
+    Rectangle { x: 0; y: 23px; width: parent.width * root.frac; height: 6px; border-radius: 3px; background: Ufuk.accent; }
+    Rectangle { x: parent.width * root.frac - 7px; y: 19px; width: 14px; height: 14px; border-radius: 7px; background: white; border-width: 1px; border-color: #00000066; }
+    ta := TouchArea {
+        y: 14px; height: 24px; mouse-cursor: pointer;
+        pointer-event(e) => { if e.kind == PointerEventKind.down { root.changed(root.min + clamp(ta.mouse-x / ta.width, 0, 1) * (root.max - root.min)); } }
+        moved => { if ta.pressed { root.changed(root.min + clamp(ta.mouse-x / ta.width, 0, 1) * (root.max - root.min)); } }
+    }
+}
+
+// İki ya da daha çok seçenekli küçük düğme dizisi
+export component Seg inherits Rectangle {
+    in property <[{key: string, label: string}]> items;
+    in property <string> value;
+    callback picked(string);
+    height: 32px; border-radius: 16px;
+    background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+    width: lay.preferred-width + 6px;
+    lay := HorizontalLayout {
+        padding: 3px; spacing: 2px;
+        for it in root.items : Rectangle {
+            width: tl.preferred-width + 16px; border-radius: 13px;
+            background: root.value == it.key ? Ufuk.accent : (ta.has-hover ? #ffffff12 : transparent);
+            animate background { duration: Ufuk.quick; }
+            tl := Text { text: it.label; color: root.value == it.key ? Ufuk.on-accent : Ufuk.muted; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(it.key); } }
+        }
+    }
+}

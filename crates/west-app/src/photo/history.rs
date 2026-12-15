@@ -28,6 +28,17 @@ impl<T: Clone> History<T> {
         self.index = self.items.len() - 1;
     }
 
+    /// Son adımın durumunu değiştirir (art arda gelen küçük düzenlemeleri tek adımda toplamak için)
+    pub fn replace_last(&mut self, state: T) {
+        if let Some(l) = self.items.last_mut() {
+            l.state = state;
+        }
+    }
+
+    pub fn last_label(&self) -> &str {
+        self.items.last().map(|i| i.label.as_str()).unwrap_or("")
+    }
+
     pub fn can_undo(&self) -> bool {
         self.index > 0
     }

@@ -411,6 +411,10 @@ impl Doc {
     }
 }
 
+pub fn flatten_pix(d: &Doc) -> Pixmap {
+    d.flatten()
+}
+
 pub fn crop_pixmap(p: &Pixmap, r: IRect) -> Pixmap {
     let r = r.clamp(p.width(), p.height());
     let mut out = blank(r.w() as u32, r.h() as u32);

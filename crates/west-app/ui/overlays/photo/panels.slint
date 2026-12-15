@@ -1,0 +1,162 @@
+// WestPhoto sağ panelleri.
+import { Ufuk } from "../../theme.slint";
+import { Field, SmallBtn } from "../../widgets.slint";
+import { Icon } from "../../widgets/icon.slint";
+import { PhotoState, PhotoLayerRow } from "state.slint";
+import { Heading, Chip, IconBtn, Swatch, PSlider, Seg } from "parts.slint";
+
+export component ColorPanel inherits Rectangle {
+    height: 372px;
+    // ön / arka plan
+    Rectangle {
+        x: 0; y: 0; width: 66px; height: 56px;
+        Rectangle { x: 20px; y: 18px; width: 38px; height: 38px; border-radius: 10px; background: PhotoState.bg; border-width: PhotoState.editing-bg ? 2px : 1px; border-color: PhotoState.editing-bg ? Ufuk.accent : #ffffff4d;
+            TouchArea { mouse-cursor: pointer; clicked => { PhotoState.pick-target(true); } } }
+        Rectangle { x: 0; y: 0; width: 38px; height: 38px; border-radius: 10px; background: PhotoState.fg; border-width: PhotoState.editing-bg ? 1px : 2px; border-color: PhotoState.editing-bg ? #ffffff4d : Ufuk.accent;
+            TouchArea { mouse-cursor: pointer; clicked => { PhotoState.pick-target(false); } } }
+    }
+    Field { x: 78px; y: 0; width: parent.width - 78px - 44px; height: 36px; placeholder: "#rrggbb"; text <=> PhotoState.hex; edited => { PhotoState.hex-edited(PhotoState.hex); } }
+    IconBtn { x: parent.width - 36px; y: 0; icon: "rotate"; clicked => { PhotoState.swap-colors(); } }
+    Rectangle {
+        x: 0; y: 66px; width: parent.width; height: 140px; border-radius: 10px; clip: true; background: PhotoState.hue-color;
+        Rectangle { background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
+        Rectangle { background: @linear-gradient(0deg, #000000 0%, #00000000 100%); }
+        Rectangle { x: PhotoState.sat * parent.width - 7px; y: (1 - PhotoState.val) * parent.height - 7px; width: 14px; height: 14px; border-radius: 7px; border-width: 2px; border-color: white; background: transparent; }
+        sv := TouchArea {
+            mouse-cursor: MouseCursor.crosshair;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { PhotoState.hsv-set(PhotoState.hue, clamp(sv.mouse-x / sv.width, 0, 1), 1 - clamp(sv.mouse-y / sv.height, 0, 1)); } }
+            moved => { if sv.pressed { PhotoState.hsv-set(PhotoState.hue, clamp(sv.mouse-x / sv.width, 0, 1), 1 - clamp(sv.mouse-y / sv.height, 0, 1)); } }
+        }
+    }
+    Rectangle {
+        x: 0; y: 216px; width: parent.width; height: 20px; border-radius: 10px; clip: true;
+        background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.66%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.66%, #ff00ff 83.33%, #ff0000 100%);
+        Rectangle { x: PhotoState.hue * (parent.width - 8px) + 1px; y: 1px; width: 6px; height: 18px; border-radius: 3px; background: white; border-width: 1px; border-color: #00000066; }
+        hu := TouchArea {
+            mouse-cursor: pointer;
+            pointer-event(e) => { if e.kind == PointerEventKind.down { PhotoState.hsv-set(clamp(hu.mouse-x / hu.width, 0, 1), PhotoState.sat, PhotoState.val); } }
+            moved => { if hu.pressed { PhotoState.hsv-set(clamp(hu.mouse-x / hu.width, 0, 1), PhotoState.sat, PhotoState.val); } }
+        }
+    }
+    Heading { x: 2px; y: 248px; text: @tr("PALET"); }
+    for c[i] in [
+        #f9d3b4, #e8b48f, #c68863, #a0663f, #6f4426, #3e2414, #ffffff, #c8c8c8, #8a8a8a, #4a4a4a, #1e1e1e, #000000,
+        #e63946, #f77f00, #fcbf49, #90be6d, #2a9d8f, #3a86ff, #5e60ce, #9d4edd, #ff70a6, #7b2cbf, #264653, #6a4c93,
+    ] : Swatch {
+        property <length> sw: min(24px, (root.width - 11 * 4px) / 12);
+        x: mod(i, 12) * (self.sw + 4px); y: 270px + floor(i / 12) * (self.sw + 4px); width: self.sw; height: self.sw; c: c;
+        clicked => { PhotoState.color-picked(c); }
+    }
+}
+
+export component TextPanel inherits Rectangle {
+    height: 236px;
+    Rectangle {
+        x: 0; y: 0; width: parent.width; height: 84px; border-radius: 12px; background: #08081a73; border-width: 1px; border-color: ti.has-focus ? #ff8a4cb3 : Ufuk.line; clip: true;
+        ti := TextInput {
+            x: 12px; y: 8px; width: parent.width - 24px; height: parent.height - 16px; single-line: false; wrap: word-wrap;
+            text <=> PhotoState.text-value; color: Ufuk.text; font-size: 14px;
+            selection-background-color: #ff8a4c66; selection-foreground-color: white;
+            edited => { PhotoState.text-edited(); }
+        }
+    }
+    PSlider { x: 0; y: 94px; width: parent.width; label: @tr("Yazı boyutu"); value: PhotoState.text-size; min: 8; max: 400; text: round(PhotoState.text-size) + " px"; changed(v) => { PhotoState.text-size = v; PhotoState.text-opts("size"); } }
+    Seg { x: 0; y: 140px; items: [{ key: "jakarta", label: "Jakarta" }, { key: "bricolage", label: "Bricolage" }]; value: PhotoState.text-font; picked(k) => { PhotoState.text-opts("font:" + k); } }
+    Chip { x: 160px; y: 140px; label: @tr("Kalın"); on: PhotoState.text-bold; clicked => { PhotoState.text-opts("bold"); } }
+    Seg { x: 0; y: 184px; items: [{ key: "left", label: @tr("Sol") }, { key: "center", label: @tr("Orta") }, { key: "right", label: @tr("Sağ") }]; value: PhotoState.text-align; picked(k) => { PhotoState.text-opts("align:" + k); } }
+}
+
+export component LayersPanel inherits Rectangle {
+    property <int> n: PhotoState.layers.length;
+    height: 416px + (PhotoState.layer-text ? 250px : 0px);
+    // eylemler
+    HorizontalLayout {
+        x: 0; y: 0; width: parent.width; height: 36px; spacing: 6px; alignment: start;
+        IconBtn { icon: "plus"; clicked => { PhotoState.layer-action("add"); } }
+        IconBtn { icon: "copy"; clicked => { PhotoState.layer-action("dup"); } }
+        IconBtn { icon: "chevron-up"; clicked => { PhotoState.layer-action("up"); } }
+        IconBtn { icon: "chevron-down"; clicked => { PhotoState.layer-action("down"); } }
+        IconBtn { icon: "layers"; clicked => { PhotoState.layer-action("merge"); } }
+        IconBtn { icon: "trash"; clicked => { PhotoState.layer-action("delete"); } }
+    }
+    // liste (üstteki katman en üstte)
+    Rectangle {
+        x: 0; y: 44px; width: parent.width; height: 188px; clip: true;
+        Flickable {
+            width: parent.width; height: parent.height; content-height: root.n * 46px;
+            for i in root.n : Rectangle {
+                property <int> idx: root.n - 1 - i;
+                property <PhotoLayerRow> lr: PhotoState.layers[idx];
+                x: 0; y: i * 46px; width: parent.width; height: 42px; border-radius: 12px;
+                background: lr.active ? #ff8a4c2e : (lta.has-hover ? #ffffff12 : #ffffff08);
+                border-width: lr.active ? 1px : 0px; border-color: #ff8a4c66;
+                lta := TouchArea { mouse-cursor: pointer; clicked => { PhotoState.layer-select(idx); } }
+                Rectangle { x: 6px; y: 6px; width: 30px; height: 30px; border-radius: 6px; background: #ffffff10; clip: true;
+                    Image { width: parent.width; height: parent.height; source: lr.thumb; image-fit: contain; } }
+                Text { x: 44px; y: 0; width: parent.width - 44px - 40px; height: parent.height; text: lr.name; color: lr.visible ? Ufuk.text : Ufuk.faint; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                Rectangle { x: parent.width - 34px; y: 4px; width: 30px; height: 34px;
+                    Icon { x: 7px; y: 9px; width: 16px; height: 16px; name: lr.visible ? "eye" : "eye-off"; tint: lr.visible ? Ufuk.muted : Ufuk.faint; }
+                    TouchArea { mouse-cursor: pointer; clicked => { PhotoState.layer-toggle(idx); } } }
+            }
+        }
+    }
+    Heading { x: 2px; y: 244px; text: @tr("KARIŞIM KİPİ"); }
+    IconBtn { x: 0; y: 262px; width: 32px; height: 32px; icon: "chevron-left"; clicked => { PhotoState.blend-step(-1); } }
+    Rectangle { x: 38px; y: 262px; width: parent.width - 76px; height: 32px; border-radius: 16px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+        Text { text: PhotoState.blend-name; color: Ufuk.text; font-size: 12.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; } }
+    IconBtn { x: parent.width - 32px; y: 262px; width: 32px; height: 32px; icon: "chevron-right"; clicked => { PhotoState.blend-step(1); } }
+    PSlider { x: 0; y: 302px; width: parent.width; label: @tr("Katman opaklığı"); value: PhotoState.layer-opacity; min: 0; max: 1; text: round(PhotoState.layer-opacity * 100) + "%"; changed(v) => { PhotoState.layer-opacity-set(v); } }
+    Heading { x: 2px; y: 350px; text: @tr("EFEKTLER"); }
+    HorizontalLayout {
+        x: 0; y: 372px; width: parent.width; height: 32px; spacing: 6px; alignment: start;
+        Chip { label: @tr("Gölge"); on: PhotoState.fx-shadow; clicked => { PhotoState.fx-toggle("shadow"); } }
+        Chip { label: @tr("Parıltı"); on: PhotoState.fx-glow; clicked => { PhotoState.fx-toggle("glow"); } }
+        Chip { label: @tr("Çizgi"); on: PhotoState.fx-stroke; clicked => { PhotoState.fx-toggle("stroke"); } }
+    }
+    if PhotoState.layer-text : Rectangle {
+        x: 0; y: 416px; width: parent.width; height: 240px;
+        Heading { x: 2px; y: 0; text: @tr("YAZI"); }
+        TextPanel { x: 0; y: 20px; width: parent.width; }
+    }
+}
+
+export component HistoryPanel inherits Rectangle {
+    height: max(60px, PhotoState.history.length * 34px);
+    for h[i] in PhotoState.history : Rectangle {
+        x: 0; y: i * 34px; width: parent.width; height: 30px; border-radius: 10px;
+        background: i == PhotoState.history-index ? #ff8a4c2e : (ta.has-hover ? #ffffff12 : transparent);
+        Text { x: 12px; width: parent.width - 24px; height: parent.height; text: h; color: i <= PhotoState.history-index ? Ufuk.text : Ufuk.faint; font-size: 12.5px; font-weight: i == PhotoState.history-index ? 700 : 500; vertical-alignment: center; overflow: elide; }
+        ta := TouchArea { mouse-cursor: pointer; clicked => { PhotoState.history-jump(i); } }
+    }
+}
+
+export component AdjustPanel inherits Rectangle {
+    property <length> pre-h: PhotoState.pro ? 0px : ceil(PhotoState.presets.length / 3) * 36px + 8px;
+    height: PhotoState.adjusting ? 100px + pre-h + PhotoState.params.length * 44px : 40px + ceil(PhotoState.ops.length / 2) * 38px;
+    if !PhotoState.adjusting : Rectangle {
+        Heading { x: 2px; y: 0; text: @tr("AYARLAMALAR VE FİLTRELER"); }
+        for o[i] in PhotoState.ops : Chip {
+            x: mod(i, 2) * (parent.width / 2 + 2px); y: 24px + floor(i / 2) * 38px; width: parent.width / 2 - 2px;
+            label: o.label; clicked => { PhotoState.adjust-op(o.key); }
+        }
+    }
+    if PhotoState.adjusting : Rectangle {
+        Text { x: 2px; y: 0; width: parent.width; height: 24px; text: PhotoState.adjust-title; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; vertical-alignment: center; }
+        if !PhotoState.pro : Rectangle {
+            for p[i] in PhotoState.presets : Chip {
+                x: mod(i, 3) * ((parent.width - 8px) / 3 + 4px); y: 30px + floor(i / 3) * 36px; width: (parent.width - 8px) / 3;
+                label: p.label; on: p.on; clicked => { PhotoState.preset(p.key); }
+            }
+        }
+        for p[i] in PhotoState.params : PSlider {
+            x: 0; y: 34px + root.pre-h + i * 44px; width: parent.width; label: p.label; value: p.value; min: p.min; max: p.max; text: p.text;
+            changed(v) => { PhotoState.adjust-param(i, v); }
+        }
+        HorizontalLayout {
+            x: 0; y: 44px + root.pre-h + PhotoState.params.length * 44px; width: parent.width; height: 36px; spacing: 8px; alignment: start;
+            Chip { label: @tr("Uygula"); primary: true; clicked => { PhotoState.adjust-apply(); } }
+            Chip { label: @tr("Sıfırla"); clicked => { PhotoState.adjust-reset(); } }
+            if PhotoState.pro : Chip { label: @tr("Vazgeç"); clicked => { PhotoState.adjust-cancel(); } }
+        }
+    }
+}

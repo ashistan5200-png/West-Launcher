@@ -1,8 +1,188 @@
-// Sahip paket: E. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
-export global PhotoState {
-    in-out property <bool> open;
+// WestPhoto: katmanlı resim düzenleyici ve basit ekran görüntüsü düzenleyicisi. Rust tarafı `src/photo/`.
+import { Ufuk } from "../theme.slint";
+import { Glass, SmallBtn } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { ScrollView } from "std-widgets.slint";
+import { PhotoState, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow } from "photo/state.slint";
+import { Heading, ToolBtn, Chip, IconBtn, PSlider, Seg } from "photo/parts.slint";
+import { ColorPanel, TextPanel, LayersPanel, HistoryPanel, AdjustPanel } from "photo/panels.slint";
+export { PhotoState, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow }
+
+component OptWrap inherits Rectangle {
+    in property <length> w: 150px;
+    width: w; height: 44px;
+    @children
 }
 
 export component PhotoOverlay inherits Rectangle {
-    if PhotoState.open : Rectangle { }
+    if PhotoState.open : Rectangle {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #04040fe6; TouchArea { } }
+        Glass {
+            x: 20px; y: 20px; width: parent.width - 40px; height: parent.height - 40px;
+            background: #0d0c26f7;
+            property <length> right-w: 304px;
+            property <length> canvas-x: 72px;
+            property <length> canvas-y: 112px;
+            property <length> canvas-w: self.width - 72px - self.right-w - 20px;
+            property <length> canvas-h: self.height - 112px - 40px;
+
+            // ── başlık ──
+            HorizontalLayout {
+                x: 0; y: 0; width: parent.width; height: 56px; padding-left: 20px; padding-right: 14px; spacing: 8px; alignment: start;
+                Text { text: PhotoState.pro ? "WestPhoto" : @tr("Ekran görüntüsü düzenleyici"); color: Ufuk.text; font-family: Ufuk.display; font-size: 18px; font-weight: 800; vertical-alignment: center; }
+                Rectangle { width: 6px; }
+                Rectangle { width: pm.width; pm := Chip { y: 12px; label: PhotoState.pro ? @tr("WestPhoto modu: açık") : @tr("WestPhoto modu"); icon: "layers"; on: PhotoState.pro; clicked => { PhotoState.toggle-pro(); } } }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle { width: 36px; IconBtn { y: 10px; icon: "undo"; enabled: PhotoState.can-undo; clicked => { PhotoState.undo(); } } }
+                Rectangle { width: 36px; IconBtn { y: 10px; icon: "redo"; enabled: PhotoState.can-redo; clicked => { PhotoState.redo(); } } }
+                Rectangle { width: 8px; }
+                Rectangle { width: 36px; IconBtn { y: 10px; icon: "minus"; clicked => { PhotoState.zoom-step(-1); } } }
+                Rectangle { width: 52px; Text { text: PhotoState.zoom-text; color: Ufuk.muted; font-size: 12.5px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center;
+                    TouchArea { mouse-cursor: pointer; clicked => { PhotoState.zoom-100(); } } } }
+                Rectangle { width: 36px; IconBtn { y: 10px; icon: "plus"; clicked => { PhotoState.zoom-step(1); } } }
+                Rectangle { width: fit.width; fit := Chip { y: 12px; label: @tr("Sığdır"); clicked => { PhotoState.zoom-fit(); } } }
+                Rectangle { width: 8px; }
+                Rectangle { width: 36px; IconBtn { y: 10px; icon: "copy"; clicked => { PhotoState.copy(); } } }
+                Rectangle { width: 36px; IconBtn { y: 10px; icon: "download"; clicked => { PhotoState.export-image(); } } }
+                Rectangle { width: sv.width; sv := SmallBtn { x: 0; y: 10px; text: PhotoState.busy ? @tr("Kaydediliyor…") : @tr("Kopya olarak kaydet"); primary: true; clicked => { PhotoState.save(); } } }
+                Rectangle { width: 36px; IconBtn { y: 10px; icon: "x"; clicked => { PhotoState.close(); } } }
+            }
+            Rectangle { x: 16px; y: 56px; width: parent.width - 32px; height: 1px; background: Ufuk.line; }
+
+            // ── sol: araç şeridi ──
+            ScrollView {
+                x: 12px; y: 64px; width: 54px; height: parent.height - 64px - 40px;
+                content-width: self.width - 4px;
+                Rectangle {
+                    x: 0; y: 0; width: parent.content-width; height: PhotoState.tools.length * 46px;
+                    for t[i] in PhotoState.tools : Rectangle {
+                        x: 0; y: i * 46px; width: 46px; height: 44px;
+                        ToolBtn { x: 2px; y: 1px; icon: t.icon; active: PhotoState.tool == t.key; clicked => { PhotoState.tool-set(t.key); PhotoState.refocus(); } }
+                        // ipucu: üstüne gelince etiket
+                        if tip.has-hover : Rectangle {
+                            x: 50px; y: 6px; width: tl.preferred-width + 20px; height: 32px; border-radius: 10px; background: #1b1840f2; border-width: 1px; border-color: Ufuk.line-strong;
+                            tl := Text { x: 10px; height: parent.height; text: t.label + (t.hint != "" ? "  " + t.hint : ""); color: Ufuk.text; font-size: 12.5px; font-weight: 600; vertical-alignment: center; }
+                        }
+                        tip := TouchArea { x: 0; y: 0; width: 46px; height: 44px; mouse-cursor: pointer; clicked => { PhotoState.tool-set(t.key); PhotoState.refocus(); } }
+                    }
+                }
+            }
+
+            // ── seçenek çubuğu ──
+            Rectangle {
+                x: parent.canvas-x; y: 62px; width: parent.canvas-w; height: 44px; clip: true;
+                HorizontalLayout {
+                    x: 0; y: 0; height: 44px; spacing: 12px; alignment: start;
+                    // fırça / silgi / kalem
+                    if PhotoState.tool == "brush" || PhotoState.tool == "eraser" || PhotoState.tool == "draw" : OptWrap { w: 150px; PSlider { y: 3px; width: parent.width; label: @tr("Boyut"); value: PhotoState.size; min: 1; max: 200; text: round(PhotoState.size) + " px"; changed(v) => { PhotoState.size = round(v); PhotoState.opts-changed(); } } }
+                    if (PhotoState.tool == "brush" || PhotoState.tool == "eraser") && PhotoState.pro : OptWrap { w: 130px; PSlider { y: 3px; width: parent.width; label: @tr("Sertlik"); value: PhotoState.hardness; min: 0; max: 1; text: round(PhotoState.hardness * 100) + "%"; changed(v) => { PhotoState.hardness = v; PhotoState.opts-changed(); } } }
+                    if (PhotoState.tool == "brush" || PhotoState.tool == "eraser" || PhotoState.tool == "bucket" || PhotoState.tool == "gradient") && PhotoState.pro : OptWrap { w: 130px; PSlider { y: 3px; width: parent.width; label: @tr("Opaklık"); value: PhotoState.opacity; min: 0.01; max: 1; text: round(PhotoState.opacity * 100) + "%"; changed(v) => { PhotoState.opacity = v; PhotoState.opts-changed(); } } }
+                    // tolerans
+                    if PhotoState.tool == "bucket" || PhotoState.tool == "wand" : OptWrap { w: 150px; PSlider { y: 3px; width: parent.width; label: @tr("Tolerans"); value: PhotoState.tol; min: 0; max: 128; text: round(PhotoState.tol) + ""; changed(v) => { PhotoState.tol = round(v); PhotoState.opts-changed(); } } }
+                    if PhotoState.tool == "bucket" || PhotoState.tool == "wand" : OptWrap { w: 110px; Chip { y: 6px; label: @tr("Bitişik"); on: PhotoState.contiguous; clicked => { PhotoState.contiguous = !PhotoState.contiguous; PhotoState.opts-changed(); } } }
+                    // seçim çerçevesi
+                    if PhotoState.tool == "marquee" : OptWrap { w: 180px; Seg { y: 6px; items: [{ key: "rect", label: @tr("Dikdörtgen") }, { key: "ellipse", label: @tr("Elips") }]; value: PhotoState.sel-shape; picked(k) => { PhotoState.sel-shape = k; PhotoState.opts-changed(); } } }
+                    // degrade
+                    if PhotoState.tool == "gradient" : OptWrap { w: 170px; Seg { y: 6px; items: [{ key: "linear", label: @tr("Doğrusal") }, { key: "radial", label: @tr("Dairesel") }]; value: PhotoState.grad-kind; picked(k) => { PhotoState.grad-kind = k; PhotoState.opts-changed(); } } }
+                    if PhotoState.tool == "gradient" : OptWrap { w: 120px; Chip { y: 6px; label: @tr("Saydama"); on: PhotoState.grad-fade; clicked => { PhotoState.grad-fade = !PhotoState.grad-fade; PhotoState.opts-changed(); } } }
+                    // şekil
+                    if PhotoState.tool == "shape" : OptWrap { w: 250px; Seg { y: 6px; items: [{ key: "rect", label: @tr("Kutu") }, { key: "ellipse", label: @tr("Elips") }, { key: "line", label: @tr("Çizgi") }, { key: "arrow", label: @tr("Ok") }]; value: PhotoState.shape-kind; picked(k) => { PhotoState.shape-kind = k; PhotoState.opts-changed(); } } }
+                    if PhotoState.tool == "shape" && PhotoState.pro : OptWrap { w: 80px; Chip { y: 6px; label: @tr("Dolgu"); on: PhotoState.shape-fill; clicked => { PhotoState.shape-fill = !PhotoState.shape-fill; PhotoState.opts-changed(); } } }
+                    if PhotoState.tool == "shape" && PhotoState.pro : OptWrap { w: 80px; Chip { y: 6px; label: @tr("Çizgi"); on: PhotoState.shape-stroke; clicked => { PhotoState.shape-stroke = !PhotoState.shape-stroke; PhotoState.opts-changed(); } } }
+                    if PhotoState.tool == "shape" || PhotoState.tool == "arrow" || PhotoState.tool == "rect" : OptWrap { w: 130px; PSlider { y: 3px; width: parent.width; label: @tr("Kalınlık"); value: PhotoState.size; min: 1; max: 80; text: round(PhotoState.size) + " px"; changed(v) => { PhotoState.size = round(v); PhotoState.opts-changed(); } } }
+                    if PhotoState.tool == "rect" : OptWrap { w: 90px; Chip { y: 6px; label: @tr("Dolgu"); on: PhotoState.shape-fill; clicked => { PhotoState.shape-fill = !PhotoState.shape-fill; PhotoState.opts-changed(); } } }
+                    if PhotoState.tool == "blur" : OptWrap { w: 150px; PSlider { y: 3px; width: parent.width; label: @tr("Bulanıklık"); value: PhotoState.size; min: 2; max: 60; text: round(PhotoState.size) + ""; changed(v) => { PhotoState.size = round(v); PhotoState.opts-changed(); } } }
+                    // kırpma
+                    if PhotoState.tool == "crop" : OptWrap { w: 340px; Seg { y: 6px; items: [{ key: "free", label: @tr("Serbest") }, { key: "16:9", label: "16:9" }, { key: "4:3", label: "4:3" }, { key: "1:1", label: "1:1" }, { key: "9:16", label: "9:16" }]; value: PhotoState.aspect; picked(k) => { PhotoState.aspect = k; PhotoState.opts-changed(); } } }
+                    // ipuçları
+                    if PhotoState.hint != "" : Text { height: 44px; width: min(420px, parent.width - 24px); text: PhotoState.hint; color: Ufuk.faint; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                }
+            }
+
+            // ── tuval ──
+            Rectangle {
+                x: parent.canvas-x; y: parent.canvas-y; width: parent.canvas-w; height: parent.canvas-h;
+                border-radius: 14px; background: #060614; border-width: 1px; border-color: Ufuk.line; clip: true;
+                changed width => { PhotoState.resized(self.width / 1px, self.height / 1px); }
+                changed height => { PhotoState.resized(self.width / 1px, self.height / 1px); }
+                init => { PhotoState.resized(self.width / 1px, self.height / 1px); }
+                Image { x: 0; y: 0; width: parent.width; height: parent.height; source: PhotoState.view; image-fit: fill; }
+                cta := TouchArea {
+                    mouse-cursor: PhotoState.tool == "hand" ? MouseCursor.grab : PhotoState.tool == "move" ? MouseCursor.move : PhotoState.tool == "text" ? MouseCursor.text : MouseCursor.crosshair;
+                    pointer-event(e) => {
+                        if e.kind == PointerEventKind.down {
+                            PhotoState.refocus();
+                        }
+                        PhotoState.pointer(cta.mouse-x / 1px, cta.mouse-y / 1px,
+                            e.kind == PointerEventKind.down ? 0 : (e.kind == PointerEventKind.move ? 1 : 2),
+                            e.button == PointerEventButton.left ? 0 : (e.button == PointerEventButton.right ? 1 : 2),
+                            (e.modifiers.alt ? 1 : 0) + (e.modifiers.shift ? 2 : 0) + (e.modifiers.control ? 4 : 0));
+                    }
+                    scroll-event(e) => { PhotoState.wheel(e.delta-y / 1px, cta.mouse-x / 1px, cta.mouse-y / 1px); return accept; }
+                }
+                if PhotoState.loading : Text { text: @tr("Yükleniyor…"); color: Ufuk.muted; font-size: 15px; horizontal-alignment: center; vertical-alignment: center; }
+                // yüzen eylemler
+                if PhotoState.has-crop : Rectangle {
+                    x: parent.width / 2 - 100px; y: parent.height - 48px; width: 200px; height: 38px; border-radius: 19px; background: #14123af2; border-width: 1px; border-color: Ufuk.line-strong;
+                    HorizontalLayout { padding: 3px; spacing: 6px; alignment: center;
+                        Chip { y: 1px; label: @tr("Kırp"); primary: true; clicked => { PhotoState.crop-apply(); } }
+                        Chip { y: 1px; label: @tr("Vazgeç"); clicked => { PhotoState.crop-cancel(); } }
+                    }
+                }
+                if PhotoState.has-sel && PhotoState.pro && PhotoState.tool != "crop" : Rectangle {
+                    x: parent.width / 2 - self.width / 2; y: parent.height - 48px; width: sa.preferred-width + 14px; height: 38px; border-radius: 19px; background: #14123af2; border-width: 1px; border-color: Ufuk.line-strong;
+                    sa := HorizontalLayout { padding: 3px; spacing: 4px; alignment: center;
+                        Chip { label: @tr("Ters"); clicked => { PhotoState.sel-action("invert"); } }
+                        Chip { label: @tr("Genişlet"); clicked => { PhotoState.sel-action("grow"); } }
+                        Chip { label: @tr("Daralt"); clicked => { PhotoState.sel-action("shrink"); } }
+                        Chip { label: @tr("Yumuşat"); clicked => { PhotoState.sel-action("feather"); } }
+                        Chip { label: @tr("Kaldır"); clicked => { PhotoState.sel-action("none"); } }
+                    }
+                }
+            }
+
+            // ── sağ panel ──
+            Rectangle {
+                x: parent.width - parent.right-w - 12px; y: 64px; width: parent.right-w; height: parent.height - 64px - 40px;
+                if PhotoState.pro : Rectangle {
+                    Seg { x: 0; y: 0; items: [{ key: "layers", label: @tr("Katmanlar") }, { key: "color", label: @tr("Renk") }, { key: "adjust", label: @tr("Ayarla") }, { key: "history", label: @tr("Geçmiş") }]; value: PhotoState.tab; picked(k) => { PhotoState.tab = k; } }
+                    ScrollView {
+                        x: 0; y: 44px; width: parent.width; height: parent.height - 44px;
+                        content-width: self.width - 12px;
+                        Rectangle {
+                            x: 0; y: 0; width: parent.content-width;
+                            property <length> adj-h: PhotoState.adjusting ? 108px + (PhotoState.pro ? 0px : ceil(PhotoState.presets.length / 3) * 36px + 8px) + PhotoState.params.length * 44px : 48px + ceil(PhotoState.ops.length / 2) * 38px;
+                            height: PhotoState.tab == "layers" ? 424px + (PhotoState.layer-text ? 250px : 0px) : PhotoState.tab == "color" ? 380px : PhotoState.tab == "adjust" ? self.adj-h : max(68px, PhotoState.history.length * 34px + 8px);
+                            if PhotoState.tab == "layers" : LayersPanel { x: 0; y: 0; width: parent.width; }
+                            if PhotoState.tab == "color" : ColorPanel { x: 0; y: 0; width: parent.width; }
+                            if PhotoState.tab == "adjust" : AdjustPanel { x: 0; y: 0; width: parent.width; }
+                            if PhotoState.tab == "history" : HistoryPanel { x: 0; y: 0; width: parent.width; }
+                        }
+                    }
+                }
+                if !PhotoState.pro : ScrollView {
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    content-width: self.width - 12px;
+                    Rectangle {
+                        x: 0; y: 0; width: parent.content-width;
+                        property <length> adj-h: PhotoState.adjusting ? 108px + (PhotoState.pro ? 0px : ceil(PhotoState.presets.length / 3) * 36px + 8px) + PhotoState.params.length * 44px : 48px + ceil(PhotoState.ops.length / 2) * 38px;
+                        height: PhotoState.tool == "adjust" ? self.adj-h : (PhotoState.layer-text && PhotoState.tool == "text" ? 384px + 250px : 384px);
+                        if PhotoState.tool == "adjust" : AdjustPanel { x: 0; y: 0; width: parent.width; }
+                        if PhotoState.tool != "adjust" : Rectangle {
+                            ColorPanel { x: 0; y: 0; width: parent.width; }
+                            if PhotoState.layer-text && PhotoState.tool == "text" : TextPanel { x: 0; y: 384px; width: parent.width; }
+                        }
+                    }
+                }
+            }
+
+            // ── alt şerit ──
+            Text {
+                x: 24px; y: parent.height - 34px; width: parent.width - 48px; height: 28px; vertical-alignment: center; overflow: elide;
+                text: PhotoState.name + (PhotoState.dirty ? "  ·  " + @tr("Kaydedilmedi") : "") + "  ·  " + PhotoState.info + "   ·   " + @tr("Orijinal dosya hiçbir zaman değiştirilmez");
+                color: Ufuk.faint; font-size: 11.5px;
+            }
+        }
+    }
 }
