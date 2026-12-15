@@ -1,6 +1,7 @@
 //! Çekirdeğin (west-core) arayüzle konuştuğu yer: olaylar Slint penceresine, işler tokio'ya gider.
 //! `emit_json` yalnızca dağıtıcıdır; olaylar ilgili modülün işleyicisine yönlendirilir.
 
+use crate::i18n::tr;
 use crate::App;
 use serde_json::Value;
 use slint::{ComponentHandle, Weak};
@@ -32,7 +33,7 @@ impl Host for SlintHost {
                 dispatch(&self.ui, move |app| {
                     app.set_busy(!done);
                     app.set_progress(if done { 1.0 } else { cur / tot });
-                    app.set_status(if done { "Hazır".into() } else { msg.unwrap_or_else(|| stage_label(&stage)).into() });
+                    app.set_status(if done { crate::i18n::tr("Hazır").into() } else { msg.unwrap_or_else(|| stage_label(&stage)).into() });
                 });
             }
             "game-exit" => {
@@ -56,7 +57,7 @@ impl Host for SlintHost {
                 dispatch(&self.ui, move |app| {
                     app.set_acc_code("".into());
                     app.set_acc_msg(match status.as_str() {
-                        "done" => format!("{user} olarak giriş yapıldı."),
+                        "done" => crate::i18n::trf("{0} olarak giriş yapıldı.", &[&user]),
                         "error" => msg,
                         _ => String::new(),
                     }.into());
@@ -124,15 +125,14 @@ impl Host for SlintHost {
 
 fn stage_label(stage: &str) -> String {
     match stage {
-        "manifest" => "Sürüm bilgisi alınıyor…",
-        "libraries" => "Kütüphaneler indiriliyor…",
-        "assets" => "Oyun dosyaları indiriliyor…",
-        "natives" => "Yerel dosyalar çıkarılıyor…",
-        "java" => "Java hazırlanıyor…",
-        "loader" => "Mod yükleyici kuruluyor…",
-        _ => "Hazırlanıyor…",
+        "manifest" => tr("Sürüm bilgisi alınıyor…"),
+        "libraries" => tr("Kütüphaneler indiriliyor…"),
+        "assets" => tr("Oyun dosyaları indiriliyor…"),
+        "natives" => tr("Yerel dosyalar çıkarılıyor…"),
+        "java" => tr("Java hazırlanıyor…"),
+        "loader" => tr("Mod yükleyici kuruluyor…"),
+        _ => tr("Hazırlanıyor…"),
     }
-    .to_string()
 }
 
 /// Çalışan oyunların paket kimlikleri

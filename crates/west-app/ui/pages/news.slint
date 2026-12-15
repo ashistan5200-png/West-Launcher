@@ -12,10 +12,10 @@ export component NewsPage inherits VerticalLayout {
     in property <bool> loading: true;
     callback changed();
     spacing: 18px;
-    PageHead { title: "Haberler"; sub: "Minecraft sürüm notları, kurduğun modların güncellemeleri ve yeni içerikler"; }
+    PageHead { title: @tr("Haberler"); sub: @tr("Minecraft sürüm notları, kurduğun modların güncellemeleri ve yeni içerikler"); }
     HorizontalLayout {
         spacing: 6px; alignment: start; height: 38px;
-        for t in [{ k: "minecraft", l: "Minecraft" }, { k: "mods", l: "Mod güncellemeleri" }, { k: "assets", l: "Yeni bloklar ve sesler" }] : Rectangle {
+        for t in [{ k: "minecraft", l: "Minecraft" }, { k: "mods", l: @tr("Mod güncellemeleri") }, { k: "assets", l: @tr("Yeni bloklar ve sesler") }] : Rectangle {
             width: tl.preferred-width + 32px; border-radius: 19px;
             background: root.tab == t.k ? #ff8a4c2e : (ta.has-hover ? #ffffff12 : transparent);
             border-width: root.tab == t.k ? 1px : 0px; border-color: #ff8a4c66;
@@ -35,7 +35,7 @@ export component NewsPage inherits VerticalLayout {
             property <int> cols: max(1, floor((self.width + gap) / (300px + gap)));
             property <length> cw: (self.width - (cols - 1) * gap) / cols;
             height: ceil(root.news.length / cols) * (284px + gap) + 40px;
-            if root.news.length == 0 : Text { x: 0; y: 0; text: root.loading ? "Yükleniyor…" : "Sürüm notları şu an alınamadı. İnternet bağlantını kontrol et."; color: Ufuk.muted; font-size: 14px; }
+            if root.news.length == 0 : Text { x: 0; y: 0; text: root.loading ? @tr("Yükleniyor…") : @tr("Sürüm notları şu an alınamadı. İnternet bağlantını kontrol et."); color: Ufuk.muted; font-size: 14px; }
             for n[i] in root.news : Rectangle {
                 x: mod(i, parent.cols) * (parent.cw + parent.gap);
                 y: floor(i / parent.cols) * (284px + parent.gap);
@@ -47,7 +47,7 @@ export component NewsPage inherits VerticalLayout {
                 Rectangle {
                     x: 16px; y: 142px; height: 24px; width: kt.preferred-width + 20px; border-radius: 12px;
                     background: n.release ? #ff8a4c2e : #ffffff14;
-                    kt := Text { text: n.release ? "Tam sürüm" : "Snapshot"; color: n.release ? Ufuk.accent : Ufuk.muted; font-size: 11px; font-weight: 800; }
+                    kt := Text { text: n.release ? @tr("Tam sürüm") : "Snapshot"; color: n.release ? Ufuk.accent : Ufuk.muted; font-size: 11px; font-weight: 800; }
                 }
                 Text { x: parent.width - 16px - self.width; y: 145px; text: n.date; color: Ufuk.faint; font-size: 12px; }
                 Text { x: 16px; y: 176px; width: parent.width - 32px; height: 22px; text: n.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 700; overflow: elide; }
@@ -57,8 +57,8 @@ export component NewsPage inherits VerticalLayout {
         }
         if root.tab == "mods" : VerticalLayout {
             x: 0; y: 0; spacing: 10px;
-            Text { text: "Modrinth'te en çok indirilen 40 modun en son yayınlanan sürümleri, yeniden eskiye."; color: Ufuk.faint; font-size: 12px; }
-            if root.mods.length == 0 : Text { text: "Yükleniyor…"; color: Ufuk.muted; font-size: 14px; }
+            Text { text: @tr("Modrinth'te en çok indirilen 40 modun en son yayınlanan sürümleri, yeniden eskiye."); color: Ufuk.faint; font-size: 12px; }
+            if root.mods.length == 0 : Text { text: @tr("Yükleniyor…"); color: Ufuk.muted; font-size: 14px; }
             for m in root.mods : Glass {
                 height: 72px;
                 HorizontalLayout {
@@ -76,6 +76,6 @@ export component NewsPage inherits VerticalLayout {
                 }
             }
         }
-        if root.tab == "assets" : Text { x: 0; y: 0; text: "Bu sekme Rust sürümüne henüz taşınmadı; klasik sürümde çalışıyor."; color: Ufuk.muted; font-size: 14px; }
+        if root.tab == "assets" : Text { x: 0; y: 0; text: @tr("Bu sekme Rust sürümüne henüz taşınmadı; klasik sürümde çalışıyor."); color: Ufuk.muted; font-size: 14px; }
     }
 }

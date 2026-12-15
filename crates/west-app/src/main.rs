@@ -46,6 +46,7 @@ pub use data::reload;
 /// Dil değişince Rust'ta üretilen modelleri yeniden basar (Ayarlar satırlarını çağıran ayrıca basar)
 pub fn refresh_all(app: &App) {
     data::refresh_library(app);
+    detail::sync_inst(app);
     servers::push(app);
     news::push(app);
     gallery::push(app);
@@ -127,11 +128,11 @@ fn overlay_shot(app: &App, name: &str) {
         "project" | "picker" => browse::shot(app, name),
         "libmenu" | "rename" | "pickver" => instance_ops::shot(app, name),
         "homeedit" => home::shot(app, name),
-        "confirm" => ui_util::confirm(app, "Instance silinsin mi?", "Çöp Kutusu'na taşınır, 30 gün içinde geri yükleyebilirsin.", "Sil", true, |_| {}),
+        "confirm" => ui_util::confirm(app, &i18n::tr("Instance silinsin mi?"), &i18n::tr("Çöp Kutusu'na taşınır, 30 gün içinde geri yükleyebilirsin."), &i18n::tr("Sil"), true, |_| {}),
         "toast" => {
-            ui_util::toast(app, "ok", "Bağlantı panoya kopyalandı");
-            ui_util::toast(app, "error", "İndirme başarısız oldu");
-            ui_util::toast(app, "info", "Yeni ekran görüntüsü");
+            ui_util::toast(app, "ok", &i18n::tr("Bağlantı panoya kopyalandı"));
+            ui_util::toast(app, "error", &i18n::tr("İndirme başarısız oldu"));
+            ui_util::toast(app, "info", &i18n::tr("Yeni ekran görüntüsü"));
         }
         other => eprintln!("bilinmeyen WEST_OVERLAY: {other}"),
     }

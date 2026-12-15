@@ -49,7 +49,7 @@ export component GalleryPage inherits VerticalLayout {
         spacing: 12px; height: 42px;
         SearchBox { width: 340px; placeholder: @tr("Dosya adı veya instance ara"); text <=> root.query; edited => { root.changed(); } }
         Rectangle {
-            horizontal-stretch: 1; clip: true;
+            horizontal-stretch: 1; min-width: 0px; clip: true;
             HorizontalLayout {
                 spacing: 8px; alignment: start;
                 for c in GalleryState.instances : Chip {

@@ -1,5 +1,6 @@
 //! Sunucular sayfası: liste, canlı yoklama durumu, süzme (klasik Servers.tsx ile aynı kurallar)
 
+use crate::i18n::tr;
 use slint::ComponentHandle as _;
 use crate::{App, SegItem, ServerItem, Services};
 use slint::{ModelRc, VecModel};
@@ -62,9 +63,9 @@ pub fn push(app: &App) {
         .collect();
     app.set_servers(ModelRc::new(VecModel::from(items)));
     app.set_srv_regions(ModelRc::new(VecModel::from(vec![
-        SegItem { key: "all".into(), label: "Tümü".into(), count: count("all") },
-        SegItem { key: "tr".into(), label: "Türkiye".into(), count: count("tr") },
-        SegItem { key: "global".into(), label: "Dünya".into(), count: count("global") },
+        SegItem { key: "all".into(), label: tr("Tümü").into(), count: count("all") },
+        SegItem { key: "tr".into(), label: tr("Türkiye").into(), count: count("tr") },
+        SegItem { key: "global".into(), label: tr("Dünya").into(), count: count("global") },
     ])));
 }
 

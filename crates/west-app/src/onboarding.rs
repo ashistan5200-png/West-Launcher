@@ -338,6 +338,7 @@ struct Step {
 
 fn steps() -> Vec<Step> {
     let s = |page, target, title: &str, text: &str, mood| Step { page, target, title: tr(title), text: tr(text), mood };
+    // tr-keys-begin 0,1
     vec![
         s(0, -1, "Selam, ben Ashi!", "West Client'a hoş geldin. Sana birkaç dakikada her şeyi gezdireyim; istediğin an geçebilirsin.", "wave"),
         s(0, 100, "Ana sayfa", "Son oynadığın paketler, dünyaların ve sunucuların burada. Oyna düğmesiyle tek tıkta oyuna girersin.", "idle"),
@@ -348,6 +349,7 @@ fn steps() -> Vec<Step> {
         s(7, 7, "Ayarlar", "Dil, görünüm, bellek, Java ve hesaplar burada. Sihirbazı ve bu turu da buradan yeniden açabilirsin.", "idle"),
         s(0, -1, "Hızlı arama", "Ctrl+K ile komut paletini aç: paket, sayfa ve ayar ara, hemen git. Hepsi bu kadar; iyi oyunlar!", "wave"),
     ]
+    // tr-keys-end
 }
 
 /// Tanıtım turunu başlatır

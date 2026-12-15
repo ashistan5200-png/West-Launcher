@@ -16,14 +16,14 @@ export component ServersPage inherits VerticalLayout {
     callback copy(string);
     spacing: 18px;
     PageHead {
-        title: "Sunucular";
-        sub: "Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.";
-        SmallBtn { text: "⟳  Yenile"; clicked => { root.refresh(); } }
-        SmallBtn { text: "＋  Adresle bağlan"; primary: true; clicked => { root.modal(4); } }
+        title: @tr("Sunucular");
+        sub: @tr("Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.");
+        SmallBtn { text: "⟳  " + @tr("Yenile"); clicked => { root.refresh(); } }
+        SmallBtn { text: "＋  " + @tr("Adresle bağlan"); primary: true; clicked => { root.modal(4); } }
     }
     HorizontalLayout {
         spacing: 12px;
-        SearchBox { width: 320px; placeholder: "Sunucu, adres ya da tür ara"; text <=> root.query; edited => { root.changed(); } }
+        SearchBox { width: 320px; placeholder: @tr("Sunucu, adres ya da tür ara"); text <=> root.query; edited => { root.changed(); } }
         SegBar { items: root.regions; value <=> root.region; changed => { root.changed(); } }
         Rectangle { horizontal-stretch: 1; }
     }
@@ -63,14 +63,14 @@ export component ServersPage inherits VerticalLayout {
                     Text { text: "◉ " + s.ping; color: s.tone == 0 ? Ufuk.success : s.tone == 1 ? Ufuk.warn : Ufuk.danger; font-size: 12.5px; }
                     Text { text: s.version; color: Ufuk.muted; font-size: 12.5px; }
                 }
-                if s.state == 0 : Text { x: 18px; y: 118px; text: "Yoklanıyor…"; color: Ufuk.faint; font-size: 12.5px; }
-                if s.state == 2 : Text { x: 18px; y: 118px; text: "Ulaşılamıyor"; color: Ufuk.danger; font-size: 12.5px; }
+                if s.state == 0 : Text { x: 18px; y: 118px; text: @tr("Yoklanıyor…"); color: Ufuk.faint; font-size: 12.5px; }
+                if s.state == 2 : Text { x: 18px; y: 118px; text: @tr("Ulaşılamıyor"); color: Ufuk.danger; font-size: 12.5px; }
                 // eylemler
                 Rectangle {
                     x: 18px; y: 206px - 18px - 40px; width: parent.width - 36px - 48px; height: 40px; border-radius: 20px;
                     background: ja.has-hover ? Ufuk.accent : #ff8a4c29; border-width: 1px; border-color: #ff8a4c66;
                     animate background { duration: Ufuk.quick; }
-                    Text { text: "▶  Hazırla ve oyna"; color: ja.has-hover ? Ufuk.on-accent : Ufuk.accent; font-size: 13px; font-weight: 700; }
+                    Text { text: "▶  " + @tr("Hazırla ve oyna"); color: ja.has-hover ? Ufuk.on-accent : Ufuk.accent; font-size: 13px; font-weight: 700; }
                     ja := TouchArea { mouse-cursor: pointer; clicked => { root.join(s.address); } }
                 }
                 Rectangle {

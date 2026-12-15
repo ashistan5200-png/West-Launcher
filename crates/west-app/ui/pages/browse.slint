@@ -100,7 +100,7 @@ export component BrowsePage inherits Rectangle {
             spacing: 16px;
             // ───────── filtre paneli ─────────
             Glass {
-                width: 252px;
+                width: root.width < 820px ? 216px : 252px;
                 Text { x: 18px; y: 16px; text: @tr("Filtreler"); color: Ufuk.text; font-size: 15px; font-weight: 800; }
                 if BrowseState.active-filters > 0 : Rectangle {
                     x: parent.width - 98px; y: 12px; width: 82px; height: 28px; border-radius: 14px; background: ra.has-hover ? #ffffff1f : #ffffff0f;
@@ -206,7 +206,7 @@ export component BrowsePage inherits Rectangle {
 
             // ───────── sonuçlar ─────────
             main := Rectangle {
-                horizontal-stretch: 1;
+                horizontal-stretch: 1; min-width: 0px;
                 VerticalLayout {
                     spacing: 12px;
                     HorizontalLayout {
@@ -219,10 +219,9 @@ export component BrowsePage inherits Rectangle {
                             sa := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.sort-open = !BrowseState.sort-open; } }
                         }
                     }
-                    HorizontalLayout {
-                        height: 36px; spacing: 12px;
-                        SegBar { items: root.kinds; value <=> root.kind; changed => { root.page = 1; root.search(); } }
-                        Rectangle { horizontal-stretch: 1; }
+                    Rectangle {
+                        height: 36px; min-width: 0px; clip: true;
+                        SegBar { x: 0; items: root.kinds; value <=> root.kind; changed => { root.page = 1; root.search(); } }
                     }
                     Text {
                         text: root.loading && root.hits.length == 0 ? @tr("Aranıyor…") : @tr("{0} sonuç · sayfa {1} / {2}", root.total, root.page, root.pages)

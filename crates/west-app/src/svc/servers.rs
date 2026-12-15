@@ -1,5 +1,6 @@
 //! Services (servers)
 
+use crate::i18n::tr;
 use super::Services;
 
 impl Services {
@@ -12,7 +13,7 @@ impl Services {
         match list.first() {
             Some(i) => self.launch(i.id.clone(), Some(addr)),
             None => {
-                let _ = self.ui.upgrade_in_event_loop(|a| a.set_status("Önce bir instance oluştur.".into()));
+                let _ = self.ui.upgrade_in_event_loop(|a| a.set_status(tr("Önce bir instance oluştur.").into()));
             }
         }
     }

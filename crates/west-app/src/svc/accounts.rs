@@ -1,5 +1,6 @@
 //! Services (accounts)
 
+use crate::i18n::tr;
 use super::Services;
 
 impl Services {
@@ -20,7 +21,7 @@ impl Services {
                     let _ = ui.upgrade_in_event_loop(move |a| {
                         a.set_acc_code(c.user_code.into());
                         a.set_acc_url(c.verification_uri.into());
-                        a.set_acc_msg("Kodu girince bu pencereyi açık bırak; giriş otomatik tamamlanır.".into());
+                        a.set_acc_msg(tr("Kodu girince bu pencereyi açık bırak; giriş otomatik tamamlanır.").into());
                     });
                 }
                 Err(e) => {

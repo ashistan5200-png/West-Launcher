@@ -1,6 +1,7 @@
 //! Arayüz için veri hazırlama: paket listesi, süzme, sıralama ve biçimlendirme (klasik launcher'daki Library.tsx ile aynı kurallar).
 
 use slint::ComponentHandle as _;
+use crate::i18n::{tr, trf};
 use crate::{App, ChipItem, InstanceItem, Services};
 use chrono::{DateTime, Utc};
 use slint::Color;
@@ -78,24 +79,24 @@ pub fn demo() -> Vec<Entry> {
 
 pub fn duration(secs: u64) -> String {
     if secs < 60 {
-        return format!("{secs} sn");
+        return trf("{0} sn", &[&secs]);
     }
     let (h, m) = (secs / 3600, (secs % 3600) / 60);
-    if h > 0 { format!("{h} sa {m} dk") } else { format!("{m} dk") }
+    if h > 0 { trf("{0} sa {1} dk", &[&h, &m]) } else { trf("{0} dk", &[&m]) }
 }
 
 pub fn relative(t: Option<DateTime<Utc>>) -> String {
-    let Some(t) = t else { return "Hiç oynanmadı".into() };
+    let Some(t) = t else { return tr("Hiç oynanmadı") };
     let d = (Utc::now() - t).num_seconds().max(0);
     match d {
-        0..=59 => "Az önce".into(),
-        60..=3599 => format!("{} dakika önce", d / 60),
-        3600..=86399 => format!("{} saat önce", d / 3600),
-        86400..=172799 => "Dün".into(),
-        172800..=604799 => format!("{} gün önce", d / 86400),
-        604800..=2591999 => format!("{} hafta önce", d / 604800),
-        2592000..=31535999 => format!("{} ay önce", d / 2592000),
-        _ => format!("{} yıl önce", d / 31536000),
+        0..=59 => tr("Az önce"),
+        60..=3599 => trf("{0} dakika önce", &[&(d / 60)]),
+        3600..=86399 => trf("{0} saat önce", &[&(d / 3600)]),
+        86400..=172799 => tr("Dün"),
+        172800..=604799 => trf("{0} gün önce", &[&(d / 86400)]),
+        604800..=2591999 => trf("{0} hafta önce", &[&(d / 604800)]),
+        2592000..=31535999 => trf("{0} ay önce", &[&(d / 2592000)]),
+        _ => trf("{0} yıl önce", &[&(d / 31536000)]),
     }
 }
 
@@ -157,7 +158,7 @@ pub fn library(all: &[Entry], running: &[String], query: &str, filter: &str, sor
             let h = hash(&i.seed);
             let hue = (h % 360) as f32;
             let run = running.contains(&i.id);
-            let meta = format!("{} · {}", i.mc, if run { "Oynanıyor".to_string() } else if i.secs > 0 { duration(i.secs) } else { relative(i.last) });
+            let meta = format!("{} · {}", i.mc, if run { tr("Oynanıyor") } else if i.secs > 0 { duration(i.secs) } else { relative(i.last) });
             InstanceItem {
                 id: i.id.clone().into(),
                 name: i.name.clone().into(),
@@ -188,17 +189,17 @@ pub fn library(all: &[Entry], running: &[String], query: &str, filter: &str, sor
             *counts.entry(i.loader.clone()).or_default() += 1;
         }
     }
-    let mut filters = vec![ChipItem { key: "all".into(), label: "Tümü".into(), count: n_all }];
+    let mut filters = vec![ChipItem { key: "all".into(), label: tr("Tümü").into(), count: n_all }];
     for k in ["fabric", "quilt", "forge", "neoforge", "vanilla"] {
         if let Some(c) = counts.get(k) {
             filters.push(ChipItem { key: k.into(), label: loader_label(k).into(), count: *c });
         }
     }
     if n_t > 0 {
-        filters.push(ChipItem { key: "templates".into(), label: "Şablonlar".into(), count: n_t });
+        filters.push(ChipItem { key: "templates".into(), label: tr("Şablonlar").into(), count: n_t });
     }
     let total: u64 = all.iter().map(|i| i.secs).sum();
-    Library { items, filters, eyebrow: format!("{n_all} instance · toplam {}", duration(total)) }
+    Library { items, filters, eyebrow: trf("{0} instance · toplam {1}", &[&n_all, &duration(total)]) }
 }
 
 thread_local! {
@@ -211,6 +212,8 @@ pub fn refresh_library(app: &App) {
         app.set_lib_items(ModelRc::new(VecModel::from(lib.items)));
         app.set_lib_filters(ModelRc::new(VecModel::from(lib.filters)));
         app.set_lib_eyebrow(lib.eyebrow.into());
+        let home = library(&all.borrow(), &crate::host::running_ids(), "", "all", 0);
+        app.set_instances(ModelRc::new(VecModel::from(home.items)));
     });
 }
 

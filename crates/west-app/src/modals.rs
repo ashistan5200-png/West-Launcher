@@ -1,5 +1,6 @@
 //! Modallar: yeni instance, Çöp Kutusu, başka launcher'dan aktarma
 
+use crate::i18n::trf;
 use crate::{host::Services, App, ListRow};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::sync::Mutex;
@@ -53,7 +54,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
             return;
         }
         if name.is_empty() {
-            a.set_modal_msg("Bir ad yaz.".into());
+            a.set_modal_msg(crate::i18n::tr("Bir ad yaz.").into());
             return;
         }
         a.set_modal_busy(true);
@@ -69,7 +70,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
                 if let Ok(i) = k.parse::<usize>() {
                     let found = FOUND.lock().unwrap().get(i).cloned();
                     if let Some(f) = found {
-                        a.set_modal_msg(format!("{} aktarılıyor…", f.name).into());
+                        a.set_modal_msg(trf("{0} aktarılıyor…", &[&f.name]).into());
                         h.import(a.as_weak(), f);
                     }
                 }
@@ -94,7 +95,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
         if let (Some(a), Some(h)) = (weak.upgrade(), s.as_ref()) {
             let file = rfd::FileDialog::new().add_filter("Modpack", &["mrpack", "zip"]).pick_file();
             if let Some(f) = file {
-                a.set_modal_msg("Modpack kuruluyor…".into());
+                a.set_modal_msg(crate::i18n::tr("Modpack kuruluyor…").into());
                 h.import_modpack(a.as_weak(), f.display().to_string());
             }
         }
@@ -105,7 +106,7 @@ pub fn trash_rows(items: Vec<west_core::instance::trash::TrashItem>) -> Vec<List
     items
         .into_iter()
         .map(|t| ListRow {
-            sub: format!("{} {} · {} gün kaldı", t.loader, t.mc_version, t.days_left).into(),
+            sub: trf("{0} {1} · {2} gün kaldı", &[&t.loader, &t.mc_version, &t.days_left]).into(),
             color: color(&t.name),
             extra: letter(&t.name),
             title: t.name.into(),
@@ -120,7 +121,7 @@ pub fn found_rows(list: Vec<Found>) -> Vec<ListRow> {
         .enumerate()
         .map(|(i, f)| ListRow {
             title: f.name.clone().into(),
-            sub: format!("{} · {} · {} mod · {} dünya", f.launcher.label(), f.mc_version.clone().unwrap_or_default(), f.mod_count, f.world_count).into(),
+            sub: trf("{0} · {1} · {2} mod · {3} dünya", &[&f.launcher.label(), &f.mc_version.clone().unwrap_or_default(), &f.mod_count, &f.world_count]).into(),
             key: i.to_string().into(),
             color: color(&f.name),
             extra: letter(&f.name),

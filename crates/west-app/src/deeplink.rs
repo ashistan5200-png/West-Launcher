@@ -3,6 +3,7 @@
 //! Çekirdek bağlantıyı çözer, bekleyen koda yazar ve `west-invite` / `west-play` olayını yollar; burada olay işlenir:
 //! davet penceresi açılır (özet + "Kur ve oyna") ya da paket doğrudan başlatılır.
 
+use crate::i18n::tr;
 use crate::{App, InviteState, Services};
 use slint::ComponentHandle;
 use std::cell::RefCell;
@@ -49,7 +50,7 @@ pub fn shot(app: &App, overlay: &str) {
     let st = app.global::<InviteState>();
     st.set_open(true);
     if std::env::var("WEST_INVITE").as_deref() == Ok("error") || overlay == "invite-error" {
-        show_info(app, Err("Bu davetin süresi dolmuş ya da hiç yok. Arkadaşından oyunu yeniden açmasını iste.".into()));
+        show_info(app, Err(tr("Bu davetin süresi dolmuş ya da hiç yok. Arkadaşından oyunu yeniden açmasını iste.")));
         return;
     }
     show_info(

@@ -12,7 +12,7 @@ export component PageTitle inherits VerticalLayout {
 export component SoonPage inherits VerticalLayout {
     in property <string> title;
     spacing: 14px;
-    PageTitle { title: root.title; sub: "Bu sayfa Rust sürümüne henüz taşınmadı. Klasik sürümde çalışmaya devam ediyor."; }
+    PageTitle { title: root.title; sub: @tr("Bu sayfa Rust sürümüne henüz taşınmadı. Klasik sürümde çalışmaya devam ediyor."); }
     Rectangle { vertical-stretch: 1; }
 }
 

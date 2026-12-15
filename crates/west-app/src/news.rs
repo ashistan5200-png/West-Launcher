@@ -1,6 +1,7 @@
 //! Haberler sayfası: sürüm notları (süzgeçli) ve mod güncellemeleri
 
 use slint::ComponentHandle as _;
+use crate::i18n::tr;
 use crate::{App, ModItem, NewsItem, SegItem, Services};
 use slint::{Color, ModelRc, VecModel};
 use std::sync::Mutex;
@@ -18,10 +19,16 @@ pub static NOTES: Mutex<Vec<Note>> = Mutex::new(Vec::new());
 
 /// "2026-05-12T10:00:00" → "12 Mayıs 2026"
 pub fn date_tr(iso: &str) -> String {
+    // tr-keys-begin
     const M: [&str; 12] = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    // tr-keys-end
     let p: Vec<&str> = iso.get(..10).unwrap_or("").split('-').collect();
     match (p.first().and_then(|v| v.parse::<u32>().ok()), p.get(1).and_then(|v| v.parse::<usize>().ok()), p.get(2).and_then(|v| v.parse::<u32>().ok())) {
-        (Some(y), Some(m), Some(d)) if (1..=12).contains(&m) => format!("{d} {} {y}", M[m - 1]),
+        (Some(y), Some(m), Some(d)) if (1..=12).contains(&m) => match west_core::i18n::lang().as_str() {
+            "en" => format!("{} {d}, {y}", crate::i18n::tr(M[m - 1])),
+            "de" => format!("{d}. {} {y}", crate::i18n::tr(M[m - 1])),
+            _ => format!("{d} {} {y}", M[m - 1]),
+        },
         _ => iso.to_string(),
     }
 }
@@ -50,9 +57,9 @@ pub fn push(app: &App) {
         .collect();
     app.set_news(ModelRc::new(VecModel::from(items)));
     app.set_news_filters(ModelRc::new(VecModel::from(vec![
-        SegItem { key: "all".into(), label: "Tümü".into(), count: notes.len() as i32 },
-        SegItem { key: "release".into(), label: "Tam sürümler".into(), count: n_rel },
-        SegItem { key: "snapshot".into(), label: "Snapshot'lar".into(), count: notes.len() as i32 - n_rel },
+        SegItem { key: "all".into(), label: tr("Tümü").into(), count: notes.len() as i32 },
+        SegItem { key: "release".into(), label: tr("Tam sürümler").into(), count: n_rel },
+        SegItem { key: "snapshot".into(), label: tr("Snapshot'lar").into(), count: notes.len() as i32 - n_rel },
     ])));
     crate::home::refresh_news(app);
 }

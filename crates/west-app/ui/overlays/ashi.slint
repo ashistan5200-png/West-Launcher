@@ -143,13 +143,13 @@ export component AshiSolverOverlay inherits Rectangle {
             Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 22px; }
             TouchArea { }
             lay := VerticalLayout {
-                padding: 22px; spacing: 12px;
+                padding: 18px; spacing: 8px;
                 // başlık
                 HorizontalLayout {
-                    spacing: 14px; height: 100px;
+                    spacing: 14px; height: 88px;
                     Rectangle {
                         width: 80px;
-                        Image { x: 0; y: 0; width: 80px; height: 100px; source: AshiState.avatar; image-fit: contain; }
+                        Image { x: 0; y: 0; width: 80px; height: 88px; source: AshiState.avatar; image-fit: contain; }
                     }
                     VerticalLayout {
                         alignment: center; spacing: 2px;
@@ -259,7 +259,7 @@ export component AshiSolverOverlay inherits Rectangle {
 
                 // ── düğmeler ──
                 if SolverState.view == 0 : Rectangle {
-                    height: 76px;
+                    height: 92px;
                     VerticalLayout {
                         spacing: 8px; alignment: end;
                         HorizontalLayout {

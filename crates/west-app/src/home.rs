@@ -125,15 +125,15 @@ pub fn card_h(id: &str, w: f32, c: &Counts) -> f32 {
 }
 
 fn title_of(id: &str) -> String {
-    tr(match id {
-        "worlds" => "Kaldığın dünyalar",
-        "servers" => "Sunucuların",
-        "week" => "Bu hafta",
-        "perf" => "Son oturum",
-        "news" => "Minecraft'ta yeni",
-        "shots" => "Son ekran görüntüleri",
-        _ => "Öne çıkan modpack'ler",
-    })
+    match id {
+        "worlds" => tr("Kaldığın dünyalar"),
+        "servers" => tr("Sunucuların"),
+        "week" => tr("Bu hafta"),
+        "perf" => tr("Son oturum"),
+        "news" => tr("Minecraft'ta yeni"),
+        "shots" => tr("Son ekran görüntüleri"),
+        _ => tr("Öne çıkan modpack'ler"),
+    }
 }
 
 // ───────────── durum ─────────────
@@ -213,21 +213,27 @@ fn set_layout(app: &App, f: impl FnOnce(&mut Layout)) {
 
 pub fn greeting() -> (String, String) {
     let now = Local::now();
+    // tr-keys-begin
     let g = match now.hour() {
         5..=11 => "Günaydın",
         12..=17 => "İyi günler",
         18..=22 => "İyi akşamlar",
         _ => "İyi geceler",
     };
+    // tr-keys-end
+    // tr-keys-begin
     const GUN: [&str; 7] = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
     const AY: [&str; 12] = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    // tr-keys-end
     let eyebrow = format!("{} {} {}", now.day(), tr(AY[now.month0() as usize]), tr(GUN[now.weekday().num_days_from_monday() as usize])).to_uppercase();
     (tr(g), eyebrow)
 }
 
 /// Son 7 günün kısa gün adları (sonuncusu bugün)
 fn week_days() -> Vec<slint::SharedString> {
+    // tr-keys-begin
     const KISA: [&str; 7] = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+    // tr-keys-end
     let today = Local::now().date_naive();
     (0..7).map(|i| tr(KISA[(today - chrono::Duration::days(6 - i)).weekday().num_days_from_monday() as usize]).into()).collect()
 }

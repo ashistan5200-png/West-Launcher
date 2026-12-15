@@ -307,6 +307,9 @@ thread_local! {
     static SVC: RefCell<Option<Services>> = const { RefCell::new(None) };
 }
 
+// tr-keys-begin
+// "Oyna" "Aç" "Git" "Çalıştır" "Ara" "Aç" "Kopyala"
+// tr-keys-end
 fn cmd(id: &str, group: Group, title: String, icon: &'static str, verb: &str, run: Act) -> Cmd {
     Cmd { id: id.into(), group, title, hint: String::new(), keywords: String::new(), icon, verb: tr(verb), run, alt: None }
 }
@@ -317,6 +320,7 @@ fn kw(mut c: Cmd, k: &str) -> Cmd {
 }
 
 /// Ayar satırları: (başlık, sekme, anahtar sözcükler)
+// tr-keys-begin 0
 const SETTINGS: &[(&str, &str, &str)] = &[
     ("Dil", "general", "language lang sprache turkce english deutsch"),
     ("Açılış sayfası", "general", "baslangic start page startseite"),
@@ -336,6 +340,7 @@ const SETTINGS: &[(&str, &str, &str)] = &[
     ("Hesaplar", "accounts", "microsoft offline account konto"),
     ("Hakkında", "about", "surum version about"),
 ];
+// tr-keys-end
 
 fn build_cmds(app: &App) -> Vec<Cmd> {
     let mut v: Vec<Cmd> = Vec::new();
@@ -351,6 +356,7 @@ fn build_cmds(app: &App) -> Vec<Cmd> {
         c.alt = Some((tr("Aç"), Act::Open(id)));
         v.push(c);
     }
+    // tr-keys-begin 1
     let pages = [
         ("home", "Ana sayfa", "home", 0, "home baslangic"),
         ("library", "Kütüphane", "library", 1, "instance paket bibliothek"),
@@ -361,6 +367,7 @@ fn build_cmds(app: &App) -> Vec<Cmd> {
         ("news", "Haberler", "newspaper", 6, "news haber neuigkeiten"),
         ("settings", "Ayarlar", "settings", 7, "settings einstellungen"),
     ];
+    // tr-keys-end
     for (id, t, icon, idx, k) in pages {
         v.push(kw(cmd(&format!("page:{id}"), Group::Pages, tr(t), icon, "Git", Act::Page(idx)), k));
     }
@@ -369,6 +376,7 @@ fn build_cmds(app: &App) -> Vec<Cmd> {
         c.hint = tr("Ayarlar");
         v.push(c);
     }
+    // tr-keys-begin 1
     let actions: [(&str, &str, &'static str, Act, &str); 8] = [
         ("new", "Yeni instance oluştur", "plus", Act::Modal(1), "olustur create neu"),
         ("import", "Başka launcher'dan aktar", "download", Act::Modal(3), "import tasi aktar"),
@@ -379,6 +387,7 @@ fn build_cmds(app: &App) -> Vec<Cmd> {
         ("tour", "Tanıtım turunu başlat", "sparkles", Act::Tour, "ashi gezdir tour rundgang"),
         ("wizard", "Kurulum sihirbazını aç", "wand", Act::Wizard, "setup sihirbaz assistent"),
     ];
+    // tr-keys-end
     for (id, t, icon, act, k) in actions {
         v.push(kw(cmd(&format!("act:{id}"), Group::Actions, tr(t), icon, "Çalıştır", act), k));
     }

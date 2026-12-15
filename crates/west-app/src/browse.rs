@@ -48,9 +48,9 @@ fn st(app: &App) -> BrowseState<'_> {
 
 pub fn count(n: u64) -> String {
     if n >= 1_000_000 {
-        format!("{:.1} Mn", n as f64 / 1e6)
+        trf("{0} Mn", &[&format!("{:.1}", n as f64 / 1e6)])
     } else if n >= 1000 {
-        format!("{:.0} B", n as f64 / 1e3)
+        trf("{0} B", &[&format!("{:.0}", n as f64 / 1e3)])
     } else {
         n.to_string()
     }

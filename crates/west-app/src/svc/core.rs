@@ -1,5 +1,6 @@
 //! Services (core)
 
+use crate::i18n::{tr, trf};
 use super::Services;
 use crate::App;
 use slint::Weak;
@@ -12,12 +13,12 @@ impl Services {
             let _ = west_core::commands::launch::kill_instance(state, id);
             return;
         }
-        let name = crate::prefs::get::<String>("offline.name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_else(|_| "Oyuncu".into()));
+        let name = crate::prefs::get::<String>("offline.name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_else(|_| tr("Oyuncu")));
         let name: String = name.chars().take(16).collect();
         let _ = ui.upgrade_in_event_loop(|a| {
             a.set_busy(true);
             a.set_progress(0.0);
-            a.set_status("Başlatılıyor…".into());
+            a.set_status(tr("Başlatılıyor…").into());
         });
         self.rt.spawn(async move {
             let rid = id.clone();
@@ -29,11 +30,11 @@ impl Services {
                 Ok(_) => {
                     crate::reload(&a);
                     a.set_busy(false);
-                    a.set_status("Oyun çalışıyor".into());
+                    a.set_status(tr("Oyun çalışıyor").into());
                 }
                 Err(e) => {
                     a.set_busy(false);
-                    a.set_status(format!("Hata: {e}").into());
+                    a.set_status(trf("Hata: {0}", &[&e]).into());
                 }
             });
         });
@@ -49,8 +50,8 @@ impl Services {
         self.rt.spawn(async move {
             let msg = match west_core::commands::updater::check_update(app).await {
                 Ok(s) => match s.info {
-                    Some(i) => format!("Yeni sürüm var: {} ({}). İndirme sayfası: {}", i.version, i.title, i.page_url),
-                    None => format!("Güncelsin (sürüm {}).", s.current),
+                    Some(i) => trf("Yeni sürüm var: {0} ({1}). İndirme sayfası: {2}", &[&i.version, &i.title, &i.page_url]),
+                    None => trf("Güncelsin (sürüm {0}).", &[&s.current]),
                 },
                 Err(e) => e.to_string(),
             };

@@ -1,5 +1,6 @@
 //! Services (instance)
 
+use crate::i18n::{tr, trf};
 use super::Services;
 use crate::App;
 use slint::Weak;
@@ -33,7 +34,7 @@ impl Services {
                     _ => LoaderKind::Vanilla,
                 };
                 let mc = if mc.is_empty() {
-                    west_core::commands::versions::list_mc_versions(state, false).await.map_err(|e| e.to_string())?.first().map(|m| m.id.clone()).ok_or("Sürüm listesi boş")?
+                    west_core::commands::versions::list_mc_versions(state, false).await.map_err(|e| e.to_string())?.first().map(|m| m.id.clone()).ok_or_else(|| tr("Sürüm listesi boş"))?
                 } else {
                     mc
                 };
@@ -42,7 +43,7 @@ impl Services {
                 } else {
                     let v = west_core::commands::versions::list_loader_versions(state, kind, mc.clone()).await.map_err(|e| e.to_string())?;
                     let pick = v.iter().find(|x| x.stable).or_else(|| v.first()).map(|x| x.version.clone());
-                    Some(pick.ok_or_else(|| format!("{mc} için bu yükleyici sürümü yok"))?)
+                    Some(pick.ok_or_else(|| trf("{0} için bu yükleyici sürümü yok", &[&mc]))?)
                 };
                 west_core::commands::instance::create_instance(state, NewInstance { name, mc_version: mc, loader: Loader { kind, version }, icon: None, group: None })
                     .map(|_| ())
@@ -82,7 +83,7 @@ impl Services {
             let rows = crate::modals::trash_rows(items);
             let _ = ui.upgrade_in_event_loop(move |a| {
                 crate::modals::set_rows(&a, rows);
-                a.set_modal_msg(match r { Ok(i) => format!("{} geri yüklendi.", i.name), Err(e) => e.to_string() }.into());
+                a.set_modal_msg(match r { Ok(i) => trf("{0} geri yüklendi.", &[&i.name]), Err(e) => e.to_string() }.into());
                 crate::reload(&a);
             });
         });
@@ -111,7 +112,7 @@ impl Services {
         self.rt.spawn(async move {
             let r = west_core::commands::importer::import_instance(app, state, found, None, true).await;
             let _ = ui.upgrade_in_event_loop(move |a| {
-                a.set_modal_msg(match r { Ok(i) => format!("{} aktarıldı.", i.name), Err(e) => e.to_string() }.into());
+                a.set_modal_msg(match r { Ok(i) => trf("{0} aktarıldı.", &[&i.name]), Err(e) => e.to_string() }.into());
                 crate::reload(&a);
             });
         });

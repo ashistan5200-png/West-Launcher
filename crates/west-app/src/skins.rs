@@ -1,6 +1,7 @@
 //! Skinler sayfası: arşiv, ön/arka manken önizlemesi (skin dokusundan), süzme
 
 use slint::ComponentHandle as _;
+use crate::i18n::{tr, trf};
 use crate::{App, SegItem, SkinItem, Services};
 use image::RgbaImage;
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
@@ -108,11 +109,11 @@ pub fn push(app: &App) {
         .collect();
     app.set_skin_items(ModelRc::new(VecModel::from(items)));
     app.set_skin_filters(ModelRc::new(VecModel::from(vec![
-        SegItem { key: "all".into(), label: "Tümü".into(), count: skins.len() as i32 },
-        SegItem { key: "fav".into(), label: "Favoriler".into(), count: skins.iter().filter(|s| s.favorite).count() as i32 },
-        SegItem { key: "used".into(), label: "Kullanılan".into(), count: skins.iter().filter(|s| s.used).count() as i32 },
+        SegItem { key: "all".into(), label: tr("Tümü").into(), count: skins.len() as i32 },
+        SegItem { key: "fav".into(), label: tr("Favoriler").into(), count: skins.iter().filter(|s| s.favorite).count() as i32 },
+        SegItem { key: "used".into(), label: tr("Kullanılan").into(), count: skins.iter().filter(|s| s.used).count() as i32 },
     ])));
-    app.set_skin_sub(if skins.is_empty() { "Arşivin boş".into() } else { format!("{} skin arşivde", skins.len()).into() });
+    app.set_skin_sub(if skins.is_empty() { tr("Arşivin boş").into() } else { trf("{0} skin arşivde", &[&skins.len()]).into() });
     let cur = skins.iter().find(|s| s.id == sel).or(skins.first());
     match cur {
         Some(s) => {
@@ -185,7 +186,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
         let (weak, svc) = (app.as_weak(), svc.clone());
         app.on_skin_apply(move || {
             if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
-                a.set_skin_apply_msg("Uygulanıyor…".into());
+                a.set_skin_apply_msg(tr("Uygulanıyor…").into());
                 h.apply_skin(a.as_weak(), a.get_skin_selected().to_string());
             }
         });

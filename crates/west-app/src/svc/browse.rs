@@ -1,5 +1,6 @@
 //! Services (browse): Keşfet'in ağ işleri (etiketler, proje ayrıntısı, görseller, kurulum). Paket H.
 
+use crate::i18n::{tr, trf};
 use super::Services;
 use crate::App;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
@@ -94,7 +95,7 @@ impl Services {
                     return Ok((Some(inst), rep));
                 }
                 let (id, created) = if create {
-                    let mc = latest_release(&p.versions).ok_or_else(|| "Uyumlu Minecraft sürümü bulunamadı".to_string())?;
+                    let mc = latest_release(&p.versions).ok_or_else(|| tr("Uyumlu Minecraft sürümü bulunamadı"))?;
                     let kind = match p.kind {
                         Kind::Mod | Kind::Shader => ["fabric", "neoforge", "forge", "quilt"].iter().find(|l| p.loaders.iter().any(|x| x == *l)).map(|l| super::detail::loader_kind(l)).unwrap_or(if p.kind == Kind::Shader { LoaderKind::Fabric } else { LoaderKind::Vanilla }),
                         _ => LoaderKind::Vanilla,
@@ -103,12 +104,12 @@ impl Services {
                         None
                     } else {
                         let v = versions::list_loader_versions(state, kind, mc.clone()).await.map_err(|e| e.to_string())?;
-                        Some(v.iter().find(|x| x.stable).or_else(|| v.first()).map(|x| x.version.clone()).ok_or_else(|| format!("{mc} için bu yükleyici sürümü yok"))?)
+                        Some(v.iter().find(|x| x.stable).or_else(|| v.first()).map(|x| x.version.clone()).ok_or_else(|| trf("{0} için bu yükleyici sürümü yok", &[&mc]))?)
                     };
                     let inst = instance::create_instance(state, NewInstance { name: p.title.clone(), mc_version: mc, loader: Loader { kind, version }, icon: None, group: None }).map_err(|e| e.to_string())?;
                     (inst.id.clone(), Some(inst))
                 } else {
-                    (instance_id.ok_or("Hedef instance yok")?, None)
+                    (instance_id.ok_or_else(|| tr("Hedef instance yok"))?, None)
                 };
                 let rep = content::install_content(app, state, id, p.source, p.id, p.kind).await.map_err(|e| e.to_string())?;
                 Ok((created, rep))

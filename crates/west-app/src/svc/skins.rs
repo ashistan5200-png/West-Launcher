@@ -1,5 +1,6 @@
 //! Services (skins)
 
+use crate::i18n::{tr, trf};
 use super::Services;
 use crate::App;
 use slint::Weak;
@@ -45,9 +46,9 @@ impl Services {
             let store = west_core::accounts::AccountStore::load(&state.paths.accounts_file());
             let acc = store.views().into_iter().find(|v| v.active);
             let msg = match acc {
-                None => "Skin uygulamak için etkin bir hesap gerekir.".to_string(),
+                None => tr("Skin uygulamak için etkin bir hesap gerekir."),
                 Some(v) => match west_core::commands::accounts::apply_skin(state, skin_id, v.uuid).await {
-                    Ok(_) => format!("{} hesabına uygulandı.", v.username),
+                    Ok(_) => trf("{0} hesabına uygulandı.", &[&v.username]),
                     Err(e) => e.to_string(),
                 },
             };

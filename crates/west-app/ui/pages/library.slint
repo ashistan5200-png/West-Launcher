@@ -98,7 +98,7 @@ export component LibraryPage inherits VerticalLayout {
         VerticalLayout {
             alignment: end; spacing: 6px;
             Eyebrow { text: root.eyebrow; }
-            H1 { text: "Kütüphane"; }
+            H1 { text: @tr("Kütüphane"); }
         }
         Rectangle { horizontal-stretch: 1; }
         HorizontalLayout {
@@ -108,25 +108,25 @@ export component LibraryPage inherits VerticalLayout {
                 background: #08081a66; border-width: 1px; border-color: #ffffff14;
                 HorizontalLayout {
                     padding: 4px; spacing: 2px;
-                    for t[ti] in ["Aktar", "Çöp Kutusu"] : Rectangle {
+                    for t[ti] in [@tr("Aktar"), @tr("Çöp Kutusu")] : Rectangle {
                         border-radius: 17px; background: tt.has-hover ? #ffffff1a : transparent;
                         Text { text: t; color: tt.has-hover ? Ufuk.text : Ufuk.muted; font-size: 12px; font-weight: 700; }
                         tt := TouchArea { mouse-cursor: pointer; clicked => { root.modal(ti == 0 ? 3 : 2); } }
                     }
                 }
             }
-            Pill { text: "＋  Yeni instance"; primary: true; height: 46px; clicked => { root.modal(1); } }
+            Pill { text: "＋  " + @tr("Yeni instance"); primary: true; height: 46px; clicked => { root.modal(1); } }
         }
     }
 
     HorizontalLayout {
         spacing: 12px;
-        SearchBox { width: 340px; placeholder: "Ad, sürüm ya da grup ara…"; text <=> root.query; edited => { root.changed(); } }
+        SearchBox { width: 340px; placeholder: @tr("Ad, sürüm ya da grup ara…"); text <=> root.query; edited => { root.changed(); } }
         Rectangle { horizontal-stretch: 1; }
         Rectangle {
             width: 170px; height: 40px; border-radius: 20px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
             Text {
-                text: ["Son oynanan", "Ada göre", "En çok oynanan", "En yeni eklenen", "Minecraft sürümü"][root.sort] + "  ▾";
+                text: [@tr("Son oynanan"), @tr("Ada göre"), @tr("En çok oynanan"), @tr("En yeni eklenen"), @tr("Minecraft sürümü")][root.sort] + "  ▾";
                 color: Ufuk.text; font-size: 12.5px; font-weight: 700;
             }
             TouchArea { mouse-cursor: pointer; clicked => { root.sort = mod(root.sort + 1, 5); root.changed(); } }
@@ -143,7 +143,7 @@ export component LibraryPage inherits VerticalLayout {
         vertical-stretch: 1;
         if root.instances.length == 0 : Glass {
             x: 0; y: 0; height: 160px;
-            Text { text: "Eşleşen instance yok."; color: Ufuk.muted; font-size: 14px; }
+            Text { text: @tr("Eşleşen instance yok."); color: Ufuk.muted; font-size: 14px; }
         }
         if root.view == 0 && root.instances.length > 0 : Rectangle {
             x: 0; y: 0;
@@ -166,11 +166,11 @@ export component LibraryPage inherits VerticalLayout {
                 HorizontalLayout {
                     padding-left: 12px; padding-right: 12px; spacing: 12px; height: 30px;
                     Rectangle { width: 32px; }
-                    Text { text: "AD"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 2.2; }
-                    Text { text: "YÜKLEYİCİ"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
-                    Text { text: "SÜRÜM"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 90px; }
-                    Text { text: "OYUN SÜRESİ"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 110px; }
-                    Text { text: "SON OYNAMA"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 150px; }
+                    Text { text: @tr("AD"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 2.2; }
+                    Text { text: @tr("YÜKLEYİCİ"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; horizontal-stretch: 1; }
+                    Text { text: @tr("SÜRÜM"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 90px; }
+                    Text { text: @tr("OYUN SÜRESİ"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 110px; }
+                    Text { text: @tr("SON OYNAMA"); color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px; vertical-alignment: center; width: 150px; }
                     Rectangle { width: 34px; }
                     Rectangle { width: 34px; }
                 }

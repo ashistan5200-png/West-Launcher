@@ -66,7 +66,8 @@ component Sky inherits Rectangle {
 }
 
 export component App inherits Window {
-    title: "West Client" + MainState.title-suffix;
+    title: "West Client" + (root.page-title != "" ? " — " + root.page-title : "") + MainState.title-suffix;
+    out property <string> page-title: root.page == 0 ? @tr("Ana sayfa") : root.page == 1 ? @tr("Kütüphane") : root.page == 2 ? @tr("Keşfet") : root.page == 3 ? @tr("Sunucular") : root.page == 4 ? @tr("Skinler") : root.page == 5 ? @tr("Galeri") : root.page == 6 ? @tr("Haberler") : root.page == 7 ? @tr("Ayarlar") : root.det-inst.name;
     icon: @image-url("assets/icon.png");
     min-width: 1000px; min-height: 640px;
     preferred-width: 1280px; preferred-height: 800px;
@@ -174,7 +175,7 @@ export component App inherits Window {
     in-out property <string> news-tab: "minecraft";
     in-out property <string> news-filter: "all";
     callback news-changed();
-    in property <string> greeting: "Hoş geldin";
+    in property <string> greeting: @tr("Hoş geldin");
     in-out property <int> page: 0;
     in property <string> status;
     in property <float> progress;
@@ -218,14 +219,14 @@ export component App inherits Window {
                     NavItem { label: @tr("Haberler"); icon: "newspaper"; active: root.page == 6; clicked => { root.page = 6; } }
                     Rectangle { vertical-stretch: 1; }
                     NavItem { label: @tr("Ayarlar"); icon: "settings"; active: root.page == 7; clicked => { root.page = 7; } }
-                    Text { text: "Slint ile yapıldı"; color: Ufuk.faint; font-size: 8px; horizontal-alignment: center; opacity: 0.7; }
+                    Text { text: @tr("Slint ile yapıldı"); color: Ufuk.faint; font-size: 8px; horizontal-alignment: center; opacity: 0.7; }
                 }
             }
 
             Rectangle {
                 horizontal-stretch: 1;
                 VerticalLayout {
-                    padding-top: 6px;
+                    padding-top: UpdateState.available && !UpdateState.open ? 48px : 6px;
                     if root.page == 0 : HomePage {
                         greeting: root.greeting; eyebrow: root.home-eyebrow; instances: root.instances;
                         worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top; loaded: root.home-loaded;
@@ -308,7 +309,7 @@ export component App inherits Window {
         TourOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         PaletteOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         ConfirmOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
-        AshiLayer { x: 0; y: 0; width: parent.width; height: parent.height; }
+        AshiLayer { x: 0; y: 0; width: parent.width; height: parent.height; visible: !(PhotoState.open || SkinEditState.open || LightboxState.open || ProjectState.open || PickerState.open || PaletteState.open || SolverState.open); }
         ToastLayer { x: 0; y: 0; width: parent.width; height: parent.height; }
     }
 }

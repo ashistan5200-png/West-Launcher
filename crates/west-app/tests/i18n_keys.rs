@@ -80,7 +80,65 @@ fn keys() -> BTreeSet<String> {
             found.insert(unescape(&c[1]));
         }
     }
+    for f in &files {
+        let src = std::fs::read_to_string(f).unwrap();
+        for k in dynamic_keys(&src) {
+            found.insert(k);
+        }
+    }
     found
+}
+
+/// Değişkenle çağrılan `tr(x)` / `trf(x, ..)` için: çağrının içindeki metinler ve
+/// `// tr-keys-begin` … `// tr-keys-end` aralığındaki tüm metinler anahtardır.
+fn dynamic_keys(src: &str) -> Vec<String> {
+    let lit = Regex::new(r#""((?:[^"\\]|\\.)*)""#).unwrap();
+    let call = Regex::new(r#"(?:^|[^A-Za-z0-9_])trf?\("#).unwrap();
+    let mut out = Vec::new();
+    let b = src.as_bytes();
+    for m in call.find_iter(src) {
+        let start = m.end();
+        if src[start..].trim_start().starts_with('"') {
+            continue;
+        }
+        let (mut depth, mut i, mut in_str) = (1, start, false);
+        while i < b.len() && depth > 0 {
+            match b[i] {
+                b'\\' if in_str => i += 1,
+                b'"' => in_str = !in_str,
+                b'(' if !in_str => depth += 1,
+                b')' if !in_str => depth -= 1,
+                _ => {}
+            }
+            i += 1;
+        }
+        for c in lit.captures_iter(&src[start..i.min(src.len())]) {
+            if !c[1].is_empty() {
+                out.push(unescape(&c[1]));
+            }
+        }
+    }
+    // `// tr-keys-begin [i,j]`: aralıktaki her satırdan (verilmişse yalnızca i. ve j.) metinler anahtardır
+    let mut inside: Option<Vec<usize>> = None;
+    for line in src.lines() {
+        let t = line.trim();
+        if let Some(arg) = t.strip_prefix("// tr-keys-begin") {
+            inside = Some(arg.split(',').filter_map(|x| x.trim().parse().ok()).collect());
+            continue;
+        }
+        if t.starts_with("// tr-keys-end") {
+            inside = None;
+            continue;
+        }
+        if let Some(idx) = &inside {
+            for (n, c) in lit.captures_iter(line).enumerate() {
+                if (idx.is_empty() || idx.contains(&n)) && !c[1].is_empty() {
+                    out.push(unescape(&c[1]));
+                }
+            }
+        }
+    }
+    out
 }
 
 #[test]
