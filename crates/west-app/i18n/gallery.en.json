@@ -1,0 +1,21 @@
+{
+ "Ocak": "January",
+ "Şubat": "February",
+ "Mart": "March",
+ "Nisan": "April",
+ "Mayıs": "May",
+ "Haziran": "June",
+ "Temmuz": "July",
+ "Ağustos": "August",
+ "Eylül": "September",
+ "Ekim": "October",
+ "Kasım": "November",
+ "Aralık": "December",
+ "Oyunda F2'ye bas; yeni görüntüler burada kendiliğinden belirir.": "Press F2 in game; new screenshots show up here on their own.",
+ "Panoya kopyalandı": "Copied to clipboard",
+ "Yeni ekran görüntüsü": "New screenshot",
+ "{0} ekran görüntüsü çöp kutusuna taşınsın mı?": "Move {0} screenshots to the trash?",
+ "{0} görüntü dışa aktarıldı": "{0} screenshots exported",
+ "{0} görüntü çöp kutusuna taşındı": "{0} screenshots moved to the trash",
+ "{0} seçili": "{0} selected"
+}

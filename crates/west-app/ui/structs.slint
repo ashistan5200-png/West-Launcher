@@ -9,7 +9,7 @@ export struct ChipItem { key: string, label: string, count: int }
 export struct ServerItem { name: string, address: string, desc: string, flag: bool, state: int, online: string, ping: string, tone: int, version: string, letter: string }
 export struct NewsItem { title: string, version: string, date: string, kind: string, release: bool, summary: string, sky-a: color, sky-b: color }
 export struct SkinItem { id: string, name: string, slim: bool, favorite: bool, head: image, front: image, back: image }
-export struct ShotItem { path: string, file: string, meta: string, edited: bool, thumb: image }
+export struct ShotItem { path: string, file: string, meta: string, edited: bool, sel: bool, thumb: image }
 export struct ShotGroup { day: string, count: int, items: [ShotItem] }
 export struct SetRow { key: string, title: string, desc: string, kind: int, on: bool, value: string, opts: [SegItem] }
 export struct SetGroup { title: string, rows: [SetRow], y: length, h: length }

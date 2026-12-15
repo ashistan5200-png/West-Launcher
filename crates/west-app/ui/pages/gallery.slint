@@ -1,7 +1,33 @@
 import { Ufuk } from "../theme.slint";
-import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
-import { ShotItem, ShotGroup } from "../structs.slint";
+import { Glass, Chip, SearchBox, Seg2, PageHead, SmallBtn } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { ShotItem, ShotGroup, ChipItem } from "../structs.slint";
+import { ShotActions, ActBtn } from "../overlays/lightbox.slint";
 import { ScrollView } from "std-widgets.slint";
+
+// Rust tarafı: gallery.rs (GalleryState.on_card / on_select / on_act / on_bulk / on_pick)
+export global GalleryState {
+    in-out property <[ChipItem]> instances;
+    in-out property <string> instance;
+    in-out property <int> sel-count;
+    in-out property <bool> loading;
+    in-out property <string> sharing;
+    callback card(string, bool, bool);
+    callback select(string);
+    callback act(string, string);
+    callback bulk(string);
+    callback pick(string);
+}
+
+component IconBtn inherits Rectangle {
+    in property <string> icon;
+    callback clicked();
+    width: 36px; height: 36px; border-radius: 18px;
+    background: ta.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    Icon { x: 10px; y: 10px; width: 16px; height: 16px; name: root.icon; tint: Ufuk.text; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
 
 export component GalleryPage inherits VerticalLayout {
     in property <[ShotGroup]> groups;
@@ -14,27 +40,54 @@ export component GalleryPage inherits VerticalLayout {
     callback open-folder();
     spacing: 18px;
     PageHead {
-        title: "Galeri";
-        sub: root.all == 0 ? "Oyunda F2 ile çektiğin ekran görüntüleri" : root.all + " ekran görüntüsü";
-        SmallBtn { text: "▤  Klasörü aç"; clicked => { root.open-folder(); } }
-        SmallBtn { text: "⟳"; clicked => { root.refresh(); } }
+        title: @tr("Galeri");
+        sub: root.all == 0 ? @tr("Oyunda F2 ile çektiğin ekran görüntüleri") : @tr("{0} ekran görüntüsü", root.all);
+        if GalleryState.instance != "" : SmallBtn { text: @tr("Klasörü aç"); clicked => { root.open-folder(); } }
+        IconBtn { icon: "refresh"; clicked => { root.refresh(); } }
     }
     HorizontalLayout {
         spacing: 12px; height: 42px;
-        SearchBox { width: 340px; placeholder: "Dosya adı veya instance ara"; text <=> root.query; edited => { root.changed(); } }
-        Rectangle { horizontal-stretch: 1; }
+        SearchBox { width: 340px; placeholder: @tr("Dosya adı veya instance ara"); text <=> root.query; edited => { root.changed(); } }
+        Rectangle {
+            horizontal-stretch: 1; clip: true;
+            HorizontalLayout {
+                spacing: 8px; alignment: start;
+                for c in GalleryState.instances : Chip {
+                    y: 3px;
+                    label: c.label; count: c.count; on: GalleryState.instance == c.key;
+                    clicked => { GalleryState.pick(c.key); }
+                }
+            }
+        }
         Seg2 { value: root.list-mode ? 1 : 0; changed(v) => { root.list-mode = v == 1; } }
     }
-    if root.total == 0 : Glass {
-        height: 180px;
+    if GalleryState.sel-count > 0 : Rectangle {
+        height: 48px; border-radius: 24px; background: #ff8a4c1f; border-width: 1px; border-color: #ff8a4c59;
+        Text { x: 20px; text: @tr("{0} seçili", GalleryState.sel-count); color: Ufuk.text; font-size: 13.5px; font-weight: 800; horizontal-alignment: left; }
+        HorizontalLayout {
+            padding-right: 6px; padding-top: 6px; padding-bottom: 6px; spacing: 8px; alignment: end;
+            SmallBtn { text: @tr("Dışa aktar"); clicked => { GalleryState.bulk("export"); } }
+            Rectangle {
+                height: 36px; width: dl.preferred-width + 28px; border-radius: 18px;
+                background: dta.has-hover ? #ff6b7a59 : #ff6b7a33; border-width: 1px; border-color: #ff6b7a66;
+                dl := Text { text: @tr("Sil"); color: Ufuk.danger; font-size: 13px; font-weight: 700; }
+                dta := TouchArea { mouse-cursor: pointer; clicked => { GalleryState.bulk("delete"); } }
+            }
+            SmallBtn { text: @tr("Seçimi kaldır"); clicked => { GalleryState.bulk("clear"); } }
+        }
+    }
+    if root.total == 0 && !GalleryState.loading : Glass {
+        height: 190px;
         VerticalLayout {
-            alignment: center; spacing: 6px;
-            Text { text: root.query == "" ? "Henüz ekran görüntüsü yok" : "Eşleşen görüntü yok"; color: Ufuk.text; font-size: 16px; font-weight: 700; horizontal-alignment: center; }
-            if root.query == "" : Text { text: "Oyunda F2'ye bas; yeni görüntüler burada kendiliğinden belirir."; color: Ufuk.muted; font-size: 13px; horizontal-alignment: center; }
+            alignment: center; spacing: 8px;
+            Icon { height: 30px; name: "image"; tint: Ufuk.faint; }
+            Text { text: root.query == "" && GalleryState.instance == "" ? @tr("Henüz ekran görüntüsü yok") : @tr("Eşleşen görüntü yok"); color: Ufuk.text; font-size: 16px; font-weight: 700; horizontal-alignment: center; }
+            if root.query == "" && GalleryState.instance == "" : Text { text: @tr("Oyunda F2'ye bas; yeni görüntüler burada kendiliğinden belirir."); color: Ufuk.muted; font-size: 13px; horizontal-alignment: center; }
         }
     }
     ScrollView {
         vertical-stretch: 1;
+        content-width: self.width - 12px;
         VerticalLayout {
             spacing: 18px; alignment: start;
             for g in root.groups : VerticalLayout {
@@ -52,28 +105,57 @@ export component GalleryPage inherits VerticalLayout {
                     property <length> cw: (self.width - (cols - 1) * gap) / cols;
                     height: ceil(g.items.length / cols) * (ch + gap) - gap;
                     for s[i] in g.items : Rectangle {
+                        property <bool> hot: sa.has-hover || acts.over || chk.has-hover;
                         x: mod(i, parent.cols) * (parent.cw + parent.gap);
                         y: floor(i / parent.cols) * (parent.ch + parent.gap);
                         width: parent.cw; height: parent.ch; border-radius: 16px; clip: true;
-                        background: #19163aa8; border-width: 1px; border-color: sa.has-hover ? #ff8a4c80 : Ufuk.line;
+                        background: #19163aa8; border-width: s.sel ? 2px : 1px;
+                        border-color: s.sel ? Ufuk.accent : (hot ? #ff8a4c80 : Ufuk.line);
                         animate border-color { duration: Ufuk.quick; }
                         Image {
                             source: s.thumb; image-fit: cover;
                             x: 0; y: 0; width: root.list-mode ? 120px : parent.width; height: root.list-mode ? parent.height : 150px;
                         }
                         if s.edited : Rectangle {
-                            x: 8px; y: 8px; width: 78px; height: 20px; border-radius: 10px; background: #08081ab3;
-                            Text { text: "Düzenlendi"; color: Ufuk.accent; font-size: 10.5px; font-weight: 700; }
+                            x: 8px; y: root.list-mode ? 48px : 118px; width: 78px; height: 20px; border-radius: 10px; background: #08081ab3;
+                            Text { text: @tr("Düzenlendi"); color: Ufuk.accent; font-size: 10.5px; font-weight: 700; }
                         }
                         Text {
-                            x: root.list-mode ? 134px : 12px; y: root.list-mode ? 16px : 158px; width: parent.width - self.x - 12px;
+                            x: root.list-mode ? 134px : 12px; y: root.list-mode ? 16px : 158px;
+                            width: parent.width - self.x - (root.list-mode ? 180px : 12px);
                             text: s.file; color: Ufuk.text; font-size: 13px; font-weight: 700; overflow: elide;
                         }
                         Text {
-                            x: root.list-mode ? 134px : 12px; y: root.list-mode ? 40px : 180px; width: parent.width - self.x - 12px;
+                            x: root.list-mode ? 134px : 12px; y: root.list-mode ? 40px : 180px;
+                            width: parent.width - self.x - (root.list-mode ? 180px : 12px);
                             text: s.meta; color: Ufuk.faint; font-size: 11.5px; overflow: elide;
                         }
-                        sa := TouchArea { mouse-cursor: pointer; }
+                        sa := TouchArea {
+                            mouse-cursor: pointer;
+                            pointer-event(e) => {
+                                if e.kind == PointerEventKind.up {
+                                    if e.button == PointerEventButton.left {
+                                        GalleryState.card(s.path, e.modifiers.control || e.modifiers.meta, e.modifiers.shift);
+                                    } else if e.button == PointerEventButton.right {
+                                        GalleryState.select(s.path);
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            visible: s.sel || hot;
+                            x: 8px; y: 8px; width: 24px; height: 24px; border-radius: 12px;
+                            background: s.sel ? Ufuk.accent : #08081acc; border-width: s.sel ? 0px : 1px; border-color: #ffffff59;
+                            if s.sel : Icon { x: 5px; y: 5px; width: 14px; height: 14px; name: "check"; tint: Ufuk.on-accent; }
+                            chk := TouchArea { mouse-cursor: pointer; clicked => { GalleryState.select(s.path); } }
+                        }
+                        acts := ShotActions {
+                            visible: root.list-mode || hot;
+                            x: parent.width - self.width - (root.list-mode ? 12px : 8px);
+                            y: root.list-mode ? (parent.height - self.height) / 2 : 8px;
+                            sharing: GalleryState.sharing == s.path;
+                            act(k) => { GalleryState.act(k, s.path); }
+                        }
                     }
                 }
             }
