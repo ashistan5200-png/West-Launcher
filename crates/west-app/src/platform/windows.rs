@@ -37,5 +37,4 @@ pub fn set_app_id() {
     unsafe {
         SetCurrentProcessExplicitAppUserModelID(w.as_ptr());
     }
-    let _ = notify_rust::set_application(super::APP_ID);
 }
