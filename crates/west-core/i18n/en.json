@@ -358,5 +358,7 @@
  "CurseForge API anahtarı girilmemiş. Ayarlar > İndirmeler ve depolama bölümünden ekleyebilirsin.": "No CurseForge API key set. You can add one under Settings > Downloads and storage.",
  "Bu bir veri paketi değil: pack.mcmeta bulunamadı.": "This is not a data pack: pack.mcmeta not found.",
  "\"{0}\" zaten ekli.": "\"{0}\" is already added.",
- "Bu sürümde indirilecek dosya yok.": "This version has no file to download."
+ "Bu sürümde indirilecek dosya yok.": "This version has no file to download.",
+ "Güncellemenin doğrulama özeti yok; güvenlik için kurulmadı": "The update has no verification digest; not installed for safety",
+ "Sürüm kimliği belirlenemedi": "Could not determine the version id"
 }

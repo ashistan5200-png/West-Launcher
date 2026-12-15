@@ -94,7 +94,7 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         inst.version_id = Some(vid);
         mgr.save(&inst)?;
     }
-    let version_id = inst.version_id.clone().unwrap();
+    let version_id = inst.version_id.clone().ok_or_else(|| AppError::msg("Sürüm kimliği belirlenemedi"))?;
 
     // 3) Birleşik sürüm + dosyalar
     let version = resolve_version(&state.http, &state.paths, &version_id).await?;

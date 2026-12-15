@@ -291,7 +291,7 @@ pub struct Doc {
 }
 
 pub fn blank(w: u32, h: u32) -> Pixmap {
-    Pixmap::new(w.max(1), h.max(1)).expect("pixmap")
+    Pixmap::new(w.max(1), h.max(1)).unwrap_or_else(|| Pixmap::new(1, 1).expect("1x1 pixmap"))
 }
 
 impl Doc {

@@ -124,7 +124,7 @@ pub fn shutdown() {
 /// Dinleyiciyi arka plan iş parçacığında çalıştırır; her ileti için `handler` çağrılır
 fn run(l: Listener, handler: impl Fn(Message) + Send + Sync + 'static) {
     let handler = std::sync::Arc::new(handler);
-    std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("single-instance".into())
         .spawn(move || {
             for conn in l.incoming().flatten() {
@@ -145,7 +145,10 @@ fn run(l: Listener, handler: impl Fn(Message) + Send + Sync + 'static) {
                 });
             }
         })
-        .expect("single-instance iş parçacığı");
+        ;
+    if let Err(e) = spawned {
+        tracing::warn!("tek örnek iş parçacığı başlatılamadı: {e}");
+    }
 }
 
 /// Birincil örnekte: gelen iletileri uygulamaya bağlar (bağlantı → davet/oyna, aksi halde pencereyi öne getir)

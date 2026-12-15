@@ -55,7 +55,7 @@ impl Mask {
     fn fill_path(w: u32, h: u32, build: impl FnOnce(&mut PathBuilder)) -> Mask {
         let mut pb = PathBuilder::new();
         build(&mut pb);
-        let mut pix = Pixmap::new(w.max(1), h.max(1)).expect("pixmap");
+        let mut pix = Pixmap::new(w.max(1), h.max(1)).unwrap_or_else(|| Pixmap::new(1, 1).expect("1x1 pixmap"));
         if let Some(path) = pb.finish() {
             let mut paint = Paint::default();
             paint.set_color_rgba8(255, 255, 255, 255);

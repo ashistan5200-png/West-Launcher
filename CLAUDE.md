@@ -2,7 +2,7 @@
 
 ## Sürüm yayınlama (her sürümde, eksiksiz)
 
-1. Sürümü yükselt: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` ve `src-tauri/Cargo.lock` (west-launcher paketi).
+1. Sürümü yükselt: `package.json`, `src-tauri/tauri.conf.json`, kök `Cargo.toml` içindeki `[workspace.package] version` (west-core, west-app ve west-launcher bu tek değeri kullanır) ve kök `Cargo.lock` (üç paketin sürümü: west-launcher, west-core, west-app; `cargo build` günceller).
 2. Companion değiştiyse iki jar'ı da derleyip `src-tauri/resources/companion/` altına kopyala (`companion/build-all.sh`).
 3. Geliştirme logları: `git restore companion/versions/fabric-26.2/logs` ve `git clean -fq companion/versions/fabric-26.2/logs` (yalnızca izlenmeyen yeni loglar silinir; izlenenlere dokunma).
    Sürüm commit'ine kök dizindeki `package.json` da girmeli (`git add package.json`); `release.yml` sürümü oradan okur.
