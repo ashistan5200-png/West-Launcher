@@ -2,6 +2,7 @@ import { Ufuk } from "../theme.slint";
 import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
 import { ListRow } from "../structs.slint";
 import { ScrollView } from "std-widgets.slint";
+import { Icon } from "../widgets/icon.slint";
 
 export component ModalHost inherits Rectangle {
     in property <int> modal;
@@ -17,6 +18,7 @@ export component ModalHost inherits Rectangle {
     callback row-del(string);
     callback empty-all();
     callback pick-file();
+    callback from-template();
     if root.modal != 0 : Rectangle {
         background: #04041099;
         TouchArea { clicked => { root.close(); } }
@@ -28,7 +30,7 @@ export component ModalHost inherits Rectangle {
             Text { x: 24px; y: 20px; text: root.modal == 1 ? @tr("Yeni instance") : (root.modal == 2 ? @tr("Çöp Kutusu") : (root.modal == 4 ? @tr("Adresle bağlan") : @tr("Başka launcher'dan aktar"))); color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; }
             Rectangle {
                 x: parent.width - 58px; y: 16px; width: 34px; height: 34px; border-radius: 17px; background: xa.has-hover ? #ffffff26 : #ffffff14;
-                Text { text: "✕"; color: Ufuk.text; font-size: 14px; }
+                Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "x"; tint: Ufuk.text; }
                 xa := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
             }
             if root.modal == 1 : Rectangle {
@@ -45,6 +47,12 @@ export component ModalHost inherits Rectangle {
                 }
                 if root.msg != "" : Text { x: 0; y: 232px; width: parent.width; text: root.msg; color: Ufuk.danger; font-size: 12.5px; wrap: word-wrap; }
                 Rectangle {
+                    x: 0; y: parent.height - 52px; width: tpl.preferred-width + 54px; height: 44px; border-radius: 22px; background: ta2.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
+                    Icon { x: 18px; y: 14px; width: 16px; height: 16px; name: "layers"; tint: Ufuk.text; }
+                    tpl := Text { x: 42px; text: @tr("Şablondan oluştur"); color: Ufuk.text; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                    ta2 := TouchArea { mouse-cursor: pointer; clicked => { root.from-template(); } }
+                }
+                Rectangle {
                     x: parent.width - 150px; y: parent.height - 52px; width: 150px; height: 44px; border-radius: 22px; background: root.busy ? #ffffff1f : (ca.has-hover ? Ufuk.accent-hover : Ufuk.accent);
                     Text { text: root.busy ? @tr("Oluşturuluyor…") : @tr("Oluştur"); color: root.busy ? Ufuk.muted : Ufuk.on-accent; font-size: 14px; font-weight: 800; }
                     ca := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.create(); } }
@@ -57,7 +65,8 @@ export component ModalHost inherits Rectangle {
                 Text { x: 0; y: 76px; width: parent.width - 160px; text: @tr("En son oynadığın pakette açılır ve sunucuya doğrudan katılır."); color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
                 Rectangle {
                     x: parent.width - 140px; y: parent.height - 48px; width: 140px; height: 44px; border-radius: 22px; background: ja.has-hover ? Ufuk.accent-hover : Ufuk.accent;
-                    Text { text: "▶  " + @tr("Katıl"); color: Ufuk.on-accent; font-size: 14px; font-weight: 800; }
+                    Icon { x: 26px; y: 14px; width: 16px; height: 16px; name: "play"; tint: Ufuk.on-accent; }
+                    Text { x: 24px; text: @tr("Katıl"); color: Ufuk.on-accent; font-size: 14px; font-weight: 800; horizontal-alignment: center; }
                     ja := TouchArea { mouse-cursor: pointer; clicked => { root.create(); } }
                 }
             }
@@ -81,7 +90,7 @@ export component ModalHost inherits Rectangle {
                             }
                             if root.modal == 2 : Rectangle {
                                 x: parent.width - 54px; y: 11px; width: 42px; height: 34px; border-radius: 17px; background: da.has-hover ? #ff6b7a59 : #ffffff14;
-                                Text { text: "🗑"; color: Ufuk.danger; font-size: 14px; }
+                                Icon { x: 13px; y: 9px; width: 16px; height: 16px; name: "trash"; tint: Ufuk.danger; }
                                 da := TouchArea { mouse-cursor: pointer; clicked => { root.row-del(r.key); } }
                             }
                         }

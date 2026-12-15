@@ -4,10 +4,11 @@ import "fonts/plus-jakarta-sans-700.ttf";
 import "fonts/plus-jakarta-sans-800.ttf";
 import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
+import "fonts/jetbrains-mono-400.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem } from "widgets.slint";
 import { Icon } from "widgets/icon.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem } from "structs.slint";
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem, ModeRow, CloudRow } from "structs.slint";
 import { ServersPage } from "pages/servers.slint";
 import { NewsPage } from "pages/news.slint";
 import { SkinsPage } from "pages/skins.slint";
@@ -35,7 +36,7 @@ import { PaletteState, PaletteOverlay, PalRow } from "overlays/palette.slint";
 import { ConfirmState, ConfirmOverlay } from "overlays/confirm.slint";
 import { ToastState, ToastLayer } from "overlays/toast.slint";
 import { LockState, LockOverlay } from "overlays/lock.slint";
-export { WizRow, PalRow, HomeCardSlot, HomeChip, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem }
+export { WizRow, PalRow, HomeCardSlot, HomeChip, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem, ModeRow, CloudRow }
 export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, SolverState, HintEdge, PhotoState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState, LockState }
 
 // Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
@@ -108,6 +109,7 @@ export component App inherits Window {
     callback modal-row-del(string);
     callback modal-empty();
     callback modal-pick();
+    callback modal-template();
     in property <[AccountItem]> acc-items;
     in property <string> acc-active;
     in-out property <string> acc-code;
@@ -280,7 +282,7 @@ export component App inherits Window {
             modal: root.modal; rows: root.modal-rows; msg: root.modal-msg; busy: root.modal-busy;
             new-name <=> root.new-name; new-version <=> root.new-version; new-loader <=> root.new-loader;
             close => { root.modal = 0; } create => { root.modal-create(); }
-            row-act(k) => { root.modal-row-act(k); } row-del(k) => { root.modal-row-del(k); } empty-all => { root.modal-empty(); } pick-file => { root.modal-pick(); }
+            row-act(k) => { root.modal-row-act(k); } row-del(k) => { root.modal-row-del(k); } empty-all => { root.modal-empty(); } pick-file => { root.modal-pick(); } from-template => { root.modal-template(); }
         }
         if root.busy || root.status != "" : Glass {
             x: parent.width - 360px - 20px; y: parent.height - 84px - 20px; width: 360px; height: 84px;

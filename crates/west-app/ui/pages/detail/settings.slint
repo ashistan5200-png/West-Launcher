@@ -12,7 +12,7 @@ export component SettingsTab inherits ScrollView {
     property <length> fw: min(self.content-width, 760px);
     property <length> rp: 84px;
     Rectangle {
-        x: 0; y: 8px; width: parent.content-width; height: 12 * root.rp + 140px;
+        x: 0; y: 8px; width: parent.content-width; height: 10 * root.rp + 150px + 140px + 90px;
         // 0 ad
         Cap { x: 2px; y: 0; text: @tr("AD"); }
         TextBox { x: 0; y: 22px; width: root.fw; placeholder: @tr("Paket adı"); text <=> DetailState.set-name; edited => { DetailState.set-dirty = true; } }
@@ -47,9 +47,13 @@ export component SettingsTab inherits ScrollView {
         }
         // 5 java
         Cap { x: 2px; y: 5 * root.rp; text: @tr("JAVA"); }
-        TextBox { x: 0; y: 5 * root.rp + 22px; width: root.fw - 212px; placeholder: @tr("Otomatik (uygun sürüm seçilir)"); text <=> DetailState.set-java; edited => { DetailState.set-dirty = true; } }
-        ActBtn { x: root.fw - 204px; y: 5 * root.rp + 24px; icon: "list"; text: @tr("Seç"); clicked => { DetailState.set-pick-java(); } }
-        ActBtn { x: root.fw - 100px; y: 5 * root.rp + 24px; text: @tr("Otomatik"); clicked => { DetailState.set-java-auto(); } }
+        TextBox { x: 0; y: 5 * root.rp + 22px; width: root.fw - 372px; placeholder: @tr("Otomatik (uygun sürüm seçilir)"); text <=> DetailState.set-java; edited => { DetailState.set-dirty = true; } }
+        HorizontalLayout {
+            x: root.fw - 360px; y: 5 * root.rp + 24px; width: 360px; height: 38px; spacing: 6px; alignment: end;
+            ActBtn { icon: "list"; text: @tr("Seç"); clicked => { DetailState.set-pick-java(); } }
+            ActBtn { text: @tr("Otomatik"); clicked => { DetailState.set-java-auto(); } }
+            ActBtn { icon: "download"; text: @tr("Java indir"); enabled: !DetailState.running; clicked => { DetailState.java-install(); } }
+        }
         // 6 jvm
         Cap { x: 2px; y: 6 * root.rp; text: @tr("JVM ARGÜMANLARI"); }
         TextBox { x: 0; y: 6 * root.rp + 22px; width: root.fw; placeholder: @tr("Örn. -XX:+UseG1GC (boş bırakılırsa otomatik)"); text <=> DetailState.set-jvm; edited => { DetailState.set-dirty = true; } }
@@ -74,5 +78,16 @@ export component SettingsTab inherits ScrollView {
             Switch { x: parent.width - 66px; y: 10px; on: DetailState.comp-fullbright; toggled => { DetailState.comp-toggle("fullbright"); } }
             Switch { x: parent.width - 66px; y: 56px; on: DetailState.comp-fps; toggled => { DetailState.comp-toggle("fps"); } }
         }
+        // 11 JVM önizlemesi (salt okunur)
+        Cap { x: 2px; y: 10 * root.rp + 150px; text: @tr("JVM ÖNİZLEMESİ"); }
+        Rectangle {
+            x: 0; y: 10 * root.rp + 172px; width: root.fw; height: 108px; border-radius: 14px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+            Text { x: 14px; y: 10px; width: parent.width - 28px; height: 36px; text: DetailState.jvm-reason == "" ? @tr("Önizleme yükleniyor…") : DetailState.jvm-reason; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; overflow: elide; }
+            Text { x: 14px; y: 50px; width: parent.width - 28px; height: 52px; text: DetailState.jvm-preview; color: Ufuk.text; font-family: "JetBrains Mono"; font-size: 11.5px; wrap: word-wrap; overflow: elide; }
+        }
+        // 12 ortak oyun ayarları
+        Cap { x: 2px; y: 10 * root.rp + 150px + 140px; text: @tr("ORTAK OYUN AYARLARI"); }
+        ActBtn { x: 0; y: 10 * root.rp + 150px + 140px + 22px; icon: "copy"; text: @tr("Ortak oyun ayarlarını kopyala"); enabled: !DetailState.running; clicked => { DetailState.copy-options(); } }
+        Text { x: 270px; y: 10 * root.rp + 150px + 140px + 22px; width: root.fw - 270px; height: 38px; text: @tr("Bu paketin seçili ayar gruplarını (Ayarlar > Oyun) diğer paketlere yazar."); color: Ufuk.faint; font-size: 12px; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
     }
 }

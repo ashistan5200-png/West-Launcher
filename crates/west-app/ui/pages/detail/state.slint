@@ -1,5 +1,5 @@
 // Paket ayrıntı sayfasının durumu (Paket G). Veriyi `src/detail.rs` yazar, düğmeleri `src/detail.rs` bağlar.
-import { ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem } from "../../structs.slint";
+import { ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem, ModeRow, CloudRow } from "../../structs.slint";
 
 export global DetailState {
     in-out property <bool> open;
@@ -7,6 +7,11 @@ export global DetailState {
     in-out property <string> tab: "general";
     in-out property <bool> running;
     in-out property <bool> loading;
+    // Başlık görselleri (simge ve kapak)
+    in-out property <image> icon-img;
+    in-out property <bool> has-icon;
+    in-out property <image> banner-img;
+    in-out property <bool> has-banner;
 
     // Genel
     in-out property <[PickItem]> info;
@@ -61,6 +66,41 @@ export global DetailState {
     in-out property <string> set-h;
     in-out property <bool> set-dirty;
     in-out property <string> jvm-preview;
+
+    // Oyun modları (İçerik sekmesi)
+    in-out property <[ModeRow]> modes;
+    callback mode-apply(string);
+    callback mode-menu(string);
+    callback mode-new();
+    callback mode-import();
+
+    // Paylaş sekmesi
+    in-out property <string> sync-role;
+    in-out property <string> sync-code;
+    in-out property <string> sync-note;
+    in-out property <bool> sync-update;
+    in-out property <bool> sync-busy;
+    in-out property <string> mr-version: "1.0.0";
+    in-out property <[PickItem]> mr-extras;
+    in-out property <bool> mr-busy;
+    in-out property <string> mr-result;
+    in-out property <bool> link-busy;
+    callback sync-act(string);
+    callback mr-toggle(string);
+    callback mr-export();
+    callback invite-link();
+
+    // Bulut yedeği (yalnızca West hesabıyla girişliyken)
+    in-out property <bool> west-in;
+    in-out property <[CloudRow]> cloud;
+    in-out property <string> cloud-usage;
+    in-out property <string> cloud-busy;
+    callback cloud-backup(string);
+
+    // Ayarlar: JVM önizlemesi, Java kurulumu, ortak oyun ayarları
+    in-out property <string> jvm-reason;
+    callback java-install();
+    callback copy-options();
 
     callback tab-changed(string);
     callback sub-changed(string);

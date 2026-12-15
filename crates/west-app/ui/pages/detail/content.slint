@@ -3,7 +3,7 @@ import { Ufuk } from "../../theme.slint";
 import { Chip, SearchBox, SegBar } from "../../widgets.slint";
 import { Icon } from "../../widgets/icon.slint";
 import { ListView } from "std-widgets.slint";
-import { ContentRow } from "../../structs.slint";
+import { ContentRow, ModeRow } from "../../structs.slint";
 import { DetailState } from "state.slint";
 import { ActBtn, IconBtn, Switch, Empty, RunBanner } from "parts.slint";
 
@@ -35,6 +35,32 @@ component Row inherits Rectangle {
     }
 }
 
+component ModeChip inherits Rectangle {
+    in property <ModeRow> m;
+    in property <bool> locked;
+    height: 34px; border-radius: 17px; width: mrow.preferred-width;
+    background: root.m.on ? Ufuk.accent : (ma.has-hover ? #ffffff17 : #ffffff0d);
+    border-width: root.m.on ? 0px : 1px; border-color: Ufuk.line;
+    opacity: root.locked ? 0.6 : 1;
+    mrow := HorizontalLayout {
+        padding-left: 14px; padding-right: 6px; spacing: 6px; alignment: center;
+        Text { text: root.m.name; color: root.m.on ? Ufuk.on-accent : Ufuk.text; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+        if root.m.keys : Rectangle {
+            width: 16px;
+            Icon { x: 0; y: (parent.height - 14px) / 2; width: 14px; height: 14px; name: "keyboard"; tint: root.m.on ? Ufuk.on-accent : Ufuk.faint; }
+        }
+        Rectangle {
+            width: 26px;
+            Rectangle {
+                x: 0; y: (parent.height - 24px) / 2; width: 24px; height: 24px; border-radius: 12px; background: oa.has-hover ? #00000030 : transparent;
+                Icon { x: 4px; y: 4px; width: 16px; height: 16px; name: "more"; tint: root.m.on ? Ufuk.on-accent : Ufuk.muted; }
+                oa := TouchArea { mouse-cursor: pointer; clicked => { DetailState.mode-menu(root.m.id); } }
+            }
+        }
+    }
+    ma := TouchArea { width: parent.width - 36px; mouse-cursor: pointer; clicked => { DetailState.mode-apply(root.m.id); } }
+}
+
 export component ContentTab inherits VerticalLayout {
     spacing: 12px;
     HorizontalLayout {
@@ -61,6 +87,15 @@ export component ContentTab inherits VerticalLayout {
         if DetailState.updates > 0 : ActBtn { icon: "download"; text: @tr("Tümünü güncelle") + " (" + DetailState.updates + ")"; primary: true; enabled: !DetailState.running; clicked => { DetailState.content-update-all(); } }
         ActBtn { icon: "plus"; text: @tr("Dosya ekle"); enabled: !DetailState.running && DetailState.sub != "datapacks"; clicked => { DetailState.content-add(); } }
         ActBtn { icon: "compass"; text: @tr("Keşfet'te ara"); clicked => { DetailState.content-discover(); } }
+        Rectangle { }
+    }
+    HorizontalLayout {
+        spacing: 8px; height: 34px; alignment: start;
+        Text { text: @tr("Oyun modları"); color: Ufuk.faint; font-size: 12px; font-weight: 800; vertical-alignment: center; }
+        if DetailState.modes.length == 0 : Text { text: @tr("Build ve PvP gibi farklı mod düzenleri arasında tek tıkla geç."); color: Ufuk.faint; font-size: 12.5px; vertical-alignment: center; }
+        for m in DetailState.modes : ModeChip { m: m; locked: DetailState.running; }
+        ActBtn { height: 34px; icon: "plus"; text: @tr("Mod oluştur"); clicked => { DetailState.mode-new(); } }
+        ActBtn { height: 34px; icon: "download"; text: @tr("Kodla ekle"); enabled: !DetailState.running; clicked => { DetailState.mode-import(); } }
         Rectangle { }
     }
     if DetailState.running : RunBanner { }

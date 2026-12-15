@@ -18,6 +18,15 @@ pub struct Loaded {
     pub logs: Vec<LogFile>,
     pub size: u64,
     pub comp: Option<west_core::commands::launch::CompanionInfo>,
+    pub icon: Option<image::RgbaImage>,
+    pub banner: Option<image::RgbaImage>,
+}
+
+/// Paket simgesi / kapağı: diskten çözer ve küçültür (arka planda çağrılır)
+fn load_img(path: &Option<String>, max: u32) -> Option<image::RgbaImage> {
+    let img = image::open(path.as_ref()?).ok()?;
+    let img = if img.width() > max || img.height() > max { img.resize(max, max, image::imageops::FilterType::Triangle) } else { img };
+    Some(img.to_rgba8())
 }
 
 /// Ayarlar sekmesinden gelen alanlar
@@ -129,7 +138,8 @@ impl Services {
                     let logs = west_core::commands::content::list_logs(state, id.clone());
                     let size = west_core::util::dir_size(&game);
                     let comp = west_core::commands::launch::get_companion(state, id.clone()).ok();
-                    Some(Loaded { inst, files, worlds, backups, logs, size, comp })
+                    let (icon, banner) = (load_img(&inst.icon, 256), load_img(&inst.banner, 1280));
+                    Some(Loaded { inst, files, worlds, backups, logs, size, comp, icon, banner })
                 }
             },
             move |a, l| match l {

@@ -80,15 +80,15 @@ fn sub_kind(sub: &str) -> Kind {
     }
 }
 
-fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+pub(crate) fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
-fn st(app: &App) -> DetailState<'_> {
+pub(crate) fn st(app: &App) -> DetailState<'_> {
     app.global::<DetailState>()
 }
 
-fn cur_id(app: &App) -> String {
+pub(crate) fn cur_id(app: &App) -> String {
     st(app).get_id().to_string()
 }
 
@@ -104,6 +104,14 @@ pub fn apply_loaded(app: &App, id: &str, l: Loaded) {
     }
     let s = st(app);
     s.set_loading(false);
+    s.set_has_icon(l.icon.is_some());
+    if let Some(i) = &l.icon {
+        s.set_icon_img(crate::ui_util::to_image(i));
+    }
+    s.set_has_banner(l.banner.is_some());
+    if let Some(i) = &l.banner {
+        s.set_banner_img(crate::ui_util::to_image(i));
+    }
     fill_settings(app, &l.inst);
     let n_logs = l.logs.len();
     let info = vec![
@@ -235,6 +243,7 @@ fn apply_worlds_inner(app: &App, worlds: Vec<World>, backups: Vec<WorldBackup>) 
     s.set_dp_worlds(model(dpw));
     s.set_worlds(model(rows));
     s.set_backups(model(brows));
+    crate::detail_extra::render_cloud(app);
 }
 
 pub fn apply_worlds(app: &App, id: &str, w: Vec<World>, b: Vec<WorldBackup>) {
@@ -604,6 +613,19 @@ pub fn after_delete(app: &App, id: &str) {
 
 // ───────────── açılış, canlı olaylar ─────────────
 
+pub fn svc_of(app: &App) -> Option<Services> {
+    svc(app)
+}
+
+/// Paket sayfasının içerik listesini diskten yeniden okur
+pub fn reload_content(app: &App, id: &str) {
+    if cur_id(app) == id {
+        if let Some(s) = svc(app) {
+            s.detail_load(id.to_string());
+        }
+    }
+}
+
 fn svc(app: &App) -> Option<Services> {
     let _ = app;
     SVC.with(|s| s.borrow().clone())
@@ -667,6 +689,9 @@ pub fn open(app: slint::Weak<App>, id: String) {
         s.set_backups(model(vec![]));
         s.set_logs(model(vec![]));
         s.set_dp_world("".into());
+        s.set_has_icon(false);
+        s.set_has_banner(false);
+        crate::detail_extra::reset(&a);
         FILES.with(|f| f.borrow_mut().clear());
         DPS.with(|f| f.borrow_mut().clear());
     }
@@ -677,6 +702,7 @@ pub fn open(app: slint::Weak<App>, id: String) {
     a.set_page(8);
     if let Some(sv) = svc(&a) {
         sv.detail_load(id.clone());
+        crate::detail_extra::on_open(&sv, &id);
         sv.detail_check_updates(id);
     }
 }
@@ -1056,6 +1082,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
         s.set_comp_fps(cfg.fps_overlay);
         sv.companion_set(cur_id(&a), cfg);
     });
+    crate::detail_extra::wire(app, svc.clone());
     {
         let (weak, sv) = (app.as_weak(), svc.clone());
         s.on_act(move |action| {
@@ -1144,6 +1171,22 @@ pub fn demo(app: &App) {
     s.set_set_w("1280".into());
     s.set_set_h("720".into());
     s.set_set_dirty(true);
+    s.set_modes(model(vec![
+        crate::ModeRow { id: "a".into(), name: "Build Modu".into(), sub: "5 açık, 1 kapalı".into(), on: true, keys: true },
+        crate::ModeRow { id: "b".into(), name: "PvP".into(), sub: "3 açık, 3 kapalı".into(), on: false, keys: false },
+    ]));
+    s.set_sync_role("owner".into());
+    s.set_sync_code("WST-K4P9-2XQ".into());
+    s.set_sync_note(tr("Son yayın: 2 saat önce. Mod ekleyip çıkardıktan sonra \"Güncelle\"ye bas; arkadaşların değişikliği görür.").into());
+    s.set_mr_extras(model(vec![pick("config", &tr("Mod ayarları (config)"), "1"), pick("options.txt", &tr("Oyun ayarları (options.txt)"), "")]));
+    s.set_west_in(true);
+    s.set_cloud_usage("34.0 MB / 250.0 MB".into());
+    s.set_cloud(model(vec![
+        crate::CloudRow { key: "pack".into(), title: "Paket (mod listesi ve ayarlar)".into(), sub: "Son yedek 2 gün önce · 120 KB".into(), ok: true },
+        crate::CloudRow { key: "Yeni Dünya".into(), title: "Yeni Dünya".into(), sub: "84.3 MB · 1 saat önce".into(), ok: false },
+    ]));
+    s.set_jvm_reason("Fabric ve 5 mod için 4096 MB bellek ve G1GC önerilir.".into());
+    s.set_jvm_preview("-Xmx4096M -XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:MaxGCPauseMillis=50".into());
 }
 
 pub fn shot(app: &App, tab: &str) {

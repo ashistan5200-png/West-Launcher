@@ -25,6 +25,7 @@ mod news;
 mod onboarding;
 mod photo;
 mod servers;
+mod share;
 mod settings;
 mod skinedit;
 mod skins;

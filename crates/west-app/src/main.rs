@@ -14,6 +14,7 @@ mod browse;
 mod data;
 mod deeplink;
 mod detail;
+mod detail_extra;
 mod gallery;
 mod home;
 mod host;

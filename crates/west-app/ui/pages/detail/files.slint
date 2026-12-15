@@ -36,13 +36,20 @@ export component FilesTab inherits VerticalLayout {
     }
     if DetailState.editing : Rectangle {
         vertical-stretch: 1; border-radius: 18px; background: #060614cc; border-width: 1px; border-color: Ufuk.line; clip: true;
-        ScrollView {
+        sv := ScrollView {
             x: 8px; y: 8px; width: parent.width - 16px; height: parent.height - 16px;
             content-width: max(self.visible-width, ed.preferred-width + 24px);
             content-height: max(self.visible-height, ed.preferred-height + 24px);
             ed := TextInput {
                 x: 4px; y: 2px; width: max(parent.width - 8px, self.preferred-width); height: max(parent.height - 4px, self.preferred-height);
-                text <=> DetailState.edit-text; wrap: no-wrap; color: #e4e0f7; font-size: 12.5px;
+                text <=> DetailState.edit-text; wrap: no-wrap; color: #e4e0f7; font-size: 12.5px; font-family: "JetBrains Mono";
+                // imleç görünür alanın dışına çıkınca kaydırma onu izler
+                cursor-position-changed(p) => {
+                    if (p.y + 20px > -sv.viewport-y + sv.visible-height) { sv.viewport-y = -(p.y + 20px - sv.visible-height); }
+                    if (p.y < -sv.viewport-y) { sv.viewport-y = -p.y; }
+                    if (p.x + 24px > -sv.viewport-x + sv.visible-width) { sv.viewport-x = -(p.x + 24px - sv.visible-width); }
+                    if (p.x < -sv.viewport-x) { sv.viewport-x = -p.x; }
+                }
                 selection-background-color: #ff8a4c66; selection-foreground-color: white;
                 edited => { DetailState.edit-dirty = true; }
             }

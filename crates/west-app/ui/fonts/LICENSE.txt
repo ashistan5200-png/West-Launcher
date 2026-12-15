@@ -1,2 +1,3 @@
 Plus Jakarta Sans (c) The Plus Jakarta Sans Project Authors, and Bricolage Grotesque (c) The Bricolage Grotesque Project Authors.
 Both are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). Obtained from the Fontsource packages.
+JetBrains Mono (c) The JetBrains Mono Project Authors, SIL Open Font License 1.1 (https://openfontlicense.org).

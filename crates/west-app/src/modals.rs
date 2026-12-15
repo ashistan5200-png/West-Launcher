@@ -62,6 +62,11 @@ pub fn wire(app: &App, svc: Option<Services>) {
         h.create_instance(a.as_weak(), name, a.get_new_version().trim().to_string(), a.get_new_loader().to_string());
     });
     let (weak, s) = (app.as_weak(), svc.clone());
+    app.on_modal_template(move || {
+        let (Some(a), Some(h)) = (weak.upgrade(), s.as_ref()) else { return };
+        h.template_pick(&a);
+    });
+    let (weak, s) = (app.as_weak(), svc.clone());
     app.on_modal_row_act(move |k| {
         let (Some(a), Some(h)) = (weak.upgrade(), s.as_ref()) else { return };
         match a.get_modal() {

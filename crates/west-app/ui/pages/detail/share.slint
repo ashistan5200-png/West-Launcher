@@ -1,0 +1,70 @@
+// Paylaş sekmesi: arkadaşlarla senkron, .mrpack dışa aktarma, davet bağlantısı (Paket G)
+import { Ufuk } from "../../theme.slint";
+import { Chip } from "../../widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+import { DetailState } from "state.slint";
+import { ActBtn, Cap, TextBox } from "parts.slint";
+
+component Card inherits Rectangle {
+    in property <string> title;
+    border-radius: 16px; background: #19163aa8; border-width: 1px; border-color: Ufuk.line;
+    Text { x: 18px; y: 14px; width: parent.width - 36px; text: root.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 15px; font-weight: 800; overflow: elide; }
+}
+
+export component ShareTab inherits ScrollView {
+    vertical-stretch: 1;
+    content-width: self.width - 12px;
+    property <length> fw: min(self.content-width, 780px);
+    property <length> h-sync: DetailState.sync-role == "owner" ? 214px : (DetailState.sync-role == "member" ? 172px : 148px);
+    property <length> h-mr: 224px + (DetailState.mr-extras.length > 0 ? 44px : 0px) + (DetailState.mr-result != "" ? 30px : 0px);
+    property <length> mr-btn-y: 162px + (DetailState.mr-extras.length > 0 ? 44px : 0px);
+    Rectangle {
+        x: 0; y: 6px; width: parent.content-width; height: root.h-sync + root.h-mr + 128px + 40px;
+        // arkadaşlarla senkron
+        Card {
+            x: 0; y: 0; width: root.fw; height: root.h-sync; title: @tr("Arkadaşlarla senkron");
+            if DetailState.sync-role == "" : Text {
+                x: 18px; y: 44px; width: parent.width - 36px; height: 40px; wrap: word-wrap; color: Ufuk.muted; font-size: 12.5px;
+                text: @tr("Paketini bir kodla paylaş. Kodu kullanan arkadaşın aynı modları kurar; sen değiştirdikçe onun launcher'ı \"Güncelleme var\" der. West hesabı gerekir.");
+            }
+            if DetailState.sync-role == "" : ActBtn { x: 18px; y: 94px; icon: "link"; text: @tr("Senkron kodu oluştur"); primary: true; enabled: !DetailState.sync-busy; clicked => { DetailState.sync-act("publish"); } }
+            if DetailState.sync-role == "owner" : Rectangle {
+                x: 18px; y: 48px; width: parent.width - 36px; height: 44px; border-radius: 12px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+                Text { x: 16px; width: parent.width - 150px; text: DetailState.sync-code; color: Ufuk.accent; font-family: "JetBrains Mono"; font-size: 18px; vertical-alignment: center; }
+                ActBtn { x: parent.width - self.width - 3px; y: 3px; icon: "copy"; text: @tr("Kopyala"); clicked => { DetailState.sync-act("copy"); } }
+            }
+            if DetailState.sync-role == "owner" : Text { x: 18px; y: 102px; width: parent.width - 36px; height: 40px; wrap: word-wrap; text: DetailState.sync-note; color: Ufuk.muted; font-size: 12.5px; }
+            if DetailState.sync-role == "owner" : ActBtn { x: 18px; y: 154px; icon: "refresh"; text: @tr("Güncelle"); primary: true; enabled: !DetailState.sync-busy; clicked => { DetailState.sync-act("update"); } }
+            if DetailState.sync-role == "owner" : ActBtn { x: 150px; y: 154px; icon: "x"; text: @tr("Durdur"); clicked => { DetailState.sync-act("stop"); } }
+            if DetailState.sync-role == "member" : Text { x: 18px; y: 44px; width: parent.width - 36px; height: 40px; wrap: word-wrap; text: DetailState.sync-note; color: Ufuk.muted; font-size: 12.5px; }
+            if DetailState.sync-role == "member" : ActBtn { x: 18px; y: 98px; icon: "refresh"; text: @tr("Güncelleme var · uygula"); primary: true; enabled: DetailState.sync-update && !DetailState.sync-busy; clicked => { DetailState.sync-act("pull"); } }
+            if DetailState.sync-role == "member" : ActBtn { x: 238px; y: 98px; icon: "x"; text: @tr("Bağlantıyı kopar"); clicked => { DetailState.sync-act("unlink"); } }
+        }
+        // .mrpack
+        Card {
+            x: 0; y: root.h-sync + 16px; width: root.fw; height: root.h-mr; title: @tr("Modpack olarak paylaş");
+            Text {
+                x: 18px; y: 44px; width: parent.width - 36px; height: 40px; wrap: word-wrap; color: Ufuk.muted; font-size: 12.5px;
+                text: @tr("Bu paketi tek bir .mrpack dosyasına dönüştürür. Modrinth'te bulunan modlar bağlantı olarak eklenir; bulunamayanlar ve seçtiğin ayarlar pakete gömülür.");
+            }
+            Cap { x: 18px; y: 92px; text: @tr("PAKET SÜRÜMÜ"); }
+            TextBox { x: 18px; y: 110px; width: 240px; text <=> DetailState.mr-version; placeholder: "1.0.0"; }
+            if DetailState.mr-extras.length > 0 : HorizontalLayout {
+                x: 18px; y: 162px; width: parent.width - 36px; height: 34px; spacing: 6px; alignment: start;
+                for e in DetailState.mr-extras : Chip { height: 34px; label: e.label; on: e.sub == "1"; clicked => { DetailState.mr-toggle(e.key); } }
+            }
+            ActBtn { x: 18px; y: root.mr-btn-y; icon: "upload"; text: @tr(".mrpack oluştur"); primary: true; enabled: !DetailState.mr-busy && DetailState.mr-version != ""; clicked => { DetailState.mr-export(); } }
+            if DetailState.mr-result != "" : Text { x: 18px; y: root.mr-btn-y + 46px; width: parent.width - 36px; height: 24px; text: DetailState.mr-result; color: Ufuk.success; font-size: 12.5px; overflow: elide; }
+        }
+        // bağlantıyla davet
+        Card {
+            x: 0; y: root.h-sync + root.h-mr + 32px; width: root.fw; height: 128px; title: @tr("Davet bağlantısı");
+            Text {
+                x: 18px; y: 44px; width: parent.width - 36px; height: 36px; wrap: word-wrap; color: Ufuk.muted; font-size: 12.5px;
+                text: @tr("Arkadaşına gönderebileceğin bir bağlantı üretir; tıklayınca bu paketin aynısını kurar ve oyuna girer. West hesabı gerekir.");
+            }
+            ActBtn { x: 18px; y: 84px; icon: "link"; text: @tr("Bağlantıyı kopyala"); enabled: !DetailState.link-busy; clicked => { DetailState.invite-link(); } }
+            ActBtn { x: 198px; y: 84px; icon: "external-link"; text: @tr("Masaüstü kısayolu"); clicked => { DetailState.act("shortcut"); } }
+        }
+    }
+}

@@ -12,6 +12,7 @@ import { WorldsTab } from "detail/worlds.slint";
 import { LogsTab } from "detail/logs.slint";
 import { FilesTab } from "detail/files.slint";
 import { SettingsTab } from "detail/settings.slint";
+import { ShareTab } from "detail/share.slint";
 
 export component DetailPage inherits VerticalLayout {
     in property <InstanceItem> inst;
@@ -25,13 +26,17 @@ export component DetailPage inherits VerticalLayout {
     }
     Rectangle {
         height: 170px; border-radius: 22px; clip: true; border-width: 1px; border-color: Ufuk.line;
-        Cover {
+        if !DetailState.has-banner : Cover {
             x: 0; y: 0; width: parent.width; height: parent.height; sky-a: root.inst.sky-a; sky-b: root.inst.sky-b; sun: 0.8;
-            Rectangle { background: @linear-gradient(90deg, #0a0924f2 0%, #0a092499 55%, #0a092400 100%); }
         }
+        if DetailState.has-banner : Image {
+            x: 0; y: 0; width: parent.width; height: parent.height; source: DetailState.banner-img; image-fit: cover;
+        }
+        Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: @linear-gradient(90deg, #0a0924f2 0%, #0a092499 55%, #0a092400 100%); }
         Rectangle {
-            x: 26px; y: 29px; width: 112px; height: 112px; border-radius: 28px; background: @linear-gradient(135deg, root.inst.sky-a, root.inst.sky-b); border-width: 1px; border-color: #ffffff2e;
-            Text { text: root.inst.initial; color: white; font-family: Ufuk.display; font-size: 52px; font-weight: 800; }
+            x: 26px; y: 29px; width: 112px; height: 112px; border-radius: 28px; clip: true; background: @linear-gradient(135deg, root.inst.sky-a, root.inst.sky-b); border-width: 1px; border-color: #ffffff2e;
+            if !DetailState.has-icon : Text { text: root.inst.initial; color: white; font-family: Ufuk.display; font-size: 52px; font-weight: 800; }
+            if DetailState.has-icon : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: DetailState.icon-img; image-fit: cover; }
         }
         LoaderBadge { x: 160px; y: 28px; text: root.inst.loader; kind: root.inst.loader-kind; }
         Text { x: 160px; y: 52px; width: parent.width - 160px - 40px; text: root.inst.name; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; overflow: elide; }
@@ -56,6 +61,7 @@ export component DetailPage inherits VerticalLayout {
             { key: "worlds", label: @tr("Dünyalar"), count: DetailState.world-count },
             { key: "logs", label: @tr("Loglar"), count: -1 },
             { key: "files", label: @tr("Dosyalar"), count: -1 },
+            { key: "share", label: @tr("Paylaş"), count: -1 },
             { key: "settings", label: @tr("Ayarlar"), count: -1 },
         ];
         value <=> DetailState.tab;
@@ -66,5 +72,6 @@ export component DetailPage inherits VerticalLayout {
     if DetailState.tab == "worlds" : WorldsTab { }
     if DetailState.tab == "logs" : LogsTab { }
     if DetailState.tab == "files" : FilesTab { }
+    if DetailState.tab == "share" : ShareTab { }
     if DetailState.tab == "settings" : SettingsTab { }
 }

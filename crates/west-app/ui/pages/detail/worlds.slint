@@ -27,9 +27,10 @@ export component WorldsTab inherits ScrollView {
     content-width: self.width - 12px;
     property <length> w-top: 100px;
     property <length> b-top: w-top + max(1, DetailState.worlds.length) * 62px + 56px;
+    property <length> c-top: b-top + 30px + max(1, DetailState.backups.length) * 62px + 24px;
     Rectangle {
         x: 0; y: 0; width: parent.content-width;
-        height: root.b-top + 30px + max(1, DetailState.backups.length) * 62px + 10px;
+        height: root.c-top + (DetailState.west-in ? 40px + DetailState.cloud.length * 62px : 0px) + 10px;
         ActBtn { x: 0; y: 0; icon: "folder"; text: @tr("Dünyalar klasörünü aç"); clicked => { DetailState.world-folder(); } }
         if DetailState.running : RunBanner { x: 0; y: 46px; width: parent.width; }
         Cap { x: 2px; y: root.w-top - 24px; text: @tr("DÜNYALAR") + "  " + DetailState.worlds.length; }
@@ -47,6 +48,14 @@ export component WorldsTab inherits ScrollView {
             x: 0; y: root.b-top + 30px + i * 62px; width: parent.width;
             title: b.world; sub: b.sub; tint: #3a3270; icon: "archive";
             ActBtn { icon: "undo"; text: @tr("Geri yükle"); enabled: !DetailState.running; clicked => { DetailState.backup-restore(b.file); } }
+        }
+        // bulut yedeği: yalnızca West hesabıyla girişliyken
+        if DetailState.west-in : Cap { x: 2px; y: root.c-top; text: @tr("BULUT YEDEĞİ"); }
+        if DetailState.west-in : Text { x: 150px; y: root.c-top - 1px; width: parent.width - 150px; text: DetailState.cloud-usage; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+        for c[i] in DetailState.cloud : CardRow {
+            x: 0; y: root.c-top + 26px + i * 62px; width: parent.width;
+            title: c.title; sub: c.sub; tint: c.ok ? #2f6b52 : #3a3270; icon: "cloud";
+            ActBtn { icon: "upload"; text: DetailState.cloud-busy == c.key ? @tr("Yedekleniyor…") : @tr("Buluta yedekle"); enabled: DetailState.cloud-busy == ""; clicked => { DetailState.cloud-backup(c.key); } }
         }
     }
 }
