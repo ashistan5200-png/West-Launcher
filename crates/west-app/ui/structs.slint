@@ -13,7 +13,15 @@ export struct ShotItem { path: string, file: string, meta: string, edited: bool,
 export struct ShotGroup { day: string, count: int, items: [ShotItem] }
 export struct SetRow { key: string, title: string, desc: string, kind: int, on: bool, value: string, opts: [SegItem] }
 export struct SetGroup { title: string, rows: [SetRow], y: length, h: length }
-export struct HitItem { title: string, author: string, desc: string, tags: string, downloads: string, letter: string, color: color, url: string }
+export struct HitItem {
+    title: string, author: string, desc: string, tags: string, downloads: string, letter: string, color: color, url: string,
+    id: string, source: string, icon: image, has-icon: bool, installed: bool, side: string, updated: string,
+}
+export struct CatItem { key: string, label: string, on: bool }
+export struct CatGroup { key: string, title: string, open: bool, items: [CatItem] }
+export struct DescPara { text: string, kind: int, url: string }
+export struct VerRow { id: string, title: string, sub: string, tag: string, ok: bool }
+export struct PickRow { id: string, name: string, sub: string, color: color, letter: string, ok: bool, reason: string }
 export struct HomeRow { title: string, sub: string, letter: string, color: color, key: string }
 export struct DetailRow { title: string, sub: string, on: bool, key: string, color: color }
 export struct AccountItem { letter: string, uuid: string, name: string, microsoft: bool, active: bool }

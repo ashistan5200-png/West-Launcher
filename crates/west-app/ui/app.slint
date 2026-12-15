@@ -7,13 +7,13 @@ import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem } from "widgets.slint";
 import { Icon } from "widgets/icon.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem } from "structs.slint";
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem } from "structs.slint";
 import { ServersPage } from "pages/servers.slint";
 import { NewsPage } from "pages/news.slint";
 import { SkinsPage } from "pages/skins.slint";
 import { GalleryPage } from "pages/gallery.slint";
 import { SettingsPage, SettingsState } from "pages/settings.slint";
-import { BrowsePage } from "pages/browse.slint";
+import { BrowsePage, BrowseState } from "pages/browse.slint";
 import { HomePage, HomeState } from "pages/home.slint";
 import { LibraryPage } from "pages/library.slint";
 import { DetailPage } from "pages/detail.slint";
@@ -34,8 +34,8 @@ import { TourState, TourOverlay } from "overlays/tour.slint";
 import { PaletteState, PaletteOverlay } from "overlays/palette.slint";
 import { ConfirmState, ConfirmOverlay } from "overlays/confirm.slint";
 import { ToastState, ToastLayer } from "overlays/toast.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem }
-export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, PhotoState, LightboxState, InstDlgState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState }
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem }
+export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, PhotoState, LightboxState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState }
 
 // Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
 // logo satırı 30px + 14px boşluk, öğeler 38px yüksekliğinde ve 6px aralıklı. Ayarlar altta olduğundan pencere yüksekliğine bağlıdır.

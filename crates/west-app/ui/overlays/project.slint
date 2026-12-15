@@ -1,8 +1,143 @@
-// Sahip paket: H. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+// Proje ayrıntı penceresi (Paket H): başlık, açıklama (markdown paragrafları), sürümler ve galeri. Veriyi `src/browse.rs` doldurur.
+import { Ufuk } from "../theme.slint";
+import { Glass, SegBar } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { PickItem, DescPara, VerRow } from "../structs.slint";
+import { ScrollView } from "std-widgets.slint";
+
 export global ProjectState {
     in-out property <bool> open;
+    in-out property <bool> loading;
+    in-out property <bool> installing;
+    in-out property <bool> installed;
+    in-out property <string> id;
+    in-out property <string> title;
+    in-out property <string> author;
+    in-out property <string> summary;
+    in-out property <string> url;
+    in-out property <string> stats;
+    in-out property <string> meta;
+    in-out property <string> error;
+    in-out property <string> tab: "about";
+    in-out property <string> target;
+    in-out property <image> icon;
+    in-out property <bool> has-icon;
+    in-out property <color> color: #5b4bc4;
+    in-out property <string> letter;
+    in-out property <[DescPara]> paras;
+    in-out property <[PickItem]> links;
+    in-out property <[VerRow]> versions;
+    in-out property <[image]> gallery;
+    in-out property <[string]> gallery-urls;
+    callback close();
+    callback install();
+    callback open-url(string);
 }
 
 export component ProjectOverlay inherits Rectangle {
-    if ProjectState.open : Rectangle { }
+    if ProjectState.open : Rectangle {
+        background: #040410b3;
+        TouchArea { clicked => { ProjectState.close(); } }
+        Glass {
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            width: min(960px, parent.width - 80px); height: parent.height - 60px;
+            Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 22px; }
+            TouchArea { }
+            // başlık
+            Rectangle {
+                x: 24px; y: 22px; width: 72px; height: 72px; border-radius: 18px; background: ProjectState.color; clip: true;
+                Text { text: ProjectState.letter; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; }
+                if ProjectState.has-icon : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: ProjectState.icon; image-fit: cover; }
+            }
+            Text { x: 112px; y: 22px; width: parent.width - 112px - 320px; text: ProjectState.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
+            Text { x: 112px; y: 54px; width: parent.width - 112px - 320px; text: ProjectState.author; color: Ufuk.muted; font-size: 13px; font-weight: 600; overflow: elide; }
+            Text { x: 112px; y: 74px; width: parent.width - 112px - 320px; text: ProjectState.stats; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+            Rectangle {
+                x: parent.width - 58px; y: 20px; width: 34px; height: 34px; border-radius: 17px; background: xa.has-hover ? #ffffff26 : #ffffff14;
+                Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "x"; tint: Ufuk.text; }
+                xa := TouchArea { mouse-cursor: pointer; clicked => { ProjectState.close(); } }
+            }
+            Rectangle {
+                x: parent.width - 98px; y: 20px; width: 34px; height: 34px; border-radius: 17px; background: ea.has-hover ? #ffffff26 : #ffffff14;
+                Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "external-link"; tint: Ufuk.text; }
+                ea := TouchArea { mouse-cursor: pointer; clicked => { ProjectState.open-url(ProjectState.url); } }
+            }
+            Rectangle {
+                x: parent.width - 252px; y: 20px; width: 144px; height: 34px; border-radius: 17px;
+                background: ProjectState.installed ? (ia.has-hover ? #ffffff26 : #ffffff14) : (ia.has-hover ? Ufuk.accent-hover : Ufuk.accent);
+                border-width: ProjectState.installed ? 1px : 0px; border-color: Ufuk.line;
+                Icon { x: 16px; y: 9px; width: 16px; height: 16px; name: ProjectState.installed ? "check" : "download"; tint: ProjectState.installed ? Ufuk.success : Ufuk.on-accent; }
+                Text { x: 40px; width: parent.width - 48px; text: ProjectState.installing ? @tr("Kuruluyor…") : (ProjectState.installed ? @tr("Kurulu") : @tr("Kur")); color: ProjectState.installed ? Ufuk.text : Ufuk.on-accent; font-size: 13.5px; font-weight: 800; vertical-alignment: center; }
+                ia := TouchArea { mouse-cursor: pointer; enabled: !ProjectState.installed && !ProjectState.installing; clicked => { ProjectState.install(); } }
+            }
+            if ProjectState.target != "" : Text { x: parent.width - 330px; y: 62px; width: 306px; text: ProjectState.target; color: Ufuk.faint; font-size: 11.5px; horizontal-alignment: right; overflow: elide; }
+            // sekmeler
+            SegBar {
+                x: 24px; y: 108px;
+                items: [{ key: "about", label: @tr("Açıklama"), count: -1 }, { key: "versions", label: @tr("Sürümler"), count: ProjectState.versions.length }, { key: "gallery", label: @tr("Galeri"), count: ProjectState.gallery.length }];
+                value <=> ProjectState.tab;
+            }
+            Text { x: 24px + 380px; y: 118px; width: parent.width - 48px - 380px; text: ProjectState.meta; color: Ufuk.faint; font-size: 12px; horizontal-alignment: right; overflow: elide; }
+            if ProjectState.loading : Text { x: 24px; y: 170px; text: @tr("Yükleniyor…"); color: Ufuk.muted; font-size: 14px; }
+            if ProjectState.error != "" : Text { x: 24px; y: 170px; width: parent.width - 48px; text: ProjectState.error; color: Ufuk.danger; font-size: 13px; wrap: word-wrap; }
+            ScrollView {
+                x: 12px; y: 156px; width: parent.width - 24px; height: parent.height - 156px - 16px;
+                content-width: self.width - 12px;
+                if ProjectState.tab == "about" : VerticalLayout {
+                    width: parent.content-width;
+                    padding: 12px; spacing: 10px; alignment: start;
+                    if ProjectState.summary != "" : Text { text: ProjectState.summary; color: Ufuk.text; font-size: 14px; font-weight: 600; wrap: word-wrap; }
+                    if ProjectState.links.length > 0 : Rectangle {
+                        height: 36px;
+                        for l[i] in ProjectState.links : Rectangle {
+                            x: i * 128px; y: 0; width: 120px; height: 34px; border-radius: 17px; background: la.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
+                            Text { text: l.label; color: Ufuk.text; font-size: 12.5px; font-weight: 700; }
+                            la := TouchArea { mouse-cursor: pointer; clicked => { ProjectState.open-url(l.key); } }
+                        }
+                    }
+                    for p in ProjectState.paras : Rectangle {
+                        height: pt.preferred-height + (p.kind >= 1 && p.kind <= 3 ? 8px : 0px);
+                        if p.kind == 5 : Rectangle { background: #08081a99; border-radius: 8px; }
+                        if p.kind == 6 : Rectangle { x: 0; width: 3px; background: Ufuk.line-strong; }
+                        pt := Text {
+                            x: p.kind == 4 ? 12px : (p.kind == 6 ? 14px : (p.kind == 5 ? 10px : 0px)); y: p.kind >= 1 && p.kind <= 3 ? 8px : 0px;
+                            width: parent.width - self.x - (p.kind == 5 ? 10px : 0px);
+                            text: p.text; wrap: word-wrap;
+                            color: p.url != "" ? Ufuk.accent : (p.kind >= 1 && p.kind <= 3 ? Ufuk.text : (p.kind == 5 ? Ufuk.muted : Ufuk.muted));
+                            font-size: p.kind == 1 ? 22px : (p.kind == 2 ? 18px : (p.kind == 3 ? 15px : (p.kind == 5 ? 12px : 13.5px)));
+                            font-weight: (p.kind >= 1 && p.kind <= 3) || p.kind == 7 ? 800 : 400;
+                            font-family: p.kind == 5 ? "monospace" : (p.kind >= 1 && p.kind <= 3 ? Ufuk.display : "Plus Jakarta Sans");
+                        }
+                        if p.url != "" : TouchArea { mouse-cursor: pointer; clicked => { ProjectState.open-url(p.url); } }
+                    }
+                }
+                if ProjectState.tab == "versions" : VerticalLayout {
+                    width: parent.content-width;
+                    padding: 12px; spacing: 8px; alignment: start;
+                    if ProjectState.versions.length == 0 && !ProjectState.loading : Text { text: @tr("Bu süzgece uyan sürüm yok."); color: Ufuk.muted; font-size: 13px; }
+                    for v in ProjectState.versions : Rectangle {
+                        height: 56px; border-radius: 14px; background: #ffffff0d; border-width: 1px; border-color: Ufuk.line;
+                        Text { x: 16px; y: 9px; width: parent.width - 150px; text: v.title; color: Ufuk.text; font-size: 14px; font-weight: 800; overflow: elide; }
+                        Text { x: 16px; y: 31px; width: parent.width - 150px; text: v.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+                        Rectangle {
+                            x: parent.width - 124px; y: 14px; width: 108px; height: 28px; border-radius: 14px; background: v.ok ? #5ee2a02e : #ffffff10;
+                            Text { text: v.tag; color: v.ok ? Ufuk.success : Ufuk.faint; font-size: 11.5px; font-weight: 800; }
+                        }
+                    }
+                }
+                if ProjectState.tab == "gallery" : Rectangle {
+                    width: parent.content-width;
+                    property <length> cell: (self.width - 24px - 16px) / 3;
+                    height: Math.ceil(ProjectState.gallery.length / 3) * (self.cell * 0.5625 + 12px) + 24px;
+                    if ProjectState.gallery.length == 0 && !ProjectState.loading : Text { x: 12px; y: 12px; text: @tr("Bu proje için galeri görseli yok."); color: Ufuk.muted; font-size: 13px; }
+                    for g[i] in ProjectState.gallery : Rectangle {
+                        x: 12px + Math.mod(i, 3) * (parent.cell + 8px); y: 12px + Math.floor(i / 3) * (parent.cell * 0.5625 + 12px);
+                        width: parent.cell; height: parent.cell * 0.5625; border-radius: 12px; clip: true; background: #ffffff0d;
+                        Image { x: 0; y: 0; width: parent.width; height: parent.height; source: g; image-fit: cover; }
+                        TouchArea { mouse-cursor: pointer; clicked => { ProjectState.open-url(ProjectState.gallery-urls[i]); } }
+                    }
+                }
+            }
+        }
+    }
 }

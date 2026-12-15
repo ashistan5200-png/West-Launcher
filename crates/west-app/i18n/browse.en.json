@@ -1,0 +1,20 @@
+{
+ "Ara…": "Search…",
+ "Ayarlar'a git": "Go to Settings",
+ "Bu proje için galeri görseli yok.": "This project has no gallery images.",
+ "Bu süzgece uyan sürüm yok.": "No versions match this filter.",
+ "CurseForge aramasını açmak için Ayarlar > Gelişmiş bölümüne CurseForge API anahtarını gir.": "To enable CurseForge search, enter your CurseForge API key under Settings > Advanced.",
+ "Güncellendi: {0}": "Updated: {0}",
+ "Modpack'ler kendi sürümüyle yeni bir instance olarak kurulur": "Modpacks are installed as a new instance with their own version",
+ "Modrinth'ten mod, modpack, resource pack ve shader bul": "Find mods, modpacks, resource packs and shaders on Modrinth",
+ "Uyumlu": "Compatible",
+ "Uyumlu instance'lar önce gelir": "Compatible instances come first",
+ "YÜKLEYİCİ": "LOADER",
+ "ÇALIŞTIĞI YER": "RUNS ON",
+ "{0} için yeni instance oluşturuldu: {1}": "Created a new instance for {0}: {1}",
+ "{0} için instance seç": "Choose an instance for {0}",
+ "{0} kuruldu (+{1} bağımlılık)": "{0} installed (+{1} dependencies)",
+ "{0} takipçi": "{0} followers",
+ "{0} tarafından": "by {0}",
+ "{0} zaten kurulu": "{0} is already installed"
+}

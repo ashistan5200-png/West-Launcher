@@ -17,6 +17,7 @@ mod core;
 mod deeplink;
 mod detail;
 pub use detail::{Edits, Loaded};
+pub use browse::{InstallOutcome, Pending};
 mod gallery;
 mod home;
 mod instance;

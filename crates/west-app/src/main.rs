@@ -51,6 +51,7 @@ pub fn refresh_all(app: &App) {
     gallery::push(app);
     skins::push(app);
     accounts::push(app);
+    browse::retranslate(app);
 }
 
 /// Her modülün olay bağlantılarını kurar; sıra sabittir

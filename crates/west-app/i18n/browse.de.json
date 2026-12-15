@@ -1,0 +1,20 @@
+{
+ "Ara…": "Suchen…",
+ "Ayarlar'a git": "Zu den Einstellungen",
+ "Bu proje için galeri görseli yok.": "Dieses Projekt hat keine Galeriebilder.",
+ "Bu süzgece uyan sürüm yok.": "Keine Version passt zu diesem Filter.",
+ "CurseForge aramasını açmak için Ayarlar > Gelişmiş bölümüne CurseForge API anahtarını gir.": "Um die CurseForge-Suche zu aktivieren, gib deinen CurseForge-API-Schlüssel unter Einstellungen > Erweitert ein.",
+ "Güncellendi: {0}": "Aktualisiert: {0}",
+ "Modpack'ler kendi sürümüyle yeni bir instance olarak kurulur": "Modpacks werden mit ihrer eigenen Version als neue Instanz installiert",
+ "Modrinth'ten mod, modpack, resource pack ve shader bul": "Mods, Modpacks, Ressourcenpakete und Shader auf Modrinth finden",
+ "Uyumlu": "Kompatibel",
+ "Uyumlu instance'lar önce gelir": "Kompatible Instanzen stehen oben",
+ "YÜKLEYİCİ": "LADER",
+ "ÇALIŞTIĞI YER": "LÄUFT AUF",
+ "{0} için yeni instance oluşturuldu: {1}": "Neue Instanz für {0} erstellt: {1}",
+ "{0} için instance seç": "Instanz für {0} wählen",
+ "{0} kuruldu (+{1} bağımlılık)": "{0} installiert (+{1} Abhängigkeiten)",
+ "{0} takipçi": "{0} Follower",
+ "{0} tarafından": "von {0}",
+ "{0} zaten kurulu": "{0} ist bereits installiert"
+}

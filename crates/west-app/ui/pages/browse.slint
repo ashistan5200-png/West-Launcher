@@ -1,9 +1,74 @@
+// Keşfet sayfası (Paket H): filtre paneli (sürüm, yükleyici, çalıştığı yer, kategoriler) + sonuç kartları.
+// Tüm konumlar mutlaktır; kartlar ve listeler Rust'tan beslenen modellerdir.
 import { Ufuk } from "../theme.slint";
-import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
-import { HitItem, SegItem } from "../structs.slint";
-import { ScrollView } from "std-widgets.slint";
+import { Glass, Pill, PageHead, SearchBox, SegBar, SmallBtn } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { HitItem, SegItem, CatGroup } from "../structs.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
 
-export component BrowsePage inherits VerticalLayout {
+export global BrowseState {
+    in-out property <bool> has-cf;
+    in-out property <string> env: "all";
+    in-out property <[CatGroup]> groups;
+    in-out property <[string]> versions;
+    in-out property <bool> snapshots;
+    in-out property <bool> tags-loading;
+    in-out property <bool> ver-open;
+    in-out property <bool> sort-open;
+    in-out property <int> active-filters;
+    in-out property <string> installing;
+    // hedef instance (Kütüphane/Paket sayfasından "Keşfet'te ara")
+    in-out property <string> target-id;
+    in-out property <string> target-name;
+    in-out property <string> target-sub;
+    in-out property <string> target-letter;
+    in-out property <color> target-color: #5b4bc4;
+    callback open-hit(int);
+    callback install-hit(int);
+    callback cat-toggle(string);
+    callback group-toggle(string);
+    callback env-changed();
+    callback snapshots-changed();
+    callback reset();
+    callback leave-target();
+    callback retry();
+    callback open-settings();
+}
+
+component FChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked();
+    height: 30px; border-radius: 15px;
+    width: l.preferred-width + 24px;
+    background: root.on ? #ff8a4c33 : (ta.has-hover ? #ffffff1f : #ffffff0f);
+    border-width: 1px; border-color: root.on ? Ufuk.accent : Ufuk.line;
+    animate background { duration: Ufuk.quick; }
+    l := Text { text: root.text; color: root.on ? Ufuk.accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component CheckRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    in property <string> icon;
+    callback clicked();
+    height: 30px; border-radius: 10px;
+    background: ta.has-hover ? #ffffff10 : transparent;
+    Rectangle {
+        x: 8px; y: 7px; width: 16px; height: 16px; border-radius: 5px;
+        background: root.on ? Ufuk.accent : #ffffff10; border-width: 1px; border-color: root.on ? Ufuk.accent : Ufuk.line-strong;
+        if root.on : Icon { x: 2px; y: 2px; width: 12px; height: 12px; name: "check"; tint: Ufuk.on-accent; }
+    }
+    Text { x: 34px; width: parent.width - 42px; text: root.text; color: root.on ? Ufuk.text : Ufuk.muted; font-size: 13px; font-weight: root.on ? 700 : 500; vertical-alignment: center; overflow: elide; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component SectionTitle inherits Text {
+    color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1px;
+}
+
+export component BrowsePage inherits Rectangle {
     in property <[HitItem]> hits;
     in property <[SegItem]> kinds;
     in property <[SegItem]> loaders;
@@ -21,62 +86,257 @@ export component BrowsePage inherits VerticalLayout {
     callback search();
     callback open-url(string);
     horizontal-stretch: 1;
-    spacing: 16px;
-    PageHead { title: "Keşfet"; sub: "Modrinth'ten mod, modpack, resource pack ve shader bul"; }
-    HorizontalLayout {
-        spacing: 12px; height: 42px;
-        SearchBox { width: 380px; placeholder: "Ara…"; text <=> root.query; edited => { root.page = 1; root.search(); } }
-        SearchBox { width: 170px; placeholder: "Sürüm (ör. 1.21.4)"; text <=> root.version; edited => { root.page = 1; root.search(); } }
-        Rectangle { horizontal-stretch: 1; }
-        SegBar { items: root.sorts; value <=> root.sort; changed => { root.page = 1; root.search(); } }
-    }
-    HorizontalLayout {
-        spacing: 12px; height: 36px;
-        SegBar { items: root.kinds; value <=> root.kind; changed => { root.page = 1; root.search(); } }
-        if root.kind == "mod" : SegBar { items: root.loaders; value <=> root.loader; changed => { root.page = 1; root.search(); } }
-        Rectangle { horizontal-stretch: 1; }
-        Text { text: root.loading ? "Aranıyor…" : (root.total + " sonuç · sayfa " + root.page + " / " + root.pages); color: Ufuk.muted; font-size: 12.5px; vertical-alignment: center; }
-    }
-    if root.error != "" : Text { text: root.error; color: Ufuk.danger; font-size: 13px; }
-    ScrollView {
-        vertical-stretch: 1;
-        content-width: self.width - 12px;
-        Rectangle {
-            x: 0; y: 0; width: parent.content-width;
-            height: root.hits.length * 112px + 70px;
-            opacity: root.loading ? 0.5 : 1;
-            animate opacity { duration: Ufuk.quick; }
-            for h[i] in root.hits : Rectangle {
-                x: 0; y: i * 112px; width: parent.width; height: 100px; border-radius: 18px;
-                background: ha.has-hover ? #19163aeb : #19163aa8; border-width: 1px; border-color: Ufuk.line;
-                animate background { duration: Ufuk.quick; }
-                Rectangle {
-                    x: 16px; y: 18px; width: 64px; height: 64px; border-radius: 16px; background: h.color;
-                    Text { text: h.letter; color: white; font-family: Ufuk.display; font-size: 28px; font-weight: 800; }
+    property <bool> is-cf: root.kind == "cf";
+    property <bool> cf-missing: root.is-cf && !BrowseState.has-cf;
+    property <bool> has-target: BrowseState.target-id != "";
+    property <length> card-h: 104px;
+    property <length> card-pitch: 114px;
+    property <string> sort-label: root.sort == "downloads" ? @tr("En çok indirilen") : (root.sort == "follows" ? @tr("En çok takip edilen") : (root.sort == "newest" ? @tr("En yeni") : (root.sort == "updated" ? @tr("Son güncellenen") : @tr("En alakalı"))));
+
+    VerticalLayout {
+        spacing: 16px;
+        PageHead { title: @tr("Keşfet"); sub: @tr("Modrinth'ten mod, modpack, resource pack ve shader bul"); }
+        HorizontalLayout {
+            spacing: 16px;
+            // ───────── filtre paneli ─────────
+            Glass {
+                width: 252px;
+                Text { x: 18px; y: 16px; text: @tr("Filtreler"); color: Ufuk.text; font-size: 15px; font-weight: 800; }
+                if BrowseState.active-filters > 0 : Rectangle {
+                    x: parent.width - 98px; y: 12px; width: 82px; height: 28px; border-radius: 14px; background: ra.has-hover ? #ffffff1f : #ffffff0f;
+                    Text { text: @tr("Temizle"); color: Ufuk.muted; font-size: 12px; font-weight: 700; }
+                    ra := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.reset(); } }
                 }
-                Text { x: 98px; y: 14px; width: parent.width - 98px - 150px; text: h.title; color: Ufuk.text; font-size: 16px; font-weight: 800; overflow: elide; }
-                Text { x: 98px; y: 36px; width: parent.width - 98px - 150px; text: h.desc; color: Ufuk.muted; font-size: 13px; overflow: elide; }
-                Text { x: 98px; y: 62px; width: parent.width - 98px - 150px; text: h.author + "  ·  " + h.tags; color: Ufuk.faint; font-size: 12px; overflow: elide; }
-                Text { x: parent.width - 140px; y: 22px; width: 124px; text: "⬇ " + h.downloads; color: Ufuk.muted; font-size: 12.5px; font-weight: 700; horizontal-alignment: right; }
-                Rectangle {
-                    x: parent.width - 116px; y: 52px; width: 100px; height: 34px; border-radius: 17px;
-                    background: ba.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
-                    Text { text: "Aç ↗"; color: Ufuk.text; font-size: 12.5px; font-weight: 700; }
-                    ba := TouchArea { mouse-cursor: pointer; clicked => { root.open-url(h.url); } }
+                ScrollView {
+                    x: 0; y: 48px; width: parent.width; height: parent.height - 56px;
+                    content-width: self.width - 12px;
+                    VerticalLayout {
+                        width: parent.content-width;
+                        padding-left: 14px; padding-right: 8px; padding-bottom: 14px; spacing: 6px;
+                        alignment: start;
+                        // hedef instance
+                        if root.has-target : Rectangle {
+                            height: 150px; border-radius: 14px; background: #ffffff0d; border-width: 1px; border-color: Ufuk.line;
+                            Rectangle {
+                                x: 12px; y: 12px; width: 40px; height: 40px; border-radius: 12px; background: BrowseState.target-color;
+                                Text { text: BrowseState.target-letter; color: white; font-family: Ufuk.display; font-size: 18px; font-weight: 800; }
+                            }
+                            Text { x: 62px; y: 13px; width: parent.width - 74px; text: BrowseState.target-name; color: Ufuk.text; font-size: 14px; font-weight: 800; overflow: elide; }
+                            Text { x: 62px; y: 33px; width: parent.width - 74px; text: BrowseState.target-sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+                            Text { x: 12px; y: 60px; width: parent.width - 24px; height: 52px; text: @tr("Yalnızca bu instance'a uyan içerikler gösteriliyor. \"Kur\" dediğinde uyumlu en son sürüm ve bağımlılıkları kurulur."); color: Ufuk.muted; font-size: 11.5px; wrap: word-wrap; overflow: elide; }
+                            Rectangle {
+                                x: 12px; y: 114px; width: parent.width - 24px; height: 28px; border-radius: 14px; background: la.has-hover ? #ffffff26 : #ffffff14;
+                                Text { text: @tr("Tüm içeriği göster"); color: Ufuk.text; font-size: 12px; font-weight: 700; }
+                                la := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.leave-target(); } }
+                            }
+                        }
+                        // sürüm
+                        if !root.has-target : VerticalLayout {
+                            spacing: 6px;
+                            SectionTitle { text: @tr("MİNECRAFT SÜRÜMÜ"); height: 22px; vertical-alignment: bottom; }
+                            Rectangle {
+                                height: 38px; border-radius: 12px; background: va.has-hover ? #ffffff1f : #08081a73; border-width: 1px; border-color: BrowseState.ver-open ? #ff8a4cb3 : Ufuk.line;
+                                Text { x: 12px; width: parent.width - 44px; text: root.version == "" ? @tr("Tüm sürümler") : root.version; color: root.version == "" ? Ufuk.muted : Ufuk.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+                                Icon { x: parent.width - 28px; y: 11px; width: 16px; height: 16px; name: "chevron-down"; tint: Ufuk.faint; }
+                                va := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.ver-open = !BrowseState.ver-open; } }
+                            }
+                            if BrowseState.ver-open : Rectangle {
+                                height: 200px; border-radius: 12px; background: #0c0b24; border-width: 1px; border-color: Ufuk.line;
+                                Rectangle {
+                                    x: 4px; y: 4px; width: parent.width - 8px; height: 30px; border-radius: 8px; background: aa.has-hover ? #ffffff1f : transparent;
+                                    Text { x: 10px; text: @tr("Tüm sürümler"); color: root.version == "" ? Ufuk.accent : Ufuk.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+                                    aa := TouchArea { mouse-cursor: pointer; clicked => { root.version = ""; BrowseState.ver-open = false; root.page = 1; root.search(); } }
+                                }
+                                ListView {
+                                    x: 4px; y: 36px; width: parent.width - 8px; height: parent.height - 40px;
+                                    for v in BrowseState.versions : Rectangle {
+                                        height: 30px; border-radius: 8px; background: vv.has-hover ? #ffffff1f : transparent;
+                                        Text { x: 10px; text: v; color: root.version == v ? Ufuk.accent : Ufuk.text; font-size: 13px; font-weight: 600; vertical-alignment: center; }
+                                        vv := TouchArea { mouse-cursor: pointer; clicked => { root.version = v; BrowseState.ver-open = false; root.page = 1; root.search(); } }
+                                    }
+                                }
+                            }
+                            CheckRow { text: @tr("Snapshot'ları da göster"); on: BrowseState.snapshots; clicked => { BrowseState.snapshots = !BrowseState.snapshots; BrowseState.snapshots-changed(); } }
+                        }
+                        // yükleyici
+                        if !root.has-target && !root.is-cf && (root.kind == "mod" || root.kind == "modpack") : VerticalLayout {
+                            spacing: 6px;
+                            SectionTitle { text: @tr("YÜKLEYİCİ"); height: 22px; vertical-alignment: bottom; }
+                            Rectangle {
+                                height: 66px;
+                                for l[i] in root.loaders : FChip {
+                                    visible: l.key != "";
+                                    x: i == 1 ? 0px : (i == 2 ? 74px : (i == 3 ? 0px : 66px));
+                                    y: i <= 2 ? 0px : 36px;
+                                    text: l.label; on: root.loader == l.key;
+                                    clicked => { root.loader = root.loader == l.key ? "" : l.key; root.page = 1; root.search(); }
+                                }
+                            }
+                        }
+                        // çalıştığı yer
+                        if root.kind == "mod" : VerticalLayout {
+                            spacing: 2px;
+                            SectionTitle { text: @tr("ÇALIŞTIĞI YER"); height: 22px; vertical-alignment: bottom; }
+                            CheckRow { text: @tr("Hepsi"); on: BrowseState.env == "all"; clicked => { BrowseState.env = "all"; BrowseState.env-changed(); } }
+                            CheckRow { text: @tr("Yalnız istemci"); on: BrowseState.env == "client"; clicked => { BrowseState.env = "client"; BrowseState.env-changed(); } }
+                            CheckRow { text: @tr("Yalnız sunucu"); on: BrowseState.env == "server"; clicked => { BrowseState.env = "server"; BrowseState.env-changed(); } }
+                            CheckRow { text: @tr("İkisinde de"); on: BrowseState.env == "both"; clicked => { BrowseState.env = "both"; BrowseState.env-changed(); } }
+                        }
+                        // kategoriler
+                        if !root.is-cf : VerticalLayout {
+                            spacing: 2px;
+                            for g in BrowseState.groups : VerticalLayout {
+                                spacing: 2px;
+                                Rectangle {
+                                    height: 30px;
+                                    SectionTitle { x: 0; y: 6px; text: g.title; width: parent.width - 28px; }
+                                    Icon { x: parent.width - 24px; y: 7px; width: 16px; height: 16px; name: g.open ? "chevron-up" : "chevron-down"; tint: Ufuk.faint; }
+                                    TouchArea { mouse-cursor: pointer; clicked => { BrowseState.group-toggle(g.key); } }
+                                }
+                                if g.open : VerticalLayout {
+                                    spacing: 2px;
+                                    for c in g.items : CheckRow { text: c.label; on: c.on; clicked => { BrowseState.cat-toggle(c.key); } }
+                                }
+                            }
+                            if BrowseState.tags-loading : Text { text: @tr("Kategoriler yükleniyor…"); color: Ufuk.faint; font-size: 12px; }
+                        }
+                    }
                 }
-                ha := TouchArea { mouse-cursor: pointer; z: -1; }
             }
-            if root.hits.length > 0 : Rectangle {
-                x: (parent.width - 220px) / 2; y: root.hits.length * 112px + 8px; width: 220px; height: 38px;
-                Rectangle {
-                    x: 0; width: 90px; border-radius: 19px; background: root.page > 1 ? #ffffff14 : #ffffff08;
-                    Text { text: "← Önceki"; color: root.page > 1 ? Ufuk.text : Ufuk.faint; font-size: 12.5px; font-weight: 700; }
-                    TouchArea { enabled: root.page > 1; mouse-cursor: pointer; clicked => { root.page -= 1; root.search(); } }
+
+            // ───────── sonuçlar ─────────
+            main := Rectangle {
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 12px; height: 42px;
+                        SearchBox { placeholder: @tr("Ara…"); text <=> root.query; edited => { root.page = 1; root.search(); } }
+                        Rectangle {
+                            width: 200px; height: 42px; border-radius: 21px; background: sa.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
+                            Text { x: 16px; width: parent.width - 48px; text: root.sort-label; color: Ufuk.text; font-size: 13px; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                            Icon { x: parent.width - 30px; y: 13px; width: 16px; height: 16px; name: "chevron-down"; tint: Ufuk.muted; }
+                            sa := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.sort-open = !BrowseState.sort-open; } }
+                        }
+                    }
+                    HorizontalLayout {
+                        height: 36px; spacing: 12px;
+                        SegBar { items: root.kinds; value <=> root.kind; changed => { root.page = 1; root.search(); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text {
+                        text: root.loading && root.hits.length == 0 ? @tr("Aranıyor…") : @tr("{0} sonuç · sayfa {1} / {2}", root.total, root.page, root.pages)
+                            + (root.has-target ? "  ·  " + @tr("{0} ile uyumlu", BrowseState.target-name) : "")
+                            + (root.kind == "modpack" ? "  ·  " + @tr("Modpack'ler kendi sürümüyle yeni bir instance olarak kurulur") : "");
+                        color: Ufuk.muted; font-size: 12.5px; overflow: elide;
+                        visible: !root.cf-missing; height: root.cf-missing ? 0px : 18px;
+                    }
+                    if root.error != "" : Rectangle {
+                        height: 44px; border-radius: 14px; background: #ff6b7a1f; border-width: 1px; border-color: #ff6b7a66;
+                        Text { x: 16px; width: parent.width - 150px; text: root.error; color: Ufuk.danger; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                        Rectangle {
+                            x: parent.width - 120px; y: 8px; width: 104px; height: 28px; border-radius: 14px; background: ea.has-hover ? #ffffff26 : #ffffff14;
+                            Text { text: @tr("Tekrar dene"); color: Ufuk.text; font-size: 12px; font-weight: 700; }
+                            ea := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.retry(); } }
+                        }
+                    }
+                    if root.cf-missing : Glass {
+                        height: 150px;
+                        Text { x: 24px; y: 22px; width: parent.width - 48px; text: @tr("CurseForge için API anahtarı gerekli"); color: Ufuk.text; font-family: Ufuk.display; font-size: 18px; font-weight: 800; }
+                        Text { x: 24px; y: 54px; width: parent.width - 48px; text: @tr("CurseForge aramasını açmak için Ayarlar > Gelişmiş bölümüne CurseForge API anahtarını gir."); color: Ufuk.muted; font-size: 13px; wrap: word-wrap; }
+                        Rectangle {
+                            x: 24px; y: 102px; width: 200px; height: 36px; border-radius: 18px; background: ca.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                            Text { text: @tr("Ayarlar'a git"); color: Ufuk.on-accent; font-size: 13px; font-weight: 800; }
+                            ca := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.open-settings(); } }
+                        }
+                    }
+                    if !root.cf-missing : ScrollView {
+                        vertical-stretch: 1;
+                        content-width: self.width - 12px;
+                        Rectangle {
+                            x: 0; y: 0; width: parent.content-width;
+                            height: root.hits.length * root.card-pitch + 70px;
+                            opacity: root.loading ? 0.5 : 1;
+                            animate opacity { duration: Ufuk.quick; }
+                            if root.hits.length == 0 && !root.loading && root.error == "" : Text {
+                                x: 0; y: 40px; width: parent.width; text: @tr("Sonuç yok. Filtreleri gevşetmeyi dene."); color: Ufuk.muted; font-size: 14px; horizontal-alignment: center;
+                            }
+                            for h[i] in root.hits : Rectangle {
+                                x: 0; y: i * root.card-pitch; width: parent.width; height: root.card-h; border-radius: 18px;
+                                background: ha.has-hover ? #19163aeb : #19163aa8; border-width: 1px; border-color: Ufuk.line;
+                                animate background { duration: Ufuk.quick; }
+                                ha := TouchArea { mouse-cursor: pointer; clicked => { BrowseState.open-hit(i); } }
+                                Rectangle {
+                                    x: 16px; y: 20px; width: 64px; height: 64px; border-radius: 16px; background: h.color; clip: true;
+                                    Text { text: h.letter; color: white; font-family: Ufuk.display; font-size: 28px; font-weight: 800; }
+                                    if h.has-icon : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: h.icon; image-fit: cover; }
+                                }
+                                HorizontalLayout {
+                                    x: 98px; y: 12px; width: parent.width - 98px - 200px; height: 24px; spacing: 8px;
+                                    Text { text: h.title; color: Ufuk.text; font-size: 16px; font-weight: 800; overflow: elide; vertical-alignment: center; horizontal-stretch: 0; }
+                                    if h.installed : Rectangle {
+                                        width: ik.preferred-width + 16px; height: 20px; y: 2px; border-radius: 10px; background: #5ee2a02e;
+                                        ik := Text { text: @tr("Kurulu"); color: Ufuk.success; font-size: 11px; font-weight: 800; }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                Text { x: 98px; y: 40px; width: parent.width - 98px - 200px; text: h.desc; color: Ufuk.muted; font-size: 13px; overflow: elide; }
+                                Text { x: 98px; y: 66px; width: parent.width - 98px - 200px; text: h.author + "  ·  " + h.tags; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+                                Text { x: 98px; y: 84px; width: parent.width - 98px - 200px; text: h.side; color: Ufuk.faint; font-size: 11px; overflow: elide; visible: h.side != ""; }
+                                HorizontalLayout {
+                                    x: parent.width - 170px; y: 14px; width: 154px; height: 20px; spacing: 6px; alignment: end;
+                                    Icon { y: 3px; width: 14px; height: 14px; name: "download"; tint: Ufuk.muted; }
+                                    Text { text: h.downloads; color: Ufuk.muted; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+                                }
+                                Text { x: parent.width - 170px; y: 34px; width: 154px; text: h.updated; color: Ufuk.faint; font-size: 11.5px; horizontal-alignment: right; }
+                                Rectangle {
+                                    x: parent.width - 168px; y: 58px; width: 34px; height: 34px; border-radius: 17px;
+                                    background: ba.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
+                                    Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "external-link"; tint: Ufuk.text; }
+                                    ba := TouchArea { mouse-cursor: pointer; clicked => { root.open-url(h.url); } }
+                                }
+                                Rectangle {
+                                    x: parent.width - 126px; y: 58px; width: 110px; height: 34px; border-radius: 17px;
+                                    background: h.installed ? (ia.has-hover ? #ffffff26 : #ffffff14) : (ia.has-hover ? Ufuk.accent-hover : Ufuk.accent);
+                                    border-width: h.installed ? 1px : 0px; border-color: Ufuk.line;
+                                    Icon { x: 14px; y: 9px; width: 16px; height: 16px; name: h.installed ? "check" : "download"; tint: h.installed ? Ufuk.success : Ufuk.on-accent; }
+                                    Text { x: 34px; width: parent.width - 40px; text: BrowseState.installing == h.id ? @tr("Kuruluyor…") : (h.installed ? @tr("Kurulu") : @tr("Kur")); color: h.installed ? Ufuk.text : Ufuk.on-accent; font-size: 13px; font-weight: 800; vertical-alignment: center; }
+                                    ia := TouchArea { mouse-cursor: pointer; enabled: !h.installed && BrowseState.installing == ""; clicked => { BrowseState.install-hit(i); } }
+                                }
+                            }
+                            if root.hits.length > 0 : Rectangle {
+                                x: (parent.width - 260px) / 2; y: root.hits.length * root.card-pitch + 8px; width: 260px; height: 38px;
+                                Rectangle {
+                                    x: 0; width: 100px; border-radius: 19px; background: root.page > 1 ? #ffffff14 : #ffffff08;
+                                    Icon { x: 12px; y: 11px; width: 16px; height: 16px; name: "chevron-left"; tint: root.page > 1 ? Ufuk.text : Ufuk.faint; }
+                                    Text { x: 32px; text: @tr("Önceki"); color: root.page > 1 ? Ufuk.text : Ufuk.faint; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+                                    TouchArea { enabled: root.page > 1 && !root.loading; mouse-cursor: pointer; clicked => { root.page -= 1; root.search(); } }
+                                }
+                                Rectangle {
+                                    x: 160px; width: 100px; border-radius: 19px; background: root.page < root.pages ? #ffffff14 : #ffffff08;
+                                    Text { x: 16px; text: @tr("Sonraki"); color: root.page < root.pages ? Ufuk.text : Ufuk.faint; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+                                    Icon { x: 72px; y: 11px; width: 16px; height: 16px; name: "chevron-right"; tint: root.page < root.pages ? Ufuk.text : Ufuk.faint; }
+                                    TouchArea { enabled: root.page < root.pages && !root.loading; mouse-cursor: pointer; clicked => { root.page += 1; root.search(); } }
+                                }
+                                Text { x: 100px; width: 60px; text: root.page; color: Ufuk.muted; font-size: 13px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                        }
+                    }
                 }
-                Rectangle {
-                    x: 130px; width: 90px; border-radius: 19px; background: root.page < root.pages ? #ffffff14 : #ffffff08;
-                    Text { text: "Sonraki →"; color: root.page < root.pages ? Ufuk.text : Ufuk.faint; font-size: 12.5px; font-weight: 700; }
-                    TouchArea { enabled: root.page < root.pages; mouse-cursor: pointer; clicked => { root.page += 1; root.search(); } }
+                // sıralama menüsü
+                if BrowseState.sort-open : Rectangle {
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    TouchArea { clicked => { BrowseState.sort-open = false; } }
+                    Rectangle {
+                        x: parent.width - 200px; y: 48px; width: 200px; height: root.sorts.length * 36px + 12px; border-radius: 16px; background: #121030; border-width: 1px; border-color: Ufuk.line-strong;
+                        TouchArea { }
+                        for s[i] in root.sorts : Rectangle {
+                            x: 6px; y: 6px + i * 36px; width: parent.width - 12px; height: 36px; border-radius: 10px; background: sia.has-hover ? #ffffff1a : transparent;
+                            Text { x: 14px; width: parent.width - 44px; text: s.label; color: root.sort == s.key ? Ufuk.accent : Ufuk.text; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                            if root.sort == s.key : Icon { x: parent.width - 30px; y: 10px; width: 16px; height: 16px; name: "check"; tint: Ufuk.accent; }
+                            sia := TouchArea { mouse-cursor: pointer; clicked => { root.sort = s.key; BrowseState.sort-open = false; root.page = 1; root.search(); } }
+                        }
+                    }
                 }
             }
         }
