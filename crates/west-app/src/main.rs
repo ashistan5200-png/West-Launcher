@@ -13,6 +13,7 @@ mod host;
 mod news;
 mod gallery;
 mod home;
+mod accounts;
 mod browse;
 mod servers;
 mod settings;
@@ -98,6 +99,38 @@ fn setup(app: &App, host: Option<host::Services>) {
             detail::open_folder(&a.get_det_id());
         }
     });
+    accounts::push(app);
+    {
+        let (weak, svc) = (app.as_weak(), host.clone());
+        app.on_acc_add(move |n| {
+            let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) else { return };
+            match h.add_offline(n.to_string()) {
+                Ok(()) => a.set_acc_msg("".into()),
+                Err(e) => a.set_acc_msg(e.into()),
+            }
+            accounts::push(&a);
+        });
+        let (weak, svc) = (app.as_weak(), host.clone());
+        app.on_acc_select(move |u| {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
+                h.set_active(u.to_string());
+                accounts::push(&a);
+            }
+        });
+        let (weak, svc) = (app.as_weak(), host.clone());
+        app.on_acc_remove(move |u| {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
+                h.remove_account(u.to_string());
+                accounts::push(&a);
+            }
+        });
+        let svc = host.clone();
+        app.on_acc_ms(move || {
+            if let Some(h) = &svc {
+                h.ms_login();
+            }
+        });
+    }
     app.on_open_url(|u| open_url(&u));
     let svc = host.clone();
     let cur = move || svc.as_ref().map(|h| h.settings()).unwrap_or_default();
@@ -192,6 +225,7 @@ fn setup(app: &App, host: Option<host::Services>) {
             servers::push(app);
             *news::NOTES.lock().unwrap() = news::demo();
             news::push(app);
+            accounts::demo(app);
             detail::demo(app);
             if let Some(i) = app.get_instances().iter().next() {
                 app.set_det_inst(i);
@@ -231,6 +265,10 @@ fn screenshot(path: &str, w: u32, h: u32, page: i32) {
     let app = App::new().unwrap();
     setup(&app, None);
     app.set_page(page);
+    if let Ok(t) = std::env::var("WEST_TAB") {
+        app.set_set_tab(t.into());
+        settings::push(&app, &Default::default());
+    }
     app.show().unwrap();
     win.set_size(slint::PhysicalSize::new(w, h));
     let mut buf = vec![Rgb8Pixel::default(); (w * h) as usize];

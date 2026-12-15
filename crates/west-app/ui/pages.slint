@@ -18,6 +18,7 @@ export struct SetGroup { title: string, rows: [SetRow], y: length, h: length }
 export struct HitItem { title: string, author: string, desc: string, tags: string, downloads: string, letter: string, color: color, url: string }
 export struct HomeRow { title: string, sub: string, letter: string, color: color, key: string }
 export struct DetailRow { title: string, sub: string, on: bool, key: string, color: color }
+export struct AccountItem { letter: string, uuid: string, name: string, microsoft: bool, active: bool }
 export struct ModItem { title: string, version: string, meta: string, letter: string }
 
 export component PageTitle inherits VerticalLayout {
@@ -426,6 +427,16 @@ export component SettingsPage inherits VerticalLayout {
     in property <[SetGroup]> groups;
     in property <[SegItem]> tabs;
     in-out property <string> tab: "general";
+    in property <[AccountItem]> accounts;
+    in property <string> acc-code;
+    in property <string> acc-url;
+    in property <string> acc-msg;
+    in-out property <string> acc-name;
+    callback acc-add(string);
+    callback acc-select(string);
+    callback acc-remove(string);
+    callback acc-ms();
+    callback acc-open-url(string);
     callback tab-changed();
     callback toggle(string);
     callback choose(string, string);
@@ -433,7 +444,62 @@ export component SettingsPage inherits VerticalLayout {
     horizontal-stretch: 1; spacing: 18px;
     PageHead { title: "Ayarlar"; sub: "Her değişiklik anında kaydedilir"; }
     SegBar { items: root.tabs; value <=> root.tab; changed => { root.tab-changed(); } }
-    ScrollView {
+    if root.tab == "accounts" : ScrollView {
+        vertical-stretch: 1;
+        content-width: self.width - 12px;
+        Rectangle {
+            x: 0; y: 0; width: parent.content-width;
+            height: root.accounts.length * 66px + 330px;
+            Text { x: 2px; y: 0; text: "Hesapların"; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
+            if root.accounts.length == 0 : Text { x: 2px; y: 34px; text: "Henüz hesap yok. Aşağıdan Microsoft ile giriş yap ya da offline bir ad ekle."; color: Ufuk.muted; font-size: 13px; }
+            for a[i] in root.accounts : Glass {
+                x: 0; y: 30px + i * 66px; width: parent.width; height: 58px;
+                Rectangle { x: 12px; y: 9px; width: 40px; height: 40px; border-radius: 12px; background: a.microsoft ? #3b7be8 : #6b5aa8; Text { text: a.letter; color: white; font-family: Ufuk.display; font-size: 18px; font-weight: 800; } }
+                Text { x: 66px; y: 10px; width: parent.width - 66px - 240px; text: a.name; color: Ufuk.text; font-size: 14.5px; font-weight: 700; overflow: elide; }
+                Text { x: 66px; y: 31px; text: (a.microsoft ? "Microsoft" : "Offline") + (a.active ? "  ·  etkin" : ""); color: a.active ? Ufuk.success : Ufuk.faint; font-size: 12px; }
+                if !a.active : Rectangle {
+                    x: parent.width - 176px; y: 12px; width: 84px; height: 34px; border-radius: 17px; background: sa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                    Text { text: "Etkin yap"; color: Ufuk.on-accent; font-size: 12px; font-weight: 800; }
+                    sa := TouchArea { mouse-cursor: pointer; clicked => { root.acc-select(a.uuid); } }
+                }
+                Rectangle {
+                    x: parent.width - 84px; y: 12px; width: 70px; height: 34px; border-radius: 17px; background: ra.has-hover ? #ff6b7a59 : #ffffff14;
+                    Text { text: "Kaldır"; color: Ufuk.danger; font-size: 12px; font-weight: 700; }
+                    ra := TouchArea { mouse-cursor: pointer; clicked => { root.acc-remove(a.uuid); } }
+                }
+            }
+            Text { x: 2px; y: 54px + root.accounts.length * 66px; text: "Hesap ekle"; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
+            Glass {
+                x: 0; y: 84px + root.accounts.length * 66px; width: parent.width; height: 200px;
+                Text { x: 20px; y: 16px; text: "Microsoft hesabı"; color: Ufuk.text; font-size: 14.5px; font-weight: 700; }
+                Text { x: 20px; y: 38px; width: parent.width - 220px; text: "Tarayıcıda bir kod girerek giriş yaparsın; şifren West Client'a hiç ulaşmaz."; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
+                Rectangle {
+                    x: parent.width - 170px; y: 18px; width: 150px; height: 38px; border-radius: 19px; background: ma.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                    Text { text: "Microsoft ile giriş"; color: Ufuk.on-accent; font-size: 13px; font-weight: 800; }
+                    ma := TouchArea { mouse-cursor: pointer; clicked => { root.acc-ms(); } }
+                }
+                if root.acc-code != "" : Rectangle {
+                    x: 20px; y: 70px; width: parent.width - 40px; height: 52px; border-radius: 14px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+                    Text { x: 16px; text: root.acc-code; color: Ufuk.accent; font-family: Ufuk.display; font-size: 24px; font-weight: 800; letter-spacing: 3px; horizontal-alignment: left; }
+                    Text { x: 190px; width: parent.width - 190px - 140px; text: root.acc-url + " adresine bu kodu gir"; color: Ufuk.muted; font-size: 12.5px; overflow: elide; }
+                    Rectangle {
+                        x: parent.width - 126px; y: 9px; width: 110px; height: 34px; border-radius: 17px; background: oa.has-hover ? #ffffff26 : #ffffff14;
+                        Text { text: "Tarayıcıda aç"; color: Ufuk.text; font-size: 12px; font-weight: 700; }
+                        oa := TouchArea { mouse-cursor: pointer; clicked => { root.acc-open-url(root.acc-url); } }
+                    }
+                }
+                if root.acc-msg != "" : Text { x: 20px; y: 130px; width: parent.width - 40px; text: root.acc-msg; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
+                Rectangle { x: 20px; y: 152px; width: parent.width - 40px; height: 1px; background: Ufuk.line; }
+                SearchBox { x: 20px; y: 156px + 0px; width: 280px; height: 36px; placeholder: "Offline kullanıcı adı"; text <=> root.acc-name; }
+                Rectangle {
+                    x: 312px; y: 156px; width: 120px; height: 36px; border-radius: 18px; background: oa2.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
+                    Text { text: "Offline ekle"; color: Ufuk.text; font-size: 12.5px; font-weight: 700; }
+                    oa2 := TouchArea { mouse-cursor: pointer; clicked => { root.acc-add(root.acc-name); root.acc-name = ""; } }
+                }
+            }
+        }
+    }
+    if root.tab != "accounts" : ScrollView {
         vertical-stretch: 1;
         content-width: self.width - 12px;
         Rectangle {

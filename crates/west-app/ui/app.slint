@@ -6,8 +6,8 @@ import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, DetailRow, DetailPage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, SegItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, DetailRow, DetailPage, AccountItem, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, SegItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -48,6 +48,16 @@ export component App inherits Window {
     callback srv-copy(string);
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
+    in property <[AccountItem]> acc-items;
+    in property <string> acc-active;
+    in-out property <string> acc-code;
+    in-out property <string> acc-url;
+    in-out property <string> acc-msg;
+    in-out property <string> acc-name;
+    callback acc-add(string);
+    callback acc-select(string);
+    callback acc-remove(string);
+    callback acc-ms();
     in property <[DetailRow]> det-mods;
     in property <[DetailRow]> det-worlds;
     in property <int> det-mod-count;
@@ -204,6 +214,8 @@ export component App inherits Window {
                 }
                 if root.page == 7 : Rectangle { SettingsPage { x: 0; y: 0; width: parent.width; height: parent.height;
                     groups: root.set-groups; tabs: root.set-tabs; tab <=> root.set-tab;
+                    accounts: root.acc-items; acc-code: root.acc-code; acc-url: root.acc-url; acc-msg: root.acc-msg; acc-name <=> root.acc-name;
+                    acc-add(n) => { root.acc-add(n); } acc-select(u) => { root.acc-select(u); } acc-remove(u) => { root.acc-remove(u); } acc-ms => { root.acc-ms(); } acc-open-url(u) => { root.open-url(u); }
                     tab-changed => { root.set-tab-changed(); } toggle(k) => { if k == "switch_classic" { root.switch-classic(); } else { root.set-toggle(k); } }
                     choose(k, v) => { root.set-choose(k, v); } step(k, d) => { root.set-step(k, d); }
                 } }

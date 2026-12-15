@@ -35,7 +35,7 @@ fn group(title: &str, rows: Vec<SetRow>) -> SetGroup {
 }
 
 pub fn tabs() -> Vec<SegItem> {
-    vec![seg("general", "Genel"), seg("game", "Oyun"), seg("perf", "Performans"), seg("about", "Hakkında")]
+    vec![seg("general", "Genel"), seg("accounts", "Hesaplar"), seg("game", "Oyun"), seg("perf", "Performans"), seg("about", "Hakkında")]
 }
 
 pub fn build(tab: &str, s: &Settings) -> Vec<SetGroup> {
