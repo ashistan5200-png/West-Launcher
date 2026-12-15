@@ -1,6 +1,7 @@
 //! Keşfet sayfası: Modrinth/CurseForge araması (tür, yükleyici, sıralama, sayfalama)
 
-use crate::{App, HitItem, SegItem};
+use slint::ComponentHandle as _;
+use crate::{App, HitItem, SegItem, Services};
 use slint::{ModelRc, VecModel};
 use west_core::content::{ContentHit, Kind, SearchQuery};
 
@@ -98,3 +99,26 @@ pub fn demo(app: &App) {
     ];
     show(app, &hits, 4821, None);
 }
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    app.set_br_kinds(ModelRc::new(VecModel::from(kinds())));
+    app.set_br_loaders(ModelRc::new(VecModel::from(loaders())));
+    app.set_br_sorts(ModelRc::new(VecModel::from(sorts())));
+    if let Some(h) = svc {
+        let (weak, h2) = (app.as_weak(), h.clone());
+        app.on_br_search(move || {
+            if let Some(a) = weak.upgrade() {
+                h2.browse(query(&a));
+            }
+        });
+        h.browse(query(app));
+    }
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}
+
+/// Kurulum için hedef paketi seçip Keşfet'i o paketin yükleyici/sürümüne göre süzer (Paket H doldurur)
+pub fn target_instance(_app: &App, _id: &str) {}
+
+/// Proje ayrıntı penceresini açar (Paket H doldurur)
+pub fn open_project(_app: &App, _id: &str) {}

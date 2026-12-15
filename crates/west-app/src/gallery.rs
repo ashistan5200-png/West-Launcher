@@ -1,6 +1,7 @@
 //! Galeri sayfası: ekran görüntüleri güne göre gruplanır
 
-use crate::{App, ShotGroup, ShotItem};
+use slint::ComponentHandle as _;
+use crate::{App, ShotGroup, ShotItem, Services};
 use chrono::{Local, NaiveDate};
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 use std::sync::Mutex;
@@ -110,7 +111,7 @@ pub fn open_folder() {
     let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
 }
 
-pub fn demo() -> Vec<Shot> {
+pub fn demo_shots() -> Vec<Shot> {
     (0..7)
         .map(|i| {
             let (w, h) = (320u32, 180u32);
@@ -128,4 +129,34 @@ pub fn demo() -> Vec<Shot> {
             Shot { path: format!("p{i}"), file: format!("2026-12-1{}_21.4{}.png", i % 9, i), meta: "Fabric 26.2 · 21:4".to_string() + &i.to_string() + " · 1.2 MB", day: if i < 4 { "Bugün".into() } else { "Dün".into() }, edited: i == 2, w, h, rgba }
         })
         .collect()
+}
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    let weak = app.as_weak();
+    app.on_gal_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_gal_refresh(move || refresh(weak.clone()));
+    app.on_gal_open_folder(open_folder);
+    if svc.is_some() {
+        refresh(app.as_weak());
+    }
+}
+
+pub fn demo(app: &App) {
+    *SHOTS.lock().unwrap() = demo_shots();
+    push(app);
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}
+
+/// `screenshot-thumb` ve `screenshot-taken` olayları
+pub fn on_event(_app: &App, _event: &str, _payload: serde_json::Value) {}
+
+/// Işık kutusu açıkken tuş; true = tüketildi
+pub fn key(_app: &App, _text: &str, _ctrl: bool, _shift: bool) -> bool {
+    false
 }

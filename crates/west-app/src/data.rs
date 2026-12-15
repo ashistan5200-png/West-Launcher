@@ -1,9 +1,12 @@
 //! Arayüz için veri hazırlama: paket listesi, süzme, sıralama ve biçimlendirme (klasik launcher'daki Library.tsx ile aynı kurallar).
 
-use crate::{ChipItem, InstanceItem};
+use slint::ComponentHandle as _;
+use crate::{App, ChipItem, InstanceItem, Services};
 use chrono::{DateTime, Utc};
 use slint::Color;
-use west_core::instance::{Instance, LoaderKind};
+use slint::{ModelRc, VecModel};
+use west_core::instance::{Instance, InstanceManager, LoaderKind};
+use west_core::paths::Paths;
 
 #[derive(Clone)]
 pub struct Entry {
@@ -197,3 +200,47 @@ pub fn library(all: &[Entry], running: &[String], query: &str, filter: &str, sor
     let total: u64 = all.iter().map(|i| i.secs).sum();
     Library { items, filters, eyebrow: format!("{n_all} instance · toplam {}", duration(total)) }
 }
+
+thread_local! {
+    static ALL: std::cell::RefCell<Vec<Entry>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub fn refresh_library(app: &App) {
+    ALL.with(|all| {
+        let lib = library(&all.borrow(), &crate::host::running_ids(), app.get_lib_query().as_str(), app.get_lib_filter().as_str(), app.get_lib_sort());
+        app.set_lib_items(ModelRc::new(VecModel::from(lib.items)));
+        app.set_lib_filters(ModelRc::new(VecModel::from(lib.filters)));
+        app.set_lib_eyebrow(lib.eyebrow.into());
+    });
+}
+
+/// Diskten paketleri yeniden okur (oluşturma/aktarma/geri yükleme sonrası)
+pub fn reload(app: &App) {
+    let paths = Paths::new(Paths::default_root());
+    let entries = from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
+    ALL.with(|a| *a.borrow_mut() = entries.clone());
+    let home = library(&entries, &crate::host::running_ids(), "", "all", 0);
+    app.set_instances(ModelRc::new(VecModel::from(home.items)));
+    refresh_library(app);
+}
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    let paths = Paths::new(Paths::default_root());
+    let mut entries = from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
+    if entries.is_empty() && svc.is_none() {
+        entries = demo();
+    }
+    ALL.with(|a| *a.borrow_mut() = entries.clone());
+    // Ana sayfa: en son oynanan
+    let home = library(&entries, &crate::host::running_ids(), "", "all", 0);
+    app.set_instances(ModelRc::new(VecModel::from(home.items)));
+    refresh_library(app);
+    let weak = app.as_weak();
+    app.on_lib_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            refresh_library(&a);
+        }
+    });
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}

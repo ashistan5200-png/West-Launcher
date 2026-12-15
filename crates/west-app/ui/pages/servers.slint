@@ -1,0 +1,85 @@
+import { Ufuk } from "../theme.slint";
+import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
+import { ServerItem, SegItem } from "../structs.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component ServersPage inherits VerticalLayout {
+    callback modal(int);
+    in property <[ServerItem]> servers;
+    in property <[SegItem]> regions;
+    in-out property <string> query;
+    in-out property <string> region: "all";
+    in property <bool> loading: false;
+    callback changed();
+    callback refresh();
+    callback join(string);
+    callback copy(string);
+    spacing: 18px;
+    PageHead {
+        title: "Sunucular";
+        sub: "Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.";
+        SmallBtn { text: "⟳  Yenile"; clicked => { root.refresh(); } }
+        SmallBtn { text: "＋  Adresle bağlan"; primary: true; clicked => { root.modal(4); } }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        SearchBox { width: 320px; placeholder: "Sunucu, adres ya da tür ara"; text <=> root.query; edited => { root.changed(); } }
+        SegBar { items: root.regions; value <=> root.region; changed => { root.changed(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        Rectangle {
+            x: 0; y: 0;
+            property <length> gap: 14px;
+            property <int> cols: max(1, floor((self.width + gap) / (290px + gap)));
+            property <length> cw: (self.width - (cols - 1) * gap) / cols;
+            height: ceil(root.servers.length / cols) * (206px + gap);
+            for s[i] in root.servers : Rectangle {
+                x: mod(i, parent.cols) * (parent.cw + parent.gap);
+                y: floor(i / parent.cols) * (206px + parent.gap);
+                width: parent.cw; height: 206px; border-radius: 22px;
+                background: ca.has-hover ? #19163aeb : #19163aa8;
+                border-width: 1px; border-color: ca.has-hover ? #ffffff33 : #ffffff17;
+                opacity: s.state == 2 ? 0.65 : 1.0;
+                animate background { duration: Ufuk.quick; }
+                ca := TouchArea { }
+                // üst: simge, ad, adres, TR rozeti
+                Rectangle {
+                    x: 18px; y: 18px; width: 48px; height: 48px; border-radius: 14px; background: #ffffff12;
+                    Text { text: s.letter; color: Ufuk.muted; font-family: Ufuk.display; font-size: 20px; font-weight: 800; }
+                }
+                Text { x: 78px; y: 22px; width: parent.width - 78px - 60px; text: s.name; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 700; overflow: elide; }
+                Text { x: 78px; y: 44px; width: parent.width - 78px - 18px; text: s.address; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+                if s.flag : Rectangle {
+                    x: parent.width - 18px - 30px; y: 22px; width: 30px; height: 22px; border-radius: 11px; background: #ff8a4c2e;
+                    Text { text: "TR"; color: Ufuk.accent; font-size: 10.5px; font-weight: 800; }
+                }
+                Text { x: 18px; y: 78px; width: parent.width - 36px; height: 38px; text: s.desc; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; overflow: elide; }
+                // meta
+                if s.state == 1 : HorizontalLayout {
+                    x: 18px; y: 118px; height: 18px; spacing: 14px; alignment: start;
+                    Text { text: "👥 " + s.online; color: Ufuk.muted; font-size: 12.5px; }
+                    Text { text: "◉ " + s.ping; color: s.tone == 0 ? Ufuk.success : s.tone == 1 ? Ufuk.warn : Ufuk.danger; font-size: 12.5px; }
+                    Text { text: s.version; color: Ufuk.muted; font-size: 12.5px; }
+                }
+                if s.state == 0 : Text { x: 18px; y: 118px; text: "Yoklanıyor…"; color: Ufuk.faint; font-size: 12.5px; }
+                if s.state == 2 : Text { x: 18px; y: 118px; text: "Ulaşılamıyor"; color: Ufuk.danger; font-size: 12.5px; }
+                // eylemler
+                Rectangle {
+                    x: 18px; y: 206px - 18px - 40px; width: parent.width - 36px - 48px; height: 40px; border-radius: 20px;
+                    background: ja.has-hover ? Ufuk.accent : #ff8a4c29; border-width: 1px; border-color: #ff8a4c66;
+                    animate background { duration: Ufuk.quick; }
+                    Text { text: "▶  Hazırla ve oyna"; color: ja.has-hover ? Ufuk.on-accent : Ufuk.accent; font-size: 13px; font-weight: 700; }
+                    ja := TouchArea { mouse-cursor: pointer; clicked => { root.join(s.address); } }
+                }
+                Rectangle {
+                    x: parent.width - 18px - 40px; y: 206px - 18px - 40px; width: 40px; height: 40px; border-radius: 20px;
+                    background: cp.has-hover ? #ffffff26 : #ffffff12;
+                    Text { text: "⧉"; color: Ufuk.text; font-size: 15px; }
+                    cp := TouchArea { mouse-cursor: pointer; clicked => { root.copy(s.address); } }
+                }
+            }
+        }
+    }
+}

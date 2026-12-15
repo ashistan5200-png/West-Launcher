@@ -1,0 +1,8 @@
+// Sahip paket: C. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+export global SkinEditState {
+    in-out property <bool> open;
+}
+
+export component SkinEditorOverlay inherits Rectangle {
+    if SkinEditState.open : Rectangle { }
+}

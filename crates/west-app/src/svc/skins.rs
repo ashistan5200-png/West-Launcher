@@ -1,0 +1,57 @@
+//! Services (skins)
+
+use super::Services;
+use crate::App;
+use slint::Weak;
+
+impl Services {
+    pub fn load_skins(&self, ui: Weak<App>) {
+        let state = self.state;
+        std::thread::spawn(move || {
+            let list: Vec<crate::skins::Skin> = west_core::commands::skins::list_skins(state)
+                .into_iter()
+                .filter_map(|s| {
+                    Some(crate::skins::Skin { id: s.entry.id, name: s.entry.name, slim: s.entry.slim, favorite: s.entry.favorite, used: s.entry.last_used.is_some(), png: crate::skins::decode(&s.data_url)? })
+                })
+                .collect();
+            let _ = ui.upgrade_in_event_loop(move |a| {
+                *crate::skins::SKINS.lock().unwrap() = list;
+                crate::skins::push(&a);
+            });
+        });
+    }
+
+    pub fn update_skin(&self, id: String, slim: Option<bool>, favorite: Option<bool>) {
+        let _ = west_core::commands::skins::update_skin(self.state, id, None, slim, favorite);
+    }
+
+    pub fn delete_skin(&self, id: String) {
+        let _ = west_core::commands::skins::delete_skin(self.state, id);
+    }
+
+    pub fn import_skin(&self, ui: Weak<App>, path: String) {
+        let state = self.state;
+        let me = self.clone();
+        std::thread::spawn(move || {
+            if west_core::commands::skins::import_skin_file(state, path).is_ok() {
+                me.load_skins(ui);
+            }
+        });
+    }
+
+    pub fn apply_skin(&self, ui: Weak<App>, skin_id: String) {
+        let state = self.state;
+        self.rt.spawn(async move {
+            let store = west_core::accounts::AccountStore::load(&state.paths.accounts_file());
+            let acc = store.views().into_iter().find(|v| v.active);
+            let msg = match acc {
+                None => "Skin uygulamak için etkin bir hesap gerekir.".to_string(),
+                Some(v) => match west_core::commands::accounts::apply_skin(state, skin_id, v.uuid).await {
+                    Ok(_) => format!("{} hesabına uygulandı.", v.username),
+                    Err(e) => e.to_string(),
+                },
+            };
+            let _ = ui.upgrade_in_event_loop(move |a| a.set_skin_apply_msg(msg.into()));
+        });
+    }
+}

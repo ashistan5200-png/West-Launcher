@@ -1,4 +1,6 @@
 import { Ufuk } from "theme.slint";
+import { Icon } from "widgets/icon.slint";
+import { SegItem } from "structs.slint";
 
 // Buzlu cam yüzey (gökyüzünü hafifçe gösterir)
 export component Glass inherits Rectangle {
@@ -42,7 +44,7 @@ export component Pill inherits Rectangle {
 
 export component NavItem inherits Rectangle {
     in property <string> label;
-    in property <string> glyph;
+    in property <string> icon;
     in property <bool> active: false;
     callback clicked();
     height: 38px;
@@ -53,7 +55,7 @@ export component NavItem inherits Rectangle {
     animate background { duration: Ufuk.quick; }
     HorizontalLayout {
         padding-left: 14px; padding-right: 14px; spacing: 10px; alignment: start;
-        Text { text: root.glyph; color: active ? Ufuk.accent : Ufuk.muted; font-size: 15px; vertical-alignment: center; }
+        Rectangle { width: 18px; Icon { x: 0; y: (parent.height - 18px) / 2; width: 18px; height: 18px; name: root.icon; tint: active ? Ufuk.accent : Ufuk.muted; } }
         Text { text: root.label; color: active ? Ufuk.text : Ufuk.muted; font-size: 14px; font-weight: active ? 700 : 500; vertical-alignment: center; }
     }
     ta := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
@@ -101,7 +103,7 @@ export component SearchBox inherits Rectangle {
     animate border-color { duration: Ufuk.quick; }
     HorizontalLayout {
         padding-left: 16px; padding-right: 16px; spacing: 10px;
-        Text { text: "⌕"; color: ti.has-focus ? Ufuk.accent : Ufuk.faint; font-size: 17px; vertical-alignment: center; }
+        Rectangle { width: 18px; Icon { x: 0; y: (parent.height - 18px) / 2; width: 18px; height: 18px; name: "search"; tint: ti.has-focus ? Ufuk.accent : Ufuk.faint; } }
         Rectangle {
             ti := TextInput {
                 x: 0; width: parent.width;
@@ -117,8 +119,8 @@ export component SearchBox inherits Rectangle {
 // Küçük segment (kutucuk / liste)
 export component Seg2 inherits Rectangle {
     in-out property <int> value: 0;
-    in property <string> a: "▦";
-    in property <string> b: "☰";
+    in property <string> a: "grid";
+    in property <string> b: "list";
     callback changed(int);
     height: 36px; width: 72px; border-radius: 18px;
     background: #08081a66; border-width: 1px; border-color: Ufuk.line;
@@ -126,12 +128,12 @@ export component Seg2 inherits Rectangle {
         padding: 3px; spacing: 2px;
         Rectangle {
             border-radius: 15px; background: root.value == 0 ? Ufuk.accent : transparent;
-            Text { text: root.a; color: root.value == 0 ? Ufuk.on-accent : Ufuk.muted; font-size: 14px; }
+            Icon { x: (parent.width - 16px) / 2; y: (parent.height - 16px) / 2; width: 16px; height: 16px; name: root.a; tint: root.value == 0 ? Ufuk.on-accent : Ufuk.muted; }
             TouchArea { clicked => { root.value = 0; root.changed(0); } mouse-cursor: pointer; }
         }
         Rectangle {
             border-radius: 15px; background: root.value == 1 ? Ufuk.accent : transparent;
-            Text { text: root.b; color: root.value == 1 ? Ufuk.on-accent : Ufuk.muted; font-size: 14px; }
+            Icon { x: (parent.width - 16px) / 2; y: (parent.height - 16px) / 2; width: 16px; height: 16px; name: root.b; tint: root.value == 1 ? Ufuk.on-accent : Ufuk.muted; }
             TouchArea { clicked => { root.value = 1; root.changed(1); } mouse-cursor: pointer; }
         }
     }
@@ -147,7 +149,7 @@ export component RoundPlay inherits Rectangle {
     background: stop ? Ufuk.danger : lit ? Ufuk.accent : #ffffff1a;
     border-width: lit ? 0px : 1px; border-color: Ufuk.line;
     animate background { duration: Ufuk.quick; }
-    Text { text: stop ? "■" : "▶"; color: stop ? white : lit ? Ufuk.on-accent : Ufuk.text; font-size: 15px; }
+    Icon { x: (parent.width - 16px) / 2 + (stop ? 0px : 1px); y: (parent.height - 16px) / 2; width: 16px; height: 16px; name: stop ? "square" : "play"; tint: stop ? white : lit ? Ufuk.on-accent : Ufuk.text; }
     ta := TouchArea { clicked => { root.clicked(); } mouse-cursor: pointer; }
 }
 
@@ -166,8 +168,6 @@ export component Cover inherits Rectangle {
     Rectangle { y: parent.height * 0.74; height: parent.height * 0.3; background: #0a0924cc; }
     @children
 }
-
-export struct SegItem { key: string, label: string, count: int }
 
 export component PageHead inherits HorizontalLayout {
     in property <string> eyebrow;

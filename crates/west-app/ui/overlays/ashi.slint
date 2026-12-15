@@ -1,0 +1,12 @@
+// Sahip paket: D. P0 iskeleti.
+export global AshiState {
+    in-out property <bool> open;
+}
+
+export component AshiLayer inherits Rectangle {
+    if AshiState.open : Rectangle { }
+}
+
+export component AshiSolverOverlay inherits Rectangle {
+    if AshiState.open : Rectangle { }
+}

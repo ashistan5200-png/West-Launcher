@@ -1,0 +1,8 @@
+// Sahip paket: H. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+export global ProjectState {
+    in-out property <bool> open;
+}
+
+export component ProjectOverlay inherits Rectangle {
+    if ProjectState.open : Rectangle { }
+}

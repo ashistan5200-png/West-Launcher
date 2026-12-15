@@ -1,0 +1,8 @@
+// Sahip paket: F. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+export global LightboxState {
+    in-out property <bool> open;
+}
+
+export component LightboxOverlay inherits Rectangle {
+    if LightboxState.open : Rectangle { }
+}

@@ -1,0 +1,8 @@
+// Sahip paket: A. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+export global InviteState {
+    in-out property <bool> open;
+}
+
+export component InviteOverlay inherits Rectangle {
+    if InviteState.open : Rectangle { }
+}

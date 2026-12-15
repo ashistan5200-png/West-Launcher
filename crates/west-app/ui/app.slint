@@ -5,9 +5,53 @@ import "fonts/plus-jakarta-sans-800.ttf";
 import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
-import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, DetailRow, DetailPage, AccountItem, ListRow, ModalHost, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem }
+import { Glass, Pill, NavItem } from "widgets.slint";
+import { Icon } from "widgets/icon.slint";
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast } from "structs.slint";
+import { ServersPage } from "pages/servers.slint";
+import { NewsPage } from "pages/news.slint";
+import { SkinsPage } from "pages/skins.slint";
+import { GalleryPage } from "pages/gallery.slint";
+import { SettingsPage, SettingsState } from "pages/settings.slint";
+import { BrowsePage } from "pages/browse.slint";
+import { HomePage, HomeState } from "pages/home.slint";
+import { LibraryPage } from "pages/library.slint";
+import { DetailPage } from "pages/detail.slint";
+import { DetailState } from "pages/detail/state.slint";
+import { ModalHost } from "pages/modals.slint";
+import { InviteState, InviteOverlay } from "overlays/invite.slint";
+import { UpdateState, UpdateOverlay } from "overlays/update.slint";
+import { Viewer3DState, Viewer3D } from "widgets/viewer3d.slint";
+import { SkinEditState, SkinEditorOverlay } from "overlays/skin_editor.slint";
+import { AshiState, AshiLayer, AshiSolverOverlay } from "overlays/ashi.slint";
+import { PhotoState, PhotoOverlay } from "overlays/photo.slint";
+import { LightboxState, LightboxOverlay } from "overlays/lightbox.slint";
+import { InstDlgState, InstanceDialogs } from "overlays/instance_dialogs.slint";
+import { ProjectState, ProjectOverlay } from "overlays/project.slint";
+import { PickerState, InstallPickerOverlay } from "overlays/install_picker.slint";
+import { WizardState, WizardOverlay } from "overlays/wizard.slint";
+import { TourState, TourOverlay } from "overlays/tour.slint";
+import { PaletteState, PaletteOverlay } from "overlays/palette.slint";
+import { ConfirmState, ConfirmOverlay } from "overlays/confirm.slint";
+import { ToastState, ToastLayer } from "overlays/toast.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast }
+export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, PhotoState, LightboxState, InstDlgState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState }
+
+// Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
+// logo satırı 30px + 14px boşluk, öğeler 38px yüksekliğinde ve 6px aralıklı. Ayarlar altta olduğundan pencere yüksekliğine bağlıdır.
+export global MainState {
+    in-out property <int> page;
+    in-out property <string> title-suffix;
+    in-out property <length> window-height: 800px;
+    out property <length> nav-top: 14px + 16px + 30px + 14px + 6px;
+    out property <length> nav-pitch: 44px;
+    out property <length> nav-height: 38px;
+    out property <length> sidebar-width: 236px;
+    pure public function sidebar-y-of(i: int) -> length {
+        return i >= 7 ? window-height - 14px - 16px - 14px - 6px - nav-height : nav-top + i * nav-pitch;
+    }
+    callback refocus();
+}
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -22,7 +66,8 @@ component Sky inherits Rectangle {
 }
 
 export component App inherits Window {
-    title: "West Client";
+    title: "West Client" + MainState.title-suffix;
+    icon: @image-url("assets/icon.png");
     min-width: 1000px; min-height: 640px;
     preferred-width: 1280px; preferred-height: 800px;
     background: Ufuk.bg;
@@ -152,113 +197,136 @@ export component App inherits Window {
     callback play(string);
     callback switch-classic();
     callback check-update();
+    public function refocus() { fs.focus(); }
+    init => { fs.focus(); MainState.page = root.page; MainState.window-height = root.height; }
+    changed page => { MainState.page = root.page; fs.focus(); }
+    changed height => { MainState.window-height = root.height; }
 
-    Sky { width: 100%; height: 100%; }
-    Rectangle { background: @radial-gradient(circle, transparent 55%, #06051659 100%); }
-
-    HorizontalLayout {
-        padding: 14px; spacing: 14px;
-
-        Glass {
-            width: 236px;
-            VerticalLayout {
-                padding: 16px; spacing: 6px;
-                HorizontalLayout {
-                    spacing: 10px; padding-bottom: 14px;
-                    Rectangle {
-                        width: 30px; height: 30px; border-radius: 10px; background: Ufuk.accent;
-                        Text { text: "◐"; color: Ufuk.on-accent; font-size: 18px; font-weight: 800; }
-                    }
-                    Text { text: "West Client"; color: Ufuk.text; font-size: 17px; font-weight: 800; vertical-alignment: center; }
-                }
-                NavItem { label: "Ana sayfa"; glyph: "⌂"; active: root.page == 0; clicked => { root.page = 0; } }
-                NavItem { label: "Kütüphane"; glyph: "▤"; active: root.page == 1; clicked => { root.page = 1; } }
-                NavItem { label: "Keşfet"; glyph: "◎"; active: root.page == 2; clicked => { root.page = 2; } }
-                NavItem { label: "Sunucular"; glyph: "▦"; active: root.page == 3; clicked => { root.page = 3; } }
-                NavItem { label: "Skinler"; glyph: "☺"; active: root.page == 4; clicked => { root.page = 4; } }
-                NavItem { label: "Galeri"; glyph: "▣"; active: root.page == 5; clicked => { root.page = 5; } }
-                NavItem { label: "Haberler"; glyph: "≡"; active: root.page == 6; clicked => { root.page = 6; } }
-                Rectangle { vertical-stretch: 1; }
-                NavItem { label: "Ayarlar"; glyph: "⚙"; active: root.page == 7; clicked => { root.page = 7; } }
-                Text { text: "Slint ile yapıldı"; color: Ufuk.faint; font-size: 8px; horizontal-alignment: center; opacity: 0.7; }
-            }
-        }
-
-        Rectangle {
-            horizontal-stretch: 1;
-            VerticalLayout {
-                padding-top: 6px;
-                if root.page == 0 : HomePage {
-                    greeting: root.greeting; eyebrow: root.home-eyebrow; instances: root.instances;
-                    worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top;
-                    play(id) => { root.play(id); } go(p) => { root.page = p; } modal(m) => { root.modal-open(m); }
-                }
-                if root.page == 8 : Rectangle { DetailPage {
-                    x: 0; y: 0; width: parent.width; height: parent.height;
-                    inst: root.det-inst; mods: root.det-mods; worlds: root.det-worlds; mod-count: root.det-mod-count; world-count: root.det-world-count; res-count: root.det-res-count;
-                    tab <=> root.det-tab; back => { root.page = 1; } play(id) => { root.play(id); }
-                    open-folder => { root.det-open-folder(); } toggle-mod(k) => { root.det-toggle(k); }
-                } }
-                if root.page == 1 : LibraryPage {
-                    instances: root.lib-items; filters: root.lib-filters; eyebrow: root.lib-eyebrow;
-                    query <=> root.lib-query; filter <=> root.lib-filter; sort <=> root.lib-sort; view <=> root.lib-view;
-                    changed => { root.lib-changed(); }
-                    play(id) => { root.play(id); } open(id) => { root.open-instance(id); } modal(m) => { root.modal-open(m); }
-                }
-                if root.page == 3 : ServersPage {
-                    servers: root.servers; regions: root.srv-regions; query <=> root.srv-query; region <=> root.srv-region;
-                    changed => { root.srv-changed(); } refresh => { root.srv-refresh(); } join(a) => { root.srv-join(a); } modal(m) => { root.modal-open(m); } copy(a) => { root.srv-copy(a); }
-                }
-                if root.page == 6 : NewsPage { news: root.news; mods: root.mods; filters: root.news-filters; tab <=> root.news-tab; filter <=> root.news-filter; changed => { root.news-changed(); } }
-                if root.page == 2 : Rectangle { BrowsePage {
-                    x: 0; y: 0; width: parent.width; height: parent.height;
-                    hits: root.br-hits; kinds: root.br-kinds; loaders: root.br-loaders; sorts: root.br-sorts;
-                    total: root.br-total; pages: root.br-pages; loading: root.br-loading; error: root.br-error;
-                    kind <=> root.br-kind; loader <=> root.br-loader; sort <=> root.br-sort; query <=> root.br-query; version <=> root.br-version; page <=> root.br-page;
-                    search => { root.br-search(); } open-url(u) => { root.open-url(u); }
-                } }
-                if root.page == 4 : Rectangle { SkinsPage { x: 0; y: 0; width: parent.width; height: parent.height;
-                    items: root.skin-items; filters: root.skin-filters; sub: root.skin-sub; preview: root.skin-preview; has: root.skin-has;
-                    name: root.skin-name; slim: root.skin-slim; fav: root.skin-fav;
-                    selected <=> root.skin-selected; query <=> root.skin-query; filter <=> root.skin-filter; back <=> root.skin-back;
-                    changed => { root.skin-changed(); } select(id) => { root.skin-select(id); }
-                    toggle-fav => { root.skin-toggle-fav(); } upload => { root.skin-upload(); } apply => { root.skin-apply(); } account: root.acc-active; apply-msg: root.skin-apply-msg; set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); }
-                } }
-                if root.page == 5 : GalleryPage {
-                    groups: root.gal-groups; total: root.gal-total; all: root.gal-all;
-                    query <=> root.gal-query; list-mode <=> root.gal-list;
-                    changed => { root.gal-changed(); } refresh => { root.gal-refresh(); } open-folder => { root.gal-open-folder(); }
-                }
-                if root.page == 7 : Rectangle { SettingsPage { x: 0; y: 0; width: parent.width; height: parent.height;
-                    groups: root.set-groups; tabs: root.set-tabs; tab <=> root.set-tab;
-                    accounts: root.acc-items; acc-code: root.acc-code; acc-url: root.acc-url; acc-msg: root.acc-msg; acc-name <=> root.acc-name;
-                    acc-add(n) => { root.acc-add(n); } acc-select(u) => { root.acc-select(u); } acc-remove(u) => { root.acc-remove(u); } acc-ms => { root.acc-ms(); } acc-open-url(u) => { root.open-url(u); }
-                    tab-changed => { root.set-tab-changed(); } toggle(k) => { if k == "switch_classic" { root.switch-classic(); } else if k == "check_update" { root.check-update(); } else { root.set-toggle(k); } }
-                    choose(k, v) => { root.set-choose(k, v); } step(k, d) => { root.set-step(k, d); }
-                } }
-            }
-        }
-    }
-
-    ModalHost {
+    fs := FocusScope {
         x: 0; y: 0; width: parent.width; height: parent.height;
-        modal: root.modal; rows: root.modal-rows; msg: root.modal-msg; busy: root.modal-busy;
-        new-name <=> root.new-name; new-version <=> root.new-version; new-loader <=> root.new-loader;
-        close => { root.modal = 0; } create => { root.modal-create(); }
-        row-act(k) => { root.modal-row-act(k); } row-del(k) => { root.modal-row-del(k); } empty-all => { root.modal-empty(); } pick-file => { root.modal-pick(); }
-    }
-    if root.busy || root.status != "" : Glass {
-        x: parent.width - 360px - 20px; y: parent.height - 84px - 20px; width: 360px; height: 84px;
-        VerticalLayout {
-            padding: 16px; spacing: 10px; alignment: center;
-            Text { text: root.status; color: Ufuk.text; font-size: 13px; font-weight: 600; overflow: elide; }
+        key-pressed(e) => {
+            if PaletteState.key(e.text, e.modifiers.control || e.modifiers.meta, e.modifiers.shift) { return accept; }
+            return reject;
+        }
+        Sky { width: 100%; height: 100%; }
+        Rectangle { background: @radial-gradient(circle, transparent 55%, #06051659 100%); }
+
+        HorizontalLayout {
+            padding: 14px; spacing: 14px;
+
+            Glass {
+                width: 236px;
+                VerticalLayout {
+                    padding: 16px; spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 10px; padding-bottom: 14px;
+                        Image { width: 30px; height: 30px; source: @image-url("icons/logo.svg"); image-fit: contain; }
+                        Text { text: "West Client"; color: Ufuk.text; font-size: 17px; font-weight: 800; vertical-alignment: center; }
+                    }
+                    NavItem { label: @tr("Ana sayfa"); icon: "home"; active: root.page == 0; clicked => { root.page = 0; } }
+                    NavItem { label: @tr("Kütüphane"); icon: "library"; active: root.page == 1; clicked => { root.page = 1; } }
+                    NavItem { label: @tr("Keşfet"); icon: "compass"; active: root.page == 2; clicked => { root.page = 2; } }
+                    NavItem { label: @tr("Sunucular"); icon: "server"; active: root.page == 3; clicked => { root.page = 3; } }
+                    NavItem { label: @tr("Skinler"); icon: "user"; active: root.page == 4; clicked => { root.page = 4; } }
+                    NavItem { label: @tr("Galeri"); icon: "image"; active: root.page == 5; clicked => { root.page = 5; } }
+                    NavItem { label: @tr("Haberler"); icon: "newspaper"; active: root.page == 6; clicked => { root.page = 6; } }
+                    Rectangle { vertical-stretch: 1; }
+                    NavItem { label: @tr("Ayarlar"); icon: "settings"; active: root.page == 7; clicked => { root.page = 7; } }
+                    Text { text: "Slint ile yapıldı"; color: Ufuk.faint; font-size: 8px; horizontal-alignment: center; opacity: 0.7; }
+                }
+            }
+
             Rectangle {
-                height: 6px; border-radius: 3px; background: #ffffff1a;
-                Rectangle {
-                    x: 0; width: parent.width * clamp(root.progress, 0.0, 1.0); height: parent.height; border-radius: 3px; background: Ufuk.accent;
-                    animate width { duration: 160ms; }
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    padding-top: 6px;
+                    if root.page == 0 : HomePage {
+                        greeting: root.greeting; eyebrow: root.home-eyebrow; instances: root.instances;
+                        worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top;
+                        play(id) => { root.play(id); } go(p) => { root.page = p; } modal(m) => { root.modal-open(m); }
+                    }
+                    if root.page == 8 : Rectangle { DetailPage {
+                        x: 0; y: 0; width: parent.width; height: parent.height;
+                        inst: root.det-inst; mods: root.det-mods; worlds: root.det-worlds; mod-count: root.det-mod-count; world-count: root.det-world-count; res-count: root.det-res-count;
+                        tab <=> root.det-tab; back => { root.page = 1; } play(id) => { root.play(id); }
+                        open-folder => { root.det-open-folder(); } toggle-mod(k) => { root.det-toggle(k); }
+                    } }
+                    if root.page == 1 : LibraryPage {
+                        instances: root.lib-items; filters: root.lib-filters; eyebrow: root.lib-eyebrow;
+                        query <=> root.lib-query; filter <=> root.lib-filter; sort <=> root.lib-sort; view <=> root.lib-view;
+                        changed => { root.lib-changed(); }
+                        play(id) => { root.play(id); } open(id) => { root.open-instance(id); } modal(m) => { root.modal-open(m); }
+                    }
+                    if root.page == 3 : ServersPage {
+                        servers: root.servers; regions: root.srv-regions; query <=> root.srv-query; region <=> root.srv-region;
+                        changed => { root.srv-changed(); } refresh => { root.srv-refresh(); } join(a) => { root.srv-join(a); } modal(m) => { root.modal-open(m); } copy(a) => { root.srv-copy(a); }
+                    }
+                    if root.page == 6 : NewsPage { news: root.news; mods: root.mods; filters: root.news-filters; tab <=> root.news-tab; filter <=> root.news-filter; changed => { root.news-changed(); } }
+                    if root.page == 2 : Rectangle { BrowsePage {
+                        x: 0; y: 0; width: parent.width; height: parent.height;
+                        hits: root.br-hits; kinds: root.br-kinds; loaders: root.br-loaders; sorts: root.br-sorts;
+                        total: root.br-total; pages: root.br-pages; loading: root.br-loading; error: root.br-error;
+                        kind <=> root.br-kind; loader <=> root.br-loader; sort <=> root.br-sort; query <=> root.br-query; version <=> root.br-version; page <=> root.br-page;
+                        search => { root.br-search(); } open-url(u) => { root.open-url(u); }
+                    } }
+                    if root.page == 4 : Rectangle { SkinsPage { x: 0; y: 0; width: parent.width; height: parent.height;
+                        items: root.skin-items; filters: root.skin-filters; sub: root.skin-sub; preview: root.skin-preview; has: root.skin-has;
+                        name: root.skin-name; slim: root.skin-slim; fav: root.skin-fav;
+                        selected <=> root.skin-selected; query <=> root.skin-query; filter <=> root.skin-filter; back <=> root.skin-back;
+                        changed => { root.skin-changed(); } select(id) => { root.skin-select(id); }
+                        toggle-fav => { root.skin-toggle-fav(); } upload => { root.skin-upload(); } apply => { root.skin-apply(); } account: root.acc-active; apply-msg: root.skin-apply-msg; set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); }
+                    } }
+                    if root.page == 5 : GalleryPage {
+                        groups: root.gal-groups; total: root.gal-total; all: root.gal-all;
+                        query <=> root.gal-query; list-mode <=> root.gal-list;
+                        changed => { root.gal-changed(); } refresh => { root.gal-refresh(); } open-folder => { root.gal-open-folder(); }
+                    }
+                    if root.page == 7 : Rectangle { SettingsPage { x: 0; y: 0; width: parent.width; height: parent.height;
+                        groups: root.set-groups; tabs: root.set-tabs; tab <=> root.set-tab;
+                        accounts: root.acc-items; acc-code: root.acc-code; acc-url: root.acc-url; acc-msg: root.acc-msg; acc-name <=> root.acc-name;
+                        acc-add(n) => { root.acc-add(n); } acc-select(u) => { root.acc-select(u); } acc-remove(u) => { root.acc-remove(u); } acc-ms => { root.acc-ms(); } acc-open-url(u) => { root.open-url(u); }
+                        tab-changed => { root.set-tab-changed(); } toggle(k) => { if k == "switch_classic" { root.switch-classic(); } else if k == "check_update" { root.check-update(); } else { root.set-toggle(k); } }
+                        choose(k, v) => { root.set-choose(k, v); } step(k, d) => { root.set-step(k, d); }
+                    } }
                 }
             }
         }
+        ModalHost {
+            x: 0; y: 0; width: parent.width; height: parent.height;
+            modal: root.modal; rows: root.modal-rows; msg: root.modal-msg; busy: root.modal-busy;
+            new-name <=> root.new-name; new-version <=> root.new-version; new-loader <=> root.new-loader;
+            close => { root.modal = 0; } create => { root.modal-create(); }
+            row-act(k) => { root.modal-row-act(k); } row-del(k) => { root.modal-row-del(k); } empty-all => { root.modal-empty(); } pick-file => { root.modal-pick(); }
+        }
+        if root.busy || root.status != "" : Glass {
+            x: parent.width - 360px - 20px; y: parent.height - 84px - 20px; width: 360px; height: 84px;
+            VerticalLayout {
+                padding: 16px; spacing: 10px; alignment: center;
+                Text { text: root.status; color: Ufuk.text; font-size: 13px; font-weight: 600; overflow: elide; }
+                Rectangle {
+                    height: 6px; border-radius: 3px; background: #ffffff1a;
+                    Rectangle {
+                        x: 0; width: parent.width * clamp(root.progress, 0.0, 1.0); height: parent.height; border-radius: 3px; background: Ufuk.accent;
+                        animate width { duration: 160ms; }
+                    }
+                }
+            }
+        }
+
+        InstanceDialogs { x: 0; y: 0; width: parent.width; height: parent.height; }
+        InstallPickerOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        ProjectOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        InviteOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        UpdateOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        LightboxOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        SkinEditorOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        PhotoOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        AshiSolverOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        WizardOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        TourOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        PaletteOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        ConfirmOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
+        AshiLayer { x: 0; y: 0; width: parent.width; height: parent.height; }
+        ToastLayer { x: 0; y: 0; width: parent.width; height: parent.height; }
     }
 }

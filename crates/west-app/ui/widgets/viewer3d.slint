@@ -1,0 +1,9 @@
+// Sahip paket: C. P0 iskeleti.
+export global Viewer3DState {
+    in-out property <bool> open;
+}
+
+export component Viewer3D inherits Rectangle {
+    in property <image> frame;
+    if Viewer3DState.open : Rectangle { }
+}

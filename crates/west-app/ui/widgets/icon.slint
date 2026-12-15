@@ -1,0 +1,81 @@
+// Lucide simgeleri (ISC, bkz. ../icons/LICENSE). Kullanım: Icon { name: "play"; tint: Ufuk.text; width: 16px; height: 16px; }
+// Yeni simge eklemek için ui/icons/ altına svg koy ve aşağıdaki zincire bir satır ekle.
+export component Icon inherits Image {
+    in property <string> name;
+    in property <color> tint: white;
+    image-fit: contain;
+    colorize: tint;
+    source: name == "home" ? @image-url("../icons/home.svg") :
+        name == "library" ? @image-url("../icons/library.svg") :
+        name == "compass" ? @image-url("../icons/compass.svg") :
+        name == "server" ? @image-url("../icons/server.svg") :
+        name == "user" ? @image-url("../icons/user.svg") :
+        name == "image" ? @image-url("../icons/image.svg") :
+        name == "newspaper" ? @image-url("../icons/newspaper.svg") :
+        name == "settings" ? @image-url("../icons/settings.svg") :
+        name == "play" ? @image-url("../icons/play.svg") :
+        name == "square" ? @image-url("../icons/square.svg") :
+        name == "search" ? @image-url("../icons/search.svg") :
+        name == "folder" ? @image-url("../icons/folder.svg") :
+        name == "trash" ? @image-url("../icons/trash.svg") :
+        name == "copy" ? @image-url("../icons/copy.svg") :
+        name == "share" ? @image-url("../icons/share.svg") :
+        name == "download" ? @image-url("../icons/download.svg") :
+        name == "upload" ? @image-url("../icons/upload.svg") :
+        name == "edit" ? @image-url("../icons/edit.svg") :
+        name == "x" ? @image-url("../icons/x.svg") :
+        name == "check" ? @image-url("../icons/check.svg") :
+        name == "plus" ? @image-url("../icons/plus.svg") :
+        name == "minus" ? @image-url("../icons/minus.svg") :
+        name == "chevron-left" ? @image-url("../icons/chevron-left.svg") :
+        name == "chevron-right" ? @image-url("../icons/chevron-right.svg") :
+        name == "chevron-up" ? @image-url("../icons/chevron-up.svg") :
+        name == "chevron-down" ? @image-url("../icons/chevron-down.svg") :
+        name == "more" ? @image-url("../icons/more.svg") :
+        name == "refresh" ? @image-url("../icons/refresh.svg") :
+        name == "star" ? @image-url("../icons/star.svg") :
+        name == "eye" ? @image-url("../icons/eye.svg") :
+        name == "eye-off" ? @image-url("../icons/eye-off.svg") :
+        name == "undo" ? @image-url("../icons/undo.svg") :
+        name == "redo" ? @image-url("../icons/redo.svg") :
+        name == "brush" ? @image-url("../icons/brush.svg") :
+        name == "eraser" ? @image-url("../icons/eraser.svg") :
+        name == "bucket" ? @image-url("../icons/bucket.svg") :
+        name == "pipette" ? @image-url("../icons/pipette.svg") :
+        name == "crop" ? @image-url("../icons/crop.svg") :
+        name == "move" ? @image-url("../icons/move.svg") :
+        name == "type" ? @image-url("../icons/type.svg") :
+        name == "shapes" ? @image-url("../icons/shapes.svg") :
+        name == "wand" ? @image-url("../icons/wand.svg") :
+        name == "lasso" ? @image-url("../icons/lasso.svg") :
+        name == "zoom-in" ? @image-url("../icons/zoom-in.svg") :
+        name == "hand" ? @image-url("../icons/hand.svg") :
+        name == "layers" ? @image-url("../icons/layers.svg") :
+        name == "sun" ? @image-url("../icons/sun.svg") :
+        name == "moon" ? @image-url("../icons/moon.svg") :
+        name == "sparkles" ? @image-url("../icons/sparkles.svg") :
+        name == "globe" ? @image-url("../icons/globe.svg") :
+        name == "file-text" ? @image-url("../icons/file-text.svg") :
+        name == "archive" ? @image-url("../icons/archive.svg") :
+        name == "shield" ? @image-url("../icons/shield.svg") :
+        name == "bell" ? @image-url("../icons/bell.svg") :
+        name == "keyboard" ? @image-url("../icons/keyboard.svg") :
+        name == "command" ? @image-url("../icons/command.svg") :
+        name == "info" ? @image-url("../icons/info.svg") :
+        name == "alert" ? @image-url("../icons/alert.svg") :
+        name == "external-link" ? @image-url("../icons/external-link.svg") :
+        name == "link" ? @image-url("../icons/link.svg") :
+        name == "box" ? @image-url("../icons/box.svg") :
+        name == "puzzle" ? @image-url("../icons/puzzle.svg") :
+        name == "palette" ? @image-url("../icons/palette.svg") :
+        name == "gamepad" ? @image-url("../icons/gamepad.svg") :
+        name == "cloud" ? @image-url("../icons/cloud.svg") :
+        name == "grid" ? @image-url("../icons/grid.svg") :
+        name == "list" ? @image-url("../icons/list.svg") :
+        name == "arrow-left" ? @image-url("../icons/arrow-left.svg") :
+        name == "rotate" ? @image-url("../icons/rotate.svg") :
+        name == "users" ? @image-url("../icons/users.svg") :
+        name == "dot" ? @image-url("../icons/dot.svg") :
+        name == "star-fill" ? @image-url("../icons/star-fill.svg") :
+        @image-url("../icons/dot.svg");
+}

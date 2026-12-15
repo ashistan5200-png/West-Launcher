@@ -1,0 +1,149 @@
+import { Ufuk } from "../theme.slint";
+import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
+import { SkinItem, SegItem } from "../structs.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component SkinsPage inherits VerticalLayout {
+    in property <[SkinItem]> items;
+    in property <[SegItem]> filters;
+    in property <string> sub;
+    in property <image> preview;
+    in property <bool> has;
+    in property <string> name;
+    in property <bool> slim;
+    in property <bool> fav;
+    in-out property <string> selected;
+    in-out property <string> query;
+    in-out property <string> filter: "all";
+    in-out property <bool> back: false;
+    callback changed();
+    callback select(string);
+    callback toggle-fav();
+    callback set-slim(bool);
+    callback delete();
+    callback upload();
+    callback apply();
+    in property <string> account;
+    in property <string> apply-msg;
+    spacing: 18px;
+    PageHead {
+        title: "Skinler"; sub: root.sub;
+        SmallBtn { text: "⇪  Dosyadan yükle"; clicked => { root.upload(); } }
+        SmallBtn { text: "✎  Skin oluştur"; primary: true; }
+    }
+    HorizontalLayout {
+        spacing: 18px; height: 400px;
+        // sahne
+        Glass {
+            width: 340px;
+            Rectangle {
+                x: 0; y: 0; width: parent.width; height: parent.height - 56px;
+                if root.has : Image {
+                    source: root.preview; image-rendering: pixelated;
+                    width: 160px; height: 320px; x: (parent.width - self.width) / 2; y: 24px;
+                }
+                if !root.has : Text { text: "Henüz skin yok"; color: Ufuk.muted; font-size: 14px; }
+                Rectangle {
+                    x: parent.width - 14px - 34px; y: 14px; width: 34px; height: 34px; border-radius: 17px;
+                    background: root.back ? #ff8a4c40 : #ffffff14;
+                    Text { text: "⟲"; color: root.back ? Ufuk.accent : Ufuk.text; font-size: 16px; }
+                    TouchArea { mouse-cursor: pointer; clicked => { root.back = !root.back; root.changed(); } }
+                }
+            }
+            HorizontalLayout {
+                y: parent.height - 48px; height: 36px; padding-left: 12px; padding-right: 12px; spacing: 6px; alignment: center;
+                for a in ["Durağan", "Kahraman", "Yürü", "Koş", "Selam", "Eğil"] : Rectangle {
+                    width: al.preferred-width + 18px; border-radius: 15px;
+                    background: a == "Durağan" ? Ufuk.accent : #ffffff0d;
+                    al := Text { text: a; color: a == "Durağan" ? Ufuk.on-accent : Ufuk.muted; font-size: 11.5px; font-weight: 700; }
+                }
+            }
+        }
+        // yan panel
+        VerticalLayout {
+            spacing: 14px; horizontal-stretch: 1;
+            Glass {
+                height: 220px;
+                VerticalLayout {
+                    padding: 20px; spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            spacing: 2px;
+                            Text { text: "SEÇİLİ SKİN"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                            Text { text: root.has ? root.name : "Skin seç"; color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; overflow: elide; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        if root.has : HorizontalLayout {
+                            spacing: 8px; alignment: end;
+                            Rectangle {
+                                width: 38px; height: 38px; border-radius: 19px; background: fa.has-hover ? #ffffff26 : #ffffff12;
+                                Text { text: root.fav ? "★" : "☆"; color: root.fav ? Ufuk.warn : Ufuk.text; font-size: 17px; }
+                                fa := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-fav(); } }
+                            }
+                            Rectangle {
+                                width: 38px; height: 38px; border-radius: 19px; background: da.has-hover ? #ff6b7a59 : #ffffff12;
+                                Text { text: "🗑"; color: Ufuk.danger; font-size: 15px; }
+                                da := TouchArea { mouse-cursor: pointer; clicked => { root.delete(); } }
+                            }
+                        }
+                    }
+                    if root.has : HorizontalLayout {
+                        spacing: 12px; height: 34px; alignment: start;
+                        Text { text: "Kol modeli"; color: Ufuk.muted; font-size: 13px; vertical-alignment: center; }
+                        Rectangle {
+                            width: 150px; border-radius: 17px; background: #08081a73; border-width: 1px; border-color: Ufuk.line;
+                            HorizontalLayout {
+                                padding: 3px; spacing: 2px;
+                                Rectangle { border-radius: 14px; background: !root.slim ? Ufuk.accent : transparent; Text { text: "Klasik"; color: !root.slim ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; } TouchArea { mouse-cursor: pointer; clicked => { root.set-slim(false); } } }
+                                Rectangle { border-radius: 14px; background: root.slim ? Ufuk.accent : transparent; Text { text: "İnce"; color: root.slim ? Ufuk.on-accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; } TouchArea { mouse-cursor: pointer; clicked => { root.set-slim(true); } } }
+                            }
+                        }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    Pill { text: root.account == "" ? "Önce bir hesap ekle" : root.account + " hesabına uygula"; primary: root.account != ""; enabled: root.account != ""; height: 44px; clicked => { root.apply(); } }
+                    if root.apply-msg != "" : Text { text: root.apply-msg; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
+                }
+            }
+            Glass {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 20px; spacing: 8px; alignment: start;
+                    Text { text: "HESAP"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                    Text { text: root.account == "" ? "Hesap yok. Ayarlar > Hesaplar bölümünden Microsoft ile giriş yap." : "Etkin hesap: " + root.account; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+    // arşiv
+    HorizontalLayout {
+        spacing: 12px; height: 42px;
+        Text { text: "Arşiv"; color: Ufuk.text; font-family: Ufuk.display; font-size: 20px; font-weight: 800; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        SearchBox { width: 240px; placeholder: "Skin ara"; text <=> root.query; edited => { root.changed(); } }
+        SegBar { items: root.filters; value <=> root.filter; changed => { root.changed(); } }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        content-width: self.width - 12px;
+        Rectangle {
+            x: 0; y: 0; width: parent.content-width;
+            property <length> gap: 14px;
+            property <int> cols: max(1, floor((self.width + gap) / (150px + gap)));
+            property <length> cw: (self.width - (cols - 1) * gap) / cols;
+            height: ceil(root.items.length / cols) * (190px + gap);
+            for sk[i] in root.items : Rectangle {
+                x: mod(i, parent.cols) * (parent.cw + parent.gap);
+                y: floor(i / parent.cols) * (190px + parent.gap);
+                width: parent.cw; height: 190px; border-radius: 18px;
+                background: sa.has-hover ? #19163aeb : #19163aa8;
+                border-width: root.selected == sk.id ? 2px : 1px; border-color: root.selected == sk.id ? Ufuk.accent : Ufuk.line;
+                animate background { duration: Ufuk.quick; }
+                Image { source: sk.head; image-rendering: pixelated; width: 96px; height: 96px; x: (parent.width - 96px) / 2; y: 22px; }
+                Text { x: 10px; y: 132px; width: parent.width - 20px; text: sk.name; color: Ufuk.text; font-size: 13.5px; font-weight: 700; horizontal-alignment: center; overflow: elide; }
+                Text { x: 10px; y: 154px; width: parent.width - 20px; text: (sk.favorite ? "★ " : "") + (sk.slim ? "İnce kol" : "Klasik kol"); color: Ufuk.faint; font-size: 11.5px; horizontal-alignment: center; }
+                sa := TouchArea { mouse-cursor: pointer; clicked => { root.select(sk.id); } }
+            }
+        }
+    }
+}

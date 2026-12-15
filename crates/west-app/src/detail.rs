@@ -1,6 +1,6 @@
 //! Paket ayrıntı sayfası: genel bilgi, modlar (aç/kapa), dünyalar
 
-use crate::{App, DetailRow};
+use crate::{App, DetailRow, Services};
 use slint::Model as _;
 use slint::ComponentHandle as _;
 use slint::{ModelRc, VecModel};
@@ -125,4 +125,33 @@ pub fn demo(app: &App) {
         worlds: vec![d("Yeni Dünya", "84.3 MB · 1 saat önce", true), d("Köy Projesi", "310 MB · 2 gün önce", true)],
         resources: 2,
     });
+    if let Some(i) = app.get_instances().iter().next() {
+        app.set_det_inst(i);
+    }
 }
+
+pub fn wire(app: &App, _svc: Option<Services>) {
+    let weak = app.as_weak();
+    app.on_open_instance(move |id| open(weak.clone(), id.to_string()));
+    let weak = app.as_weak();
+    app.on_det_toggle(move |k| {
+        if let Some(a) = weak.upgrade() {
+            toggle(&a, &k);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_det_open_folder(move || {
+        if let Some(a) = weak.upgrade() {
+            open_folder(&a.get_det_id());
+        }
+    });
+}
+
+pub fn shot(app: &App, tab: &str) {
+    app.set_det_tab(tab.into());
+}
+
+pub fn on_game_exit(_app: &App, _payload: serde_json::Value) {}
+pub fn on_game_log(_app: &App, _payload: serde_json::Value) {}
+/// `live-relaunch` ve `live-relaunched` olayları
+pub fn on_live(_app: &App, _event: &str, _payload: serde_json::Value) {}

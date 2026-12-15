@@ -1,0 +1,9 @@
+// Sahip paket: K. P0 iskeleti. Kök FocusScope tuşları buraya yollar: true dönerse tuş işlenmiş sayılır.
+export global PaletteState {
+    in-out property <bool> open;
+    callback key(string, bool, bool) -> bool;
+}
+
+export component PaletteOverlay inherits Rectangle {
+    if PaletteState.open : Rectangle { }
+}

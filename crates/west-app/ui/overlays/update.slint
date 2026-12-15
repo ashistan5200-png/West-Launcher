@@ -1,0 +1,8 @@
+// Sahip paket: B. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+export global UpdateState {
+    in-out property <bool> open;
+}
+
+export component UpdateOverlay inherits Rectangle {
+    if UpdateState.open : Rectangle { }
+}

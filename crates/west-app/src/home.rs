@@ -1,6 +1,7 @@
 //! Ana sayfa: selamlama, kaldığın dünyalar, kayıtlı sunucular, haftalık oyun süresi
 
-use crate::{App, HomeRow};
+use slint::ComponentHandle as _;
+use crate::{App, HomeRow, Services};
 use chrono::{Datelike, Local, Timelike};
 use slint::{ModelRc, VecModel};
 use west_core::paths::Paths;
@@ -63,3 +64,18 @@ pub fn load(app: slint::Weak<App>) {
         let _ = app.upgrade_in_event_loop(move |a| apply(&a, s));
     });
 }
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    let (g, e) = greeting();
+    app.set_greeting(slint::SharedString::from(g));
+    app.set_home_eyebrow(slint::SharedString::from(e));
+    match svc {
+        Some(h) => {
+            load(app.as_weak());
+            app.on_play(move |id| h.play(id.to_string()));
+        }
+        None => app.on_play(|id| println!("oyna: {id}")),
+    }
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}

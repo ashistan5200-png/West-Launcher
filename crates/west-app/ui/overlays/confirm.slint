@@ -1,0 +1,39 @@
+// Ortak onay penceresi (P0, dondurulmuş). Rust tarafı: ui_util::confirm(app, başlık, gövde, düğme, tehlikeli, |evet| ...)
+import { Ufuk } from "../theme.slint";
+import { Glass } from "../widgets.slint";
+
+export global ConfirmState {
+    in-out property <bool> open;
+    in-out property <string> title;
+    in-out property <string> body;
+    in-out property <string> confirm-label;
+    in-out property <bool> danger;
+    callback answered(bool);
+}
+
+export component ConfirmOverlay inherits Rectangle {
+    if ConfirmState.open : Rectangle {
+        background: #04041099;
+        TouchArea { clicked => { ConfirmState.open = false; ConfirmState.answered(false); } }
+        Glass {
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            width: min(460px, parent.width - 60px); height: 188px;
+            Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 22px; }
+            TouchArea { }
+            Text { x: 24px; y: 22px; width: parent.width - 48px; text: ConfirmState.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 20px; font-weight: 800; overflow: elide; }
+            Text { x: 24px; y: 56px; width: parent.width - 48px; height: 60px; text: ConfirmState.body; color: Ufuk.muted; font-size: 13.5px; wrap: word-wrap; overflow: elide; }
+            Rectangle {
+                x: parent.width - 24px - 140px; y: parent.height - 24px - 42px; width: 140px; height: 42px; border-radius: 21px;
+                background: ConfirmState.danger ? (ya.has-hover ? #ff8794 : Ufuk.danger) : (ya.has-hover ? Ufuk.accent-hover : Ufuk.accent);
+                Text { text: ConfirmState.confirm-label; color: Ufuk.on-accent; font-size: 14px; font-weight: 800; }
+                ya := TouchArea { mouse-cursor: pointer; clicked => { ConfirmState.open = false; ConfirmState.answered(true); } }
+            }
+            Rectangle {
+                x: parent.width - 24px - 140px - 10px - 110px; y: parent.height - 24px - 42px; width: 110px; height: 42px; border-radius: 21px;
+                background: na.has-hover ? #ffffff26 : #ffffff14; border-width: 1px; border-color: Ufuk.line;
+                Text { text: @tr("Vazgeç"); color: Ufuk.text; font-size: 14px; font-weight: 700; }
+                na := TouchArea { mouse-cursor: pointer; clicked => { ConfirmState.open = false; ConfirmState.answered(false); } }
+            }
+        }
+    }
+}

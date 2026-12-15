@@ -1,0 +1,22 @@
+// Tüm sayfaların paylaştığı veri yapıları. Yeni yapılar sahibi paketin kendi dosyasında tanımlanır.
+export struct SegItem { key: string, label: string, count: int }
+export struct InstanceItem {
+    id: string, name: string, mc: string, loader: string, loader-kind: string,
+    meta: string, playtime: string, ago: string, running: bool,
+    sky-a: color, sky-b: color, sun: float, initial: string, group: string, detail: string, played: string,
+}
+export struct ChipItem { key: string, label: string, count: int }
+export struct ServerItem { name: string, address: string, desc: string, flag: bool, state: int, online: string, ping: string, tone: int, version: string, letter: string }
+export struct NewsItem { title: string, version: string, date: string, kind: string, release: bool, summary: string, sky-a: color, sky-b: color }
+export struct SkinItem { id: string, name: string, slim: bool, favorite: bool, head: image, front: image, back: image }
+export struct ShotItem { path: string, file: string, meta: string, edited: bool, thumb: image }
+export struct ShotGroup { day: string, count: int, items: [ShotItem] }
+export struct SetRow { key: string, title: string, desc: string, kind: int, on: bool, value: string, opts: [SegItem] }
+export struct SetGroup { title: string, rows: [SetRow], y: length, h: length }
+export struct HitItem { title: string, author: string, desc: string, tags: string, downloads: string, letter: string, color: color, url: string }
+export struct HomeRow { title: string, sub: string, letter: string, color: color, key: string }
+export struct DetailRow { title: string, sub: string, on: bool, key: string, color: color }
+export struct AccountItem { letter: string, uuid: string, name: string, microsoft: bool, active: bool }
+export struct ListRow { title: string, sub: string, key: string, color: color, extra: string }
+export struct ModItem { title: string, version: string, meta: string, letter: string }
+export struct Toast { id: int, kind: string, text: string }

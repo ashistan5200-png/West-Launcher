@@ -1,6 +1,7 @@
 //! Haberler sayfası: sürüm notları (süzgeçli) ve mod güncellemeleri
 
-use crate::{App, ModItem, NewsItem, SegItem};
+use slint::ComponentHandle as _;
+use crate::{App, ModItem, NewsItem, SegItem, Services};
 use slint::{Color, ModelRc, VecModel};
 use std::sync::Mutex;
 
@@ -66,10 +67,29 @@ pub fn mod_items(list: Vec<west_core::news::ModUpdate>) -> Vec<ModItem> {
         .collect()
 }
 
-pub fn demo() -> Vec<Note> {
+pub fn demo_notes() -> Vec<Note> {
     vec![
         Note { title: "Minecraft 26.2: Yeni Dünya".into(), version: "26.2".into(), date: "2026-11-24".into(), release: true, summary: "Yeni biyomlar, geliştirilmiş mağaralar ve çok sayıda hata düzeltmesi bu büyük güncellemede.".into() },
         Note { title: "Snapshot 26w48a".into(), version: "26w48a".into(), date: "2026-11-27".into(), release: false, summary: "Deneysel özellikler ve performans iyileştirmeleri.".into() },
         Note { title: "Minecraft 1.21.11".into(), version: "1.21.11".into(), date: "2026-10-02".into(), release: true, summary: "Küçük düzeltmeler ve denge değişiklikleri.".into() },
     ]
 }
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    let weak = app.as_weak();
+    app.on_news_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            push(&a);
+        }
+    });
+    if let Some(h) = svc {
+        h.load_remote();
+    }
+}
+
+pub fn demo(app: &App) {
+    *NOTES.lock().unwrap() = demo_notes();
+    push(app);
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}

@@ -1,6 +1,7 @@
 //! Ayarlar sayfası: sekmeler, gruplar, anahtarlar; değişiklik anında diske yazılır
 
-use crate::{App, SegItem, SetGroup, SetRow};
+use slint::ComponentHandle as _;
+use crate::{App, SegItem, SetGroup, SetRow, Services};
 use slint::{ModelRc, VecModel};
 use west_core::settings::Settings;
 
@@ -150,3 +151,72 @@ pub fn push(app: &App, s: &Settings) {
         .collect();
     app.set_set_groups(ModelRc::new(VecModel::from(groups)));
 }
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    let cur = {
+        let svc = svc.clone();
+        move || svc.as_ref().map(|h| h.settings()).unwrap_or_default()
+    };
+    crate::i18n::apply_lang(&cur().language);
+    apply_theme(app, &cur());
+    push(app, &cur());
+    {
+        let (weak, svc_m) = (app.as_weak(), svc.clone());
+        let mutate = move |key: String, val: Option<String>, d: i32| {
+            let Some(a) = weak.upgrade() else { return };
+            let mut s = svc_m.as_ref().map(|h| h.settings()).unwrap_or_default();
+            apply(&mut s, &key, val.as_deref(), d);
+            if let Some(h) = &svc_m {
+                h.save_settings(s.clone());
+            }
+            if key == "language" {
+                crate::i18n::apply_lang(&s.language);
+                crate::refresh_all(&a);
+            }
+            push(&a, &s);
+        };
+        let m = mutate.clone();
+        app.on_set_toggle(move |k| m(k.to_string(), None, 0));
+        let m = mutate.clone();
+        app.on_set_choose(move |k, v| m(k.to_string(), Some(v.to_string()), 0));
+        let m = mutate;
+        app.on_set_step(move |k, d| m(k.to_string(), None, d));
+        let (weak, svc) = (app.as_weak(), svc.clone());
+        app.on_set_tab_changed(move || {
+            if let Some(a) = weak.upgrade() {
+                push(&a, &svc.as_ref().map(|h| h.settings()).unwrap_or_default());
+            }
+        });
+    }
+    {
+        let (weak, svc) = (app.as_weak(), svc);
+        app.on_check_update(move || {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
+                a.set_status("Denetleniyor…".into());
+                h.check_update(a.as_weak());
+            }
+        });
+    }
+    app.on_switch_classic(|| {
+        // Yan yana kurulu klasik (Tauri) launcher'ı aç, bunu kapat
+        let me = std::env::current_exe().unwrap_or_default();
+        let name = if cfg!(windows) { "west-launcher.exe" } else { "west-launcher" };
+        let other = me.with_file_name(name);
+        if other.exists() && std::process::Command::new(other).spawn().is_ok() {
+            let _ = slint::quit_event_loop();
+        } else {
+            eprintln!("klasik sürüm bu uygulamanın yanında kurulu değil");
+        }
+    });
+}
+
+pub fn demo(_app: &App) {}
+
+/// `WEST_TAB=<sekme>` ile ayar sekmesi önizlemesi
+pub fn shot(app: &App, tab: &str) {
+    app.set_set_tab(tab.into());
+    push(app, &Default::default());
+}
+
+/// Vurgu rengi, yoğunluk, animasyon azaltma gibi görünüm ayarlarını `Ufuk`'a uygular (Paket J doldurur)
+pub fn apply_theme(_app: &App, _s: &Settings) {}

@@ -1,6 +1,7 @@
 //! Sunucular sayfası: liste, canlı yoklama durumu, süzme (klasik Servers.tsx ile aynı kurallar)
 
-use crate::{App, SegItem, ServerItem};
+use slint::ComponentHandle as _;
+use crate::{App, SegItem, ServerItem, Services};
 use slint::{ModelRc, VecModel};
 use std::sync::Mutex;
 
@@ -68,7 +69,7 @@ pub fn push(app: &App) {
 }
 
 /// Geliştirme önizlemesi için örnek sunucular
-pub fn demo() -> Vec<Row> {
+pub fn demo_rows() -> Vec<Row> {
     let mk = |n: &str, a: &str, d: &str, r: &str, st: i32, on: i64, mx: i64, p: u64, v: &str| Row {
         name: n.into(), address: a.into(), desc: d.into(), region: r.into(), state: st, online: on, max: mx, ping: p, version: v.into(), ..Default::default()
     };
@@ -81,3 +82,33 @@ pub fn demo() -> Vec<Row> {
         mk("Yoklanan", "new.example.com", "Yeni eklendi.", "tr", 0, 0, 0, 0, ""),
     ]
 }
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    let weak = app.as_weak();
+    app.on_srv_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            push(&a);
+        }
+    });
+    app.on_srv_copy(|addr| {
+        let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(addr.to_string()));
+    });
+    match svc {
+        Some(h) => {
+            let h2 = h.clone();
+            app.on_srv_refresh(move || h2.spawn_servers());
+            app.on_srv_join(move |addr| h.join_server(addr.to_string()));
+        }
+        None => {
+            app.on_srv_refresh(|| {});
+            app.on_srv_join(|_| {});
+        }
+    }
+}
+
+pub fn demo(app: &App) {
+    *ROWS.lock().unwrap() = demo_rows();
+    push(app);
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}

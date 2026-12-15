@@ -1,0 +1,28 @@
+// Ortak bildirim şeridi (P0, dondurulmuş). Rust tarafı: ui_util::toast(app, "ok"|"error"|"info", metin)
+import { Ufuk } from "../theme.slint";
+import { Toast } from "../structs.slint";
+import { Icon } from "../widgets/icon.slint";
+
+export global ToastState {
+    in-out property <[Toast]> items;
+    callback dismissed(int);
+}
+
+export component ToastLayer inherits Rectangle {
+    for t[i] in ToastState.items : Rectangle {
+        x: parent.width - 380px - 20px; y: 20px + i * 62px; width: 380px; height: 54px; border-radius: 18px;
+        background: #121030f2; border-width: 1px;
+        border-color: t.kind == "error" ? #ff6b7a80 : t.kind == "ok" ? #5ee2a080 : Ufuk.glass-line;
+        Icon {
+            x: 16px; y: 17px; width: 20px; height: 20px;
+            name: t.kind == "error" ? "alert" : t.kind == "ok" ? "check" : "info";
+            tint: t.kind == "error" ? Ufuk.danger : t.kind == "ok" ? Ufuk.success : Ufuk.accent;
+        }
+        Text { x: 48px; y: 0; width: parent.width - 48px - 44px; height: parent.height; text: t.text; color: Ufuk.text; font-size: 13px; font-weight: 600; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
+        Rectangle {
+            x: parent.width - 36px; y: 12px; width: 30px; height: 30px; border-radius: 15px; background: xa.has-hover ? #ffffff26 : transparent;
+            Icon { x: 8px; y: 8px; width: 14px; height: 14px; name: "x"; tint: Ufuk.muted; }
+            xa := TouchArea { mouse-cursor: pointer; clicked => { ToastState.dismissed(t.id); } }
+        }
+    }
+}

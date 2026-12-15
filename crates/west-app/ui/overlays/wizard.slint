@@ -1,0 +1,8 @@
+// Sahip paket: K. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+export global WizardState {
+    in-out property <bool> open;
+}
+
+export component WizardOverlay inherits Rectangle {
+    if WizardState.open : Rectangle { }
+}

@@ -1,6 +1,7 @@
 //! Skinler sayfası: arşiv, ön/arka manken önizlemesi (skin dokusundan), süzme
 
-use crate::{App, SegItem, SkinItem};
+use slint::ComponentHandle as _;
+use crate::{App, SegItem, SkinItem, Services};
 use image::RgbaImage;
 use slint::{Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 use std::sync::Mutex;
@@ -154,10 +155,94 @@ pub fn demo_skin(seed: u8) -> RgbaImage {
     t
 }
 
-pub fn demo() -> Vec<Skin> {
+pub fn demo_list() -> Vec<Skin> {
     ["Kahraman", "Mavi Ceket", "Gece Gezgini", "Klasik Steve"]
         .iter()
         .enumerate()
         .map(|(i, n)| Skin { id: format!("s{i}"), name: (*n).into(), slim: i % 2 == 1, favorite: i == 0, used: i == 0, png: demo_skin(i as u8) })
         .collect()
 }
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    {
+        let (weak, svc_u) = (app.as_weak(), svc.clone());
+        app.on_skin_upload(move || {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc_u.as_ref()) {
+                if let Some(f) = rfd::FileDialog::new().add_filter("Skin (PNG)", &["png"]).pick_file() {
+                    h.import_skin(a.as_weak(), f.display().to_string());
+                }
+            }
+        });
+        if let Some(h) = &svc {
+            h.load_skins(app.as_weak());
+        }
+    }
+    {
+        let (weak, svc) = (app.as_weak(), svc.clone());
+        app.on_skin_apply(move || {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
+                a.set_skin_apply_msg("Uygulanıyor…".into());
+                h.apply_skin(a.as_weak(), a.get_skin_selected().to_string());
+            }
+        });
+    }
+    let weak = app.as_weak();
+    app.on_skin_changed(move || {
+        if let Some(a) = weak.upgrade() {
+            push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_skin_select(move |id| {
+        if let Some(a) = weak.upgrade() {
+            a.set_skin_selected(id);
+            push(&a);
+        }
+    });
+    let (svc_fav, svc_slim, svc_del) = (svc.clone(), svc.clone(), svc);
+    let weak = app.as_weak();
+    app.on_skin_toggle_fav(move || {
+        if let Some(a) = weak.upgrade() {
+            let id = a.get_skin_selected().to_string();
+            if let Some(s) = SKINS.lock().unwrap().iter_mut().find(|s| s.id == id) {
+                s.favorite = !s.favorite;
+                if let Some(h) = &svc_fav {
+                    h.update_skin(s.id.clone(), None, Some(s.favorite));
+                }
+            }
+            push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_skin_set_slim(move |v| {
+        if let Some(a) = weak.upgrade() {
+            let id = a.get_skin_selected().to_string();
+            if let Some(s) = SKINS.lock().unwrap().iter_mut().find(|s| s.id == id) {
+                s.slim = v;
+                if let Some(h) = &svc_slim {
+                    h.update_skin(s.id.clone(), Some(v), None);
+                }
+            }
+            push(&a);
+        }
+    });
+    let weak = app.as_weak();
+    app.on_skin_delete(move || {
+        if let Some(a) = weak.upgrade() {
+            let id = a.get_skin_selected().to_string();
+            if let Some(h) = &svc_del {
+                h.delete_skin(id.clone());
+            }
+            SKINS.lock().unwrap().retain(|s| s.id != id);
+            a.set_skin_selected("".into());
+            push(&a);
+        }
+    });
+}
+
+pub fn demo(app: &App) {
+    *SKINS.lock().unwrap() = demo_list();
+    push(app);
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}

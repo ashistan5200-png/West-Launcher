@@ -1,0 +1,24 @@
+import { Ufuk } from "../theme.slint";
+
+export component LoaderBadge inherits Rectangle {
+    in property <string> text;
+    in property <string> kind;
+    in property <bool> flat: false;
+    height: 24px; border-radius: 12px;
+    width: t.preferred-width + 20px;
+    background: flat ? #ffffff14 : #08081a99;
+    t := Text {
+        text: root.text; font-size: 11px; font-weight: 800;
+        color: root.kind == "fabric" ? #f1dfb8 : root.kind == "neoforge" ? #ffbe94 : root.kind == "forge" ? #bccbe6 : root.kind == "quilt" ? #e0c3f7 : #b6e6c4;
+    }
+}
+
+export component InstanceIcon inherits Rectangle {
+    in property <string> letter;
+    in property <length> size: 46px;
+    in property <color> tint: #ff8a4c;
+    width: size; height: size; border-radius: size * 0.33;
+    background: @linear-gradient(135deg, tint, tint.darker(0.5));
+    border-width: 2px; border-color: #19163a;
+    Text { text: root.letter; color: white; font-family: Ufuk.display; font-size: root.size * 0.42; font-weight: 800; }
+}

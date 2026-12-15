@@ -1,6 +1,7 @@
 //! Hesaplar: offline hesap ekleme, Microsoft cihaz kodu girişi, etkin hesap seçimi
 
-use crate::{AccountItem, App};
+use slint::ComponentHandle as _;
+use crate::{AccountItem, App, Services};
 use slint::{ModelRc, VecModel};
 use west_core::accounts::{AccountKind, AccountStore};
 use west_core::paths::Paths;
@@ -24,3 +25,37 @@ pub fn demo(app: &App) {
     ])));
     app.set_acc_active("WestOyuncu".into());
 }
+
+pub fn wire(app: &App, svc: Option<Services>) {
+    push(app);
+    let (weak, svc2) = (app.as_weak(), svc.clone());
+    app.on_acc_add(move |n| {
+        let (Some(a), Some(h)) = (weak.upgrade(), svc2.as_ref()) else { return };
+        match h.add_offline(n.to_string()) {
+            Ok(()) => a.set_acc_msg("".into()),
+            Err(e) => a.set_acc_msg(e.into()),
+        }
+        push(&a);
+    });
+    let (weak, svc2) = (app.as_weak(), svc.clone());
+    app.on_acc_select(move |u| {
+        if let (Some(a), Some(h)) = (weak.upgrade(), svc2.as_ref()) {
+            h.set_active(u.to_string());
+            push(&a);
+        }
+    });
+    let (weak, svc2) = (app.as_weak(), svc.clone());
+    app.on_acc_remove(move |u| {
+        if let (Some(a), Some(h)) = (weak.upgrade(), svc2.as_ref()) {
+            h.remove_account(u.to_string());
+            push(&a);
+        }
+    });
+    app.on_acc_ms(move || {
+        if let Some(h) = &svc {
+            h.ms_login();
+        }
+    });
+}
+
+pub fn shot(_app: &App, _overlay: &str) {}

@@ -129,3 +129,15 @@ pub fn found_rows(list: Vec<Found>) -> Vec<ListRow> {
     *FOUND.lock().unwrap() = list;
     rows
 }
+
+pub fn demo(_app: &App) {}
+
+/// `WEST_MODAL=<n>` ile açık pencere önizlemesi
+pub fn shot(app: &App, m: i32) {
+    app.set_modal(m);
+    app.set_new_version("26.2".into());
+    if m >= 2 {
+        let r = |t: &str, k: &str| ListRow { title: t.into(), sub: "Fabric 1.21.4 · 12 gün kaldı".into(), key: k.into(), color: crate::data::hsl(200.0, 0.5, 0.42), extra: t.chars().next().unwrap().to_string().into() };
+        set_rows(app, vec![r("Eski Survival", "a"), r("Test Paketi", "b")]);
+    }
+}
