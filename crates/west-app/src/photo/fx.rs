@@ -319,6 +319,46 @@ fn vignette(src: &Pixmap, amount: f32, size: f32, soft: f32) -> Pixmap {
     out
 }
 
+/// Canlı önizleme için en çok bu kadar piksel üzerinde çalışılır; büyük resimler küçültülüp sonuç geri büyütülür
+pub const PREVIEW_PIXELS: usize = 1_000_000;
+
+fn resample(p: &Pixmap, w: u32, h: u32) -> Pixmap {
+    let mut dst = super::doc::blank(w, h);
+    let t = tiny_skia::Transform::from_scale(w as f32 / p.width() as f32, h as f32 / p.height() as f32);
+    let paint = tiny_skia::PixmapPaint { quality: tiny_skia::FilterQuality::Bilinear, ..Default::default() };
+    dst.draw_pixmap(0, 0, p.as_ref(), &paint, t, None);
+    dst
+}
+
+/// Önizleme için küçültme oranı (1 = tam boyut)
+pub fn preview_factor(w: u32, h: u32) -> u32 {
+    let n = (w as usize) * (h as usize);
+    if n <= PREVIEW_PIXELS {
+        1
+    } else {
+        ((n as f32 / PREVIEW_PIXELS as f32).sqrt().ceil() as u32).max(2)
+    }
+}
+
+/// Büyük resimlerde küçültülmüş kopya üzerinde çalışan hızlı önizleme (sonuç tam boyutludur, biraz yumuşak olabilir).
+/// Piksel cinsinden parametreler (bulanıklık, mozaik, keskinleştirme yarıçapı) küçültmeye göre ayarlanır.
+pub fn run_preview(op: &OpDef, v: &[f32], src: &Pixmap) -> Pixmap {
+    let f = preview_factor(src.width(), src.height());
+    if f == 1 {
+        return run(op, v, src);
+    }
+    let (sw, sh) = (src.width().div_ceil(f), src.height().div_ceil(f));
+    let small = resample(src, sw, sh);
+    let mut vv: Vec<f32> = (0..op.params.len()).map(|i| v.get(i).copied().unwrap_or(op.params[i].def)).collect();
+    let k = 1.0 / f as f32;
+    match op.id {
+        "blur" | "pixelate" => vv[0] = (vv[0] * k).max(if op.id == "pixelate" { 1.0 } else { 0.3 }),
+        "sharpen" => vv[1] = (vv[1] * k).max(0.3),
+        _ => {}
+    }
+    resample(&run(op, &vv, &small), src.width(), src.height())
+}
+
 /// İşlemi çalıştırır. `v` parametre değerleri (eksikse varsayılan).
 pub fn run(op: &OpDef, v: &[f32], src: &Pixmap) -> Pixmap {
     let g = |i: usize| v.get(i).copied().unwrap_or_else(|| op.params.get(i).map(|p| p.def).unwrap_or(0.0));
@@ -653,5 +693,19 @@ mod tests {
         assert!(at(17, 12) > 0, "çizgi sağda görünmeli");
         assert!(at(19, 19) > 100, "gölge sağ altta olmalı");
         assert_eq!(at(2, 2), 0);
+    }
+
+    #[test]
+    fn preview_downscales_big_images_but_keeps_size() {
+        let mut p = Pixmap::new(1600, 1200).unwrap();
+        for px in p.data_mut().chunks_exact_mut(4) {
+            px.copy_from_slice(&[100, 100, 100, 255]);
+        }
+        assert_eq!(preview_factor(1600, 1200), 2);
+        assert_eq!(preview_factor(800, 600), 1);
+        let op = &OPS[op_index("bc").unwrap()];
+        let out = run_preview(op, &[40.0, 0.0], &p);
+        assert_eq!((out.width(), out.height()), (1600, 1200));
+        assert!(out.data()[0] > 130);
     }
 }

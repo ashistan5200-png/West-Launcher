@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use text::TextData;
 use tiny_skia::Pixmap;
-use tools::{Brush, GradKind, ShapeKind, Stroke};
+use tools::{Brush, Fx, GradKind, ShapeKind, Stroke};
 
 const S_LAYERS: u32 = 1;
 const S_HIST: u32 = 2;
@@ -44,6 +44,10 @@ enum Tool {
     Picker,
     Brush,
     Eraser,
+    Stamp,
+    Heal,
+    Tone,
+    Focus,
     Gradient,
     Bucket,
     Text,
@@ -69,6 +73,10 @@ impl Tool {
             Tool::Picker => "picker",
             Tool::Brush => "brush",
             Tool::Eraser => "eraser",
+            Tool::Stamp => "stamp",
+            Tool::Heal => "heal",
+            Tool::Tone => "tone",
+            Tool::Focus => "focus",
             Tool::Gradient => "gradient",
             Tool::Bucket => "bucket",
             Tool::Text => "text",
@@ -84,7 +92,7 @@ impl Tool {
     }
 
     fn from_key(k: &str) -> Option<Tool> {
-        [Tool::Move, Tool::Marquee, Tool::Lasso, Tool::Wand, Tool::Crop, Tool::Picker, Tool::Brush, Tool::Eraser, Tool::Gradient, Tool::Bucket, Tool::Text, Tool::Shape, Tool::Hand, Tool::Zoom, Tool::Draw, Tool::Arrow, Tool::Rect, Tool::Blur, Tool::Adjust]
+        [Tool::Move, Tool::Marquee, Tool::Lasso, Tool::Wand, Tool::Crop, Tool::Picker, Tool::Brush, Tool::Eraser, Tool::Stamp, Tool::Heal, Tool::Tone, Tool::Focus, Tool::Gradient, Tool::Bucket, Tool::Text, Tool::Shape, Tool::Hand, Tool::Zoom, Tool::Draw, Tool::Arrow, Tool::Rect, Tool::Blur, Tool::Adjust]
             .into_iter()
             .find(|t| t.key() == k)
     }
@@ -97,6 +105,10 @@ impl Tool {
             Tool::Wand => tr("Tıkla: benzer renkleri seç  ·  Shift: ekle  ·  Alt: çıkar"),
             Tool::Crop => tr("Sürükleyerek kırpma alanını seç, Enter ile uygula"),
             Tool::Picker => tr("Tık: ön plan  ·  Alt+tık: arka plan"),
+            Tool::Stamp => tr("Alt+tık: kaynağı seç, sonra boyayarak kopyala"),
+            Tool::Heal => tr("Alt+tık: kaynağı seç, sonra lekenin üstünü boya"),
+            Tool::Tone => tr("Boyayarak açıkla ya da karart"),
+            Tool::Focus => tr("Boyayarak bulanıklaştır ya da keskinleştir"),
             Tool::Text => tr("Tıkla: yeni yazı  ·  var olan yazıya tıkla: seç, sürükle: taşı"),
             Tool::Hand => tr("Sürükle: görünümü kaydır"),
             Tool::Zoom => tr("Tık: yakınlaştır  ·  Alt+tık: uzaklaştır"),
@@ -122,11 +134,16 @@ struct Opts {
     radial: bool,
     fade: bool,
     aspect: Option<f32>,
+    /// koyulaştır (açıklamak yerine)
+    burn: bool,
+    /// keskinleştir (bulanıklaştırmak yerine)
+    sharpen: bool,
 }
 
 enum Drag {
     Pan { last: (f32, f32) },
     Brush { stroke: Box<Stroke>, orig: Arc<Pixmap>, layer: usize },
+    MaskBrush { stroke: Box<Stroke>, orig: Arc<Mask>, layer: usize, value: u8 },
     Marquee { a: (f32, f32), b: (f32, f32), mode: SelMode },
     Lasso { pts: Vec<(f32, f32)>, mode: SelMode },
     Crop { a: (f32, f32) },
@@ -145,6 +162,8 @@ struct Adjust {
     gen: u32,
     running: bool,
     again: bool,
+    /// önizleme küçültülmüş kopyada hesaplandı; uygularken tam boyutla yeniden hesaplanır
+    scaled: bool,
 }
 
 struct Editor {
@@ -172,6 +191,12 @@ struct Editor {
     hover: Option<(f32, f32)>,
     crop: Option<IRect>,
     adjust: Option<Adjust>,
+    /// klon/iyileştirme kaynağı (belge koordinatı)
+    clone_src: Option<(f32, f32)>,
+    /// Boşluk basılıyken sürükleme kaydırır
+    space: bool,
+    /// etkin katmanın maskesi düzenleniyor
+    edit_mask: bool,
     dirty: bool,
     busy: bool,
     last_doc_id: u32,
@@ -288,11 +313,14 @@ impl Editor {
             bg: [0, 0, 0],
             editing_bg: false,
             hsv: crate::skinedit::rgb_to_hsv(fg[0], fg[1], fg[2]),
-            opts: Opts { size: if pro { 24.0 } else { 8.0 }, hardness: 0.8, opacity: 1.0, tol: 32, contiguous: true, ellipse: false, shape: ShapeKind::Rect, shape_fill: true, shape_stroke: false, radial: false, fade: false, aspect: None },
+            opts: Opts { size: if pro { 24.0 } else { 8.0 }, hardness: 0.8, opacity: 1.0, tol: 32, contiguous: true, ellipse: false, shape: ShapeKind::Rect, shape_fill: true, shape_stroke: false, radial: false, fade: false, aspect: None, burn: false, sharpen: false },
             drag: None,
             hover: None,
             crop: None,
             adjust: None,
+            clone_src: None,
+            space: false,
+            edit_mask: false,
             dirty: false,
             busy: false,
             last_doc_id: 0,
@@ -387,7 +415,7 @@ impl Editor {
 
     fn brush(&self, erase: bool) -> Brush {
         let simple = !self.pro;
-        Brush { size: self.opts.size, hardness: if simple { 1.0 } else { self.opts.hardness }, opacity: if simple { 1.0 } else { self.opts.opacity }, color: self.fg, erase }
+        Brush { size: self.opts.size, hardness: if simple { 1.0 } else { self.opts.hardness }, opacity: if simple { 1.0 } else { self.opts.opacity }, color: self.fg, erase, fx: Fx::Paint }
     }
 
     fn bump_comp(&mut self) {
@@ -423,7 +451,7 @@ impl Editor {
                 if self.drag.is_some() {
                     return 0;
                 }
-                if button == 2 || self.tool == Tool::Hand {
+                if button == 2 || self.tool == Tool::Hand || self.space {
                     self.drag = Some(Drag::Pan { last: (x, y) });
                     return 0;
                 }
@@ -490,10 +518,41 @@ impl Editor {
                 self.set_sel(n);
                 return self.commit(&tr("Sihirli değnek"));
             }
-            Tool::Brush | Tool::Eraser | Tool::Draw => {
+            Tool::Brush | Tool::Eraser | Tool::Draw | Tool::Stamp | Tool::Heal | Tool::Tone | Tool::Focus if self.edit_mask && self.doc.layers[li].mask.is_some() && matches!(self.tool, Tool::Brush | Tool::Eraser) => {
+                // maske boyama: ön planın parlaklığı kadar göster, silgi gizler
+                let orig = self.doc.layers[li].mask.clone().unwrap_or_else(|| Arc::new(Mask::rect(w, h, IRect::new(0, 0, w as i32, h as i32))));
+                let lum = (0.299 * self.fg[0] as f32 + 0.587 * self.fg[1] as f32 + 0.114 * self.fg[2] as f32) as u8;
+                let value = if self.tool == Tool::Eraser { 0 } else { lum };
+                let mut stroke = Box::new(Stroke::new(w, h, self.brush(false)));
+                let r = stroke.stamp_to(p.0, p.1);
+                let mut m = (*orig).clone();
+                stroke.apply_mask(&orig.data, &mut m.data, r.pad(1), value);
+                self.doc.layers[li].mask = Some(Arc::new(m));
+                self.dirty_all();
+                self.drag = Some(Drag::MaskBrush { stroke, orig, layer: li, value });
+            }
+            Tool::Brush | Tool::Eraser | Tool::Draw | Tool::Stamp | Tool::Heal | Tool::Tone | Tool::Focus => {
+                let fx = match self.tool {
+                    Tool::Tone => if self.opts.burn { Fx::Burn } else { Fx::Dodge },
+                    Tool::Focus => if self.opts.sharpen { Fx::Sharpen } else { Fx::Blur },
+                    Tool::Stamp | Tool::Heal => {
+                        if mods & 1 != 0 {
+                            // Alt+tık: kaynak noktası
+                            self.clone_src = Some(p);
+                            self.view_dirty = true;
+                            return 0;
+                        }
+                        let Some(src) = self.clone_src else {
+                            return 0;
+                        };
+                        let (dx, dy) = ((p.0 - src.0).round() as i32, (p.1 - src.1).round() as i32);
+                        if self.tool == Tool::Stamp { Fx::Clone { dx, dy } } else { Fx::Heal { dx, dy } }
+                    }
+                    _ => Fx::Paint,
+                };
                 self.rasterize(li);
                 let orig = self.doc.layers[li].pix.clone();
-                let mut stroke = Box::new(Stroke::new(w, h, self.brush(self.tool == Tool::Eraser)));
+                let mut stroke = Box::new(Stroke::new(w, h, Brush { fx, ..self.brush(self.tool == Tool::Eraser) }));
                 let r = stroke.stamp_to(p.0, p.1);
                 let sel = self.sel_arc();
                 stroke.apply(&orig, Arc::make_mut(&mut self.doc.layers[li].pix), sel.as_deref(), r.pad(1));
@@ -562,7 +621,7 @@ impl Editor {
         let sel = self.sel_arc();
         match &mut self.drag {
             None => {
-                if matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Draw) {
+                if matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Draw | Tool::Stamp | Tool::Heal | Tool::Tone | Tool::Focus) {
                     self.view_dirty = true;
                 }
             }
@@ -570,6 +629,14 @@ impl Editor {
                 let r = stroke.stamp_to(p.0, p.1);
                 let li = *layer;
                 stroke.apply(orig, Arc::make_mut(&mut self.doc.layers[li].pix), sel.as_deref(), r.pad(1));
+                self.dirty_rect(r);
+            }
+            Some(Drag::MaskBrush { stroke, orig, layer, value }) => {
+                let r = stroke.stamp_to(p.0, p.1);
+                let li = *layer;
+                let mut m = self.doc.layers[li].mask.as_deref().cloned().unwrap_or_else(|| (**orig).clone());
+                stroke.apply_mask(&orig.data, &mut m.data, r.pad(1), *value);
+                self.doc.layers[li].mask = Some(Arc::new(m));
                 self.dirty_rect(r);
             }
             Some(Drag::Marquee { b, .. }) | Some(Drag::Gradient { b, .. }) | Some(Drag::Shape { b, .. }) | Some(Drag::Move { b, .. }) | Some(Drag::TextMove { b, .. }) | Some(Drag::BlurRect { b, .. }) => {
@@ -659,9 +726,17 @@ impl Editor {
         match d {
             Drag::Brush { layer, .. } => {
                 let _ = layer;
-                let label = if self.tool == Tool::Eraser { tr("Silgi") } else { tr("Fırça") };
+                let label = match self.tool {
+                    Tool::Eraser => tr("Silgi"),
+                    Tool::Stamp => tr("Klon damgası"),
+                    Tool::Heal => tr("İyileştirme"),
+                    Tool::Tone => tr("Açıkla / karart"),
+                    Tool::Focus => tr("Bulanık / keskin"),
+                    _ => tr("Fırça"),
+                };
                 self.commit(&label)
             }
+            Drag::MaskBrush { .. } => self.commit(&tr("Maske boya")),
             Drag::Marquee { a, mode, .. } => {
                 let r = tools::drag_rect(a, p, None, w, h);
                 if r.w() < 3 && r.h() < 3 {
@@ -799,7 +874,44 @@ impl Editor {
     // ───────────── katmanlar ─────────────
 
     fn layer_action(&mut self, a: &str) -> u32 {
+        let (w, h) = (self.doc.w, self.doc.h);
+        let li = self.doc.active;
+        if a == "mask-edit" {
+            if self.doc.layers[li].mask.is_some() {
+                self.edit_mask = !self.edit_mask;
+            }
+            return S_LAYERS;
+        }
         let ok = match a {
+            "mask-add" if self.doc.layers[li].mask.is_none() => {
+                // seçim varsa yalnızca seçilen yer görünür, yoksa her yer görünür
+                let m = match &self.doc.sel {
+                    Some(s) => (**s).clone(),
+                    None => Mask::rect(w, h, IRect::new(0, 0, w as i32, h as i32)),
+                };
+                self.doc.layers[li].mask = Some(Arc::new(m));
+                self.doc.sel = None;
+                self.edit_mask = true;
+                true
+            }
+            "mask-del" if self.doc.layers[li].mask.is_some() => {
+                self.doc.layers[li].mask = None;
+                self.edit_mask = false;
+                true
+            }
+            "mask-apply" if self.doc.layers[li].mask.is_some() => {
+                let m = self.doc.layers[li].mask.take().unwrap_or_else(|| Arc::new(Mask::empty(w, h)));
+                let mut p = (*self.doc.layers[li].pix).clone();
+                for (px, &mv) in p.data_mut().chunks_exact_mut(4).zip(m.data.iter()) {
+                    for c in px.iter_mut() {
+                        *c = ((*c as u32 * mv as u32 + 127) / 255) as u8;
+                    }
+                }
+                self.doc.layers[li].pix = Arc::new(p);
+                self.doc.layers[li].text = None;
+                self.edit_mask = false;
+                true
+            }
             "add" => {
                 self.doc.new_layer(&trf("Katman {0}", &[&(self.doc.next_id - 1)]));
                 true
@@ -823,6 +935,9 @@ impl Editor {
             "dup" => tr("Katmanı çoğalt"),
             "delete" => tr("Katmanı sil"),
             "merge" => tr("Alttakiyle birleştir"),
+            "mask-add" => tr("Maske ekle"),
+            "mask-del" => tr("Maskeyi sil"),
+            "mask-apply" => tr("Maskeyi uygula"),
             _ => tr("Katmanı taşı"),
         };
         self.commit(&label) | S_TEXT
@@ -862,7 +977,23 @@ impl Editor {
                 v.push(Ov::Poly { pts: render::rect_poly(text::bounds_rect(t)), closed: true });
             }
         }
-        if self.drag.is_none() && matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Draw) {
+        if matches!(self.tool, Tool::Stamp | Tool::Heal) {
+            // kaynak işareti: sürüklerken hedefle birlikte hareket eder
+            let mut at = self.clone_src;
+            if let (Some(src), Some(Drag::Brush { stroke, .. })) = (self.clone_src, &self.drag) {
+                if let Fx::Clone { dx, dy } | Fx::Heal { dx, dy } = stroke.brush.fx {
+                    if let Some((hx, hy)) = self.hover {
+                        at = Some((hx - dx as f32, hy - dy as f32));
+                    }
+                }
+                let _ = src;
+            }
+            if let Some((cx, cy)) = at {
+                v.push(Ov::Poly { pts: vec![(cx - 7.0, cy), (cx + 7.0, cy)], closed: false });
+                v.push(Ov::Poly { pts: vec![(cx, cy - 7.0), (cx, cy + 7.0)], closed: false });
+            }
+        }
+        if (self.drag.is_none() || matches!(self.drag, Some(Drag::Brush { .. }))) && matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Draw | Tool::Stamp | Tool::Heal | Tool::Tone | Tool::Focus) {
             if let Some((hx, hy)) = self.hover {
                 let r = self.opts.size / 2.0;
                 v.push(Ov::Poly { pts: (0..40).map(|i| { let a = i as f32 / 40.0 * std::f32::consts::TAU; (hx + a.cos() * r, hy + a.sin() * r) }).collect(), closed: true });
@@ -922,6 +1053,10 @@ fn tools_for(pro: bool) -> Vec<PhotoToolRow> {
             t("picker", "pipette", tr("Damlalık"), "I"),
             t("brush", "brush", tr("Fırça"), "B"),
             t("eraser", "eraser", tr("Silgi"), "E"),
+            t("stamp", "copy", tr("Klon damgası"), "S"),
+            t("heal", "sparkles", tr("İyileştirme fırçası"), "J"),
+            t("tone", "sun", tr("Açıkla / karart"), "O"),
+            t("focus", "droplet", tr("Bulanık / keskin"), "R"),
             t("gradient", "palette", tr("Degrade"), "G"),
             t("bucket", "bucket", tr("Boya kovası"), "K"),
             t("text", "type", tr("Yazı"), "T"),
@@ -1047,6 +1182,10 @@ fn sync(app: &App, flags: u32) {
             st.set_shape_stroke(e.opts.shape_stroke);
             st.set_grad_kind(if e.opts.radial { "radial" } else { "linear" }.into());
             st.set_grad_fade(e.opts.fade);
+            st.set_fx_mode(match e.tool {
+                Tool::Tone => if e.opts.burn { "burn" } else { "dodge" },
+                _ => if e.opts.sharpen { "sharpen" } else { "blur" },
+            }.into());
         }
         if flags & S_LAYERS != 0 {
             let rows: Vec<PhotoLayerRow> = e.doc.layers.iter().enumerate().map(|(i, l)| PhotoLayerRow {
@@ -1057,8 +1196,13 @@ fn sync(app: &App, flags: u32) {
                 text: l.text.is_some(),
                 blend: tr(l.blend.label()).into(),
                 opacity: l.opacity,
+                mask: l.mask.is_some(),
             }).collect();
             st.set_layers(ModelRc::new(VecModel::from(rows)));
+            let has_mask = e.doc.active_layer().mask.is_some();
+            e.edit_mask &= has_mask;
+            st.set_layer_mask(has_mask);
+            st.set_mask_edit(e.edit_mask);
             let l = e.doc.active_layer();
             st.set_blend_name(tr(l.blend.label()).into());
             st.set_layer_opacity(l.opacity);
@@ -1075,6 +1219,7 @@ fn sync(app: &App, flags: u32) {
                 }
                 st.set_text_size(t.size);
                 st.set_text_bold(t.bold);
+                st.set_text_italic(t.italic);
                 st.set_text_font(if t.font == 0 { "jakarta" } else { "bricolage" }.into());
                 st.set_text_align(["left", "center", "right"][t.align.min(2) as usize].into());
             }
@@ -1383,7 +1528,7 @@ fn adjust_begin(app: &App, op_key: &str) {
     with_ed(|e| {
         let Some(oi) = fx::op_index(op_key) else { return };
         let layer = if e.pro { e.doc.active } else { 0 };
-        e.adjust = Some(Adjust { op: oi, vals: fx::defaults(&fx::OPS[oi]), layer, src: e.doc.layers[layer].pix.clone(), gen: 0, running: false, again: false });
+        e.adjust = Some(Adjust { op: oi, vals: fx::defaults(&fx::OPS[oi]), layer, src: e.doc.layers[layer].pix.clone(), gen: 0, running: false, again: false, scaled: false });
         e.ovr = None;
     });
     sync(app, S_ADJ);
@@ -1415,7 +1560,7 @@ fn adjust_kick(app: &App) {
     if let Some((op, vals, src, sel, gen)) = job {
         let weak = app.as_weak();
         std::thread::spawn(move || {
-            let out = fx::run(&fx::OPS[op], &vals, &src);
+            let out = fx::run_preview(&fx::OPS[op], &vals, &src);
             let out = select::through_sel(&src, &out, sel.as_deref());
             let _ = weak.upgrade_in_event_loop(move |a| adjust_done(&a, gen, out));
         });
@@ -1428,6 +1573,7 @@ fn adjust_done(app: &App, _gen: u32, out: Pixmap) {
         a.running = false;
         let again = a.again;
         let layer = a.layer;
+        a.scaled = fx::preview_factor(out.width(), out.height()) > 1;
         e.ovr = Some((layer, out));
         e.dirty_all();
         Some(again)
@@ -1444,6 +1590,8 @@ fn adjust_apply(app: &App) {
         let a = e.adjust.take()?;
         let op = &fx::OPS[a.op];
         let result = match e.ovr.take() {
+            // küçültülmüş önizleme yerine tam çözünürlükte yeniden hesapla
+            Some(_) if a.scaled => select::through_sel(&a.src, &fx::run(op, &a.vals, &a.src), e.doc.sel.as_deref()),
             Some((_, p)) => p,
             None if fx::is_neutral(op, &a.vals) => return Some(0),
             None => select::through_sel(&a.src, &fx::run(op, &a.vals, &a.src), e.doc.sel.as_deref()),
@@ -1512,7 +1660,22 @@ fn adjust_preset(app: &App, key: &str) {
 // ───────────── tuş ─────────────
 
 /// WestPhoto açıkken tuş; true = tüketildi
+/// Tuş bırakıldı: Boşluk ile kaydırma biter
+pub fn key_up(_app: &App, text: &str) {
+    if text == " " {
+        with_ed(|e| e.space = false);
+    }
+}
+
 pub fn key(app: &App, text: &str, ctrl: bool, shift: bool) -> bool {
+    if text == " " && !ctrl {
+        // Boşluk basılıyken sürükleme görünümü kaydırır (Space-to-pan)
+        return with_ed(|e| {
+            e.space = true;
+            true
+        })
+        .unwrap_or(false);
+    }
     if text == "\u{1b}" {
         let (adj, crop, sel) = with_ed(|e| (e.adjust.is_some() && e.pro, e.crop.is_some(), e.doc.sel.is_some())).unwrap_or((false, false, false));
         if adj {
@@ -1618,6 +1781,10 @@ pub fn key(app: &App, text: &str, ctrl: bool, shift: bool) -> bool {
         (true, "b") => Some("brush"),
         (false, "b") => Some("draw"),
         (true, "e") => Some("eraser"),
+        (true, "s") => Some("stamp"),
+        (true, "j") => Some("heal"),
+        (true, "o") => Some("tone"),
+        (true, "r") => Some("focus"),
         (true, "g") => Some("gradient"),
         (true, "k") => Some("bucket"),
         (_, "t") => Some("text"),
@@ -1790,6 +1957,11 @@ pub fn wire(app: &App, svc: Option<Services>) {
             e.opts.radial = s.get_grad_kind().as_str() == "radial";
             e.opts.fade = s.get_grad_fade();
             e.opts.aspect = Editor::aspect_of(s.get_aspect().as_str());
+            match (e.tool, s.get_fx_mode().as_str()) {
+                (Tool::Tone, m) => e.opts.burn = m == "burn",
+                (Tool::Focus, m) => e.opts.sharpen = m == "sharpen",
+                _ => {}
+            }
             e.view_dirty = true;
         });
         update(&a);
@@ -1858,6 +2030,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
         let f = with_ed(|e| e.text_edit(|t| match k.as_str() {
             "size" => t.size = size.clamp(8.0, 400.0),
             "bold" => t.bold = !t.bold,
+            "italic" => t.italic = !t.italic,
             s if s.starts_with("font:") => t.font = if &s[5..] == "bricolage" { 1 } else { 0 },
             s if s.starts_with("align:") => t.align = match &s[6..] { "center" => 1, "right" => 2, _ => 0 },
             _ => {}
@@ -1959,7 +2132,7 @@ pub fn shot(app: &App, _overlay: &str) {
         app.global::<PhotoState>().set_tab(tab.clone().into());
         if tab == "adjust" && !simple {
             with_ed(|e| {
-                e.adjust = Some(Adjust { op: fx::op_index("vignette").unwrap_or(0), vals: vec![60.0, 40.0, 50.0], layer: e.doc.active, src: e.doc.layers[e.doc.active].pix.clone(), gen: 0, running: false, again: false });
+                e.adjust = Some(Adjust { op: fx::op_index("vignette").unwrap_or(0), vals: vec![60.0, 40.0, 50.0], layer: e.doc.active, src: e.doc.layers[e.doc.active].pix.clone(), gen: 0, running: false, again: false, scaled: false });
             });
             adjust_compute_now();
             sync(app, S_ADJ);
@@ -1983,7 +2156,7 @@ fn adjust_compute_now() {
 fn adjust_begin_sync(app: &App) {
     with_ed(|e| {
         let oi = fx::op_index("simple").unwrap_or(0);
-        e.adjust = Some(Adjust { op: oi, vals: SIMPLE_PRESETS[2].to_vec(), layer: 0, src: e.doc.layers[0].pix.clone(), gen: 0, running: false, again: false });
+        e.adjust = Some(Adjust { op: oi, vals: SIMPLE_PRESETS[2].to_vec(), layer: 0, src: e.doc.layers[0].pix.clone(), gen: 0, running: false, again: false, scaled: false });
     });
     adjust_compute_now();
     sync(app, S_ADJ);

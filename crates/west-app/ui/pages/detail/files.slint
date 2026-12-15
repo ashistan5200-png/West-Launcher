@@ -45,10 +45,10 @@ export component FilesTab inherits VerticalLayout {
                 text <=> DetailState.edit-text; wrap: no-wrap; color: #e4e0f7; font-size: 12.5px; font-family: "JetBrains Mono";
                 // imleç görünür alanın dışına çıkınca kaydırma onu izler
                 cursor-position-changed(p) => {
-                    if (p.y + 20px > -sv.viewport-y + sv.visible-height) { sv.viewport-y = -(p.y + 20px - sv.visible-height); }
-                    if (p.y < -sv.viewport-y) { sv.viewport-y = -p.y; }
-                    if (p.x + 24px > -sv.viewport-x + sv.visible-width) { sv.viewport-x = -(p.x + 24px - sv.visible-width); }
-                    if (p.x < -sv.viewport-x) { sv.viewport-x = -p.x; }
+                    if (p.y + 20px > -sv.content-y + sv.visible-height) { sv.content-y = -(p.y + 20px - sv.visible-height); }
+                    if (p.y < -sv.content-y) { sv.content-y = -p.y; }
+                    if (p.x + 24px > -sv.content-x + sv.visible-width) { sv.content-x = -(p.x + 24px - sv.visible-width); }
+                    if (p.x < -sv.content-x) { sv.content-x = -p.x; }
                 }
                 selection-background-color: #ff8a4c66; selection-foreground-color: white;
                 edited => { DetailState.edit-dirty = true; }

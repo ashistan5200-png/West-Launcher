@@ -1,12 +1,20 @@
 {
  "AYARLAMALAR VE FİLTRELER": "ANPASSUNGEN UND FILTER",
+ "Alt+tık: kaynağı seç, sonra boyayarak kopyala": "Alt+Klick: Quelle wählen, dann zum Kopieren malen",
+ "Alt+tık: kaynağı seç, sonra lekenin üstünü boya": "Alt+Klick: Quelle wählen, dann über den Makel malen",
  "Alttakiyle birleştir": "Nach unten zusammenführen",
+ "Açıkla": "Aufhellen",
+ "Açıkla / karart": "Abwedeln / Nachbelichten",
  "Açıldı": "Geöffnet",
+ "Boyayarak açıkla ya da karart": "Malen, um aufzuhellen oder abzudunkeln",
+ "Boyayarak bulanıklaştır ya da keskinleştir": "Malen, um zu verwischen oder zu schärfen",
+ "Bulanık / keskin": "Weichzeichnen / Schärfen",
  "Daralt": "Verkleinern",
  "Dolgu": "Füllung",
  "Doygunluk / Canlılık": "Sättigung / Dynamik",
  "EFEKTLER": "EFFEKTE",
  "Ekran görüntüsü düzenleyici": "Screenshot-Editor",
+ "Eğik": "Kursiv",
  "Genişlet": "Erweitern",
  "Gizlemek istediğin alanı sürükleyerek seç": "Ziehe über den Bereich, den du verbergen möchtest",
  "Görüntü üzerinde sürükleyerek çiz": "Zum Zeichnen über das Bild ziehen",
@@ -20,6 +28,8 @@
  "Katman opaklığı": "Ebenendeckkraft",
  "Katmanı taşı": "Ebene verschieben",
  "Kutu": "Rahmen",
+ "MASKE": "MASKE",
+ "Maske boya": "Maske malen",
  "Normal": "Normal",
  "Orijinal dosya hiçbir zaman değişmez; düzenlenmiş kopya galeriye eklenir.": "Die Originaldatei bleibt unverändert; die bearbeitete Kopie wird der Galerie hinzugefügt.",
  "Orijinal dosya hiçbir zaman değiştirilmez": "Die Originaldatei wird nie verändert",
@@ -48,5 +58,7 @@
  "WestPhoto modu: açık": "WestPhoto-Modus: an",
  "YAZI": "TEXT",
  "Yazı ekle": "Text hinzufügen",
- "Yumuşat": "Weichzeichnen"
+ "Yumuşat": "Weichzeichnen",
+ "İyileştirme": "Reparatur",
+ "İyileştirme fırçası": "Reparaturpinsel"
 }

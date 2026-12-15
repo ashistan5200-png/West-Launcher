@@ -17,6 +17,8 @@ pub struct TextData {
     pub size: f32,
     pub color: [u8; 3],
     pub bold: bool,
+    /// eğik: glifler satır yüksekliğine göre yana yatırılır
+    pub italic: bool,
     /// 0 sol, 1 orta, 2 sağ
     pub align: u8,
     pub x: f32,
@@ -26,7 +28,7 @@ pub struct TextData {
 
 impl TextData {
     pub fn new(x: f32, y: f32, color: [u8; 3]) -> Self {
-        Self { text: "West".into(), font: 0, size: 64.0, color, bold: true, align: 0, x, y, line_height: 1.2 }
+        Self { text: "West".into(), font: 0, size: 64.0, color, bold: true, italic: false, align: 0, x, y, line_height: 1.2 }
     }
 }
 
@@ -54,12 +56,15 @@ fn line_width<F: Font>(sf: &ab_glyph::PxScaleFont<&F>, line: &str) -> f32 {
     w
 }
 
+/// Eğik yazının yatış katsayısı (yaklaşık 12 derece)
+const SHEAR: f32 = 0.21;
+
 /// Metnin kapladığı alan (belge koordinatı)
 pub fn bounds(t: &TextData) -> (f32, f32, f32, f32) {
     let font = font_of(t);
     let sf = font.as_scaled(PxScale::from(t.size));
     let lines: Vec<&str> = t.text.split('\n').collect();
-    let w = lines.iter().map(|l| line_width(&sf, l)).fold(4.0, f32::max);
+    let w = lines.iter().map(|l| line_width(&sf, l)).fold(4.0, f32::max) + if t.italic { t.size * SHEAR } else { 0.0 };
     let h = lines.len() as f32 * t.size * t.line_height;
     let x = match t.align {
         1 => t.x - w / 2.0,
@@ -102,7 +107,10 @@ pub fn render(w: u32, h: u32, t: &TextData) -> Pixmap {
             let b = og.px_bounds();
             let (bx, by) = (b.min.x as i32, b.min.y as i32);
             og.draw(|gx, gy, cov| {
-                let (px, py) = (bx + gx as i32, by + gy as i32);
+                let py = by + gy as i32;
+                // eğik: taban çizgisinden uzaklaştıkça sağa kaydır
+                let lean = if t.italic { ((base - py as f32) * SHEAR).round() as i32 } else { 0 };
+                let (px, py) = (bx + gx as i32 + lean, py);
                 if px < 0 || py < 0 || px >= pw || py >= ph || cov <= 0.0 {
                     return;
                 }
@@ -147,5 +155,18 @@ mod tests {
         t.align = 1;
         let (x2, _, w2, _) = bounds(&t);
         assert!((x2 + w2 / 2.0 - 100.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn italic_leans_right_at_the_top() {
+        let mut t = TextData::new(10.0, 10.0, [255, 255, 255]);
+        t.text = "I".into();
+        let first_col = |p: &Pixmap, y: u32| (0..200u32).find(|x| p.data()[((y * 200 + x) * 4 + 3) as usize] > 128);
+        let n = render(200, 120, &t);
+        t.italic = true;
+        let i = render(200, 120, &t);
+        let top = (10..60).find(|y| first_col(&n, *y).is_some()).unwrap();
+        let (a, b) = (first_col(&n, top + 2).unwrap(), first_col(&i, top + 2).unwrap());
+        assert!(b > a, "üstte sağa kaymalı: {a} {b}");
     }
 }

@@ -63,12 +63,13 @@ export component TextPanel inherits Rectangle {
     PSlider { x: 0; y: 94px; width: parent.width; label: @tr("Yazı boyutu"); value: PhotoState.text-size; min: 8; max: 400; text: round(PhotoState.text-size) + " px"; changed(v) => { PhotoState.text-size = v; PhotoState.text-opts("size"); } }
     Seg { x: 0; y: 140px; items: [{ key: "jakarta", label: "Jakarta" }, { key: "bricolage", label: "Bricolage" }]; value: PhotoState.text-font; picked(k) => { PhotoState.text-opts("font:" + k); } }
     Chip { x: 160px; y: 140px; label: @tr("Kalın"); on: PhotoState.text-bold; clicked => { PhotoState.text-opts("bold"); } }
+    Chip { x: 240px; y: 140px; label: @tr("Eğik"); on: PhotoState.text-italic; clicked => { PhotoState.text-opts("italic"); } }
     Seg { x: 0; y: 184px; items: [{ key: "left", label: @tr("Sol") }, { key: "center", label: @tr("Orta") }, { key: "right", label: @tr("Sağ") }]; value: PhotoState.text-align; picked(k) => { PhotoState.text-opts("align:" + k); } }
 }
 
 export component LayersPanel inherits Rectangle {
     property <int> n: PhotoState.layers.length;
-    height: 416px + (PhotoState.layer-text ? 250px : 0px);
+    height: 460px + (PhotoState.layer-text ? 250px : 0px);
     // eylemler
     HorizontalLayout {
         x: 0; y: 0; width: parent.width; height: 36px; spacing: 6px; alignment: start;
@@ -113,8 +114,16 @@ export component LayersPanel inherits Rectangle {
         Chip { label: @tr("Parıltı"); on: PhotoState.fx-glow; clicked => { PhotoState.fx-toggle("glow"); } }
         Chip { label: @tr("Çizgi"); on: PhotoState.fx-stroke; clicked => { PhotoState.fx-toggle("stroke"); } }
     }
+    Heading { x: 2px; y: 414px; text: @tr("MASKE"); }
+    HorizontalLayout {
+        x: 0; y: 434px; width: parent.width; height: 32px; spacing: 6px; alignment: start;
+        if !PhotoState.layer-mask : Chip { label: @tr("Maske ekle"); clicked => { PhotoState.layer-action("mask-add"); } }
+        if PhotoState.layer-mask : Chip { label: @tr("Düzenle"); on: PhotoState.mask-edit; clicked => { PhotoState.layer-action("mask-edit"); } }
+        if PhotoState.layer-mask : Chip { label: @tr("Uygula"); clicked => { PhotoState.layer-action("mask-apply"); } }
+        if PhotoState.layer-mask : Chip { label: @tr("Sil"); clicked => { PhotoState.layer-action("mask-del"); } }
+    }
     if PhotoState.layer-text : Rectangle {
-        x: 0; y: 416px; width: parent.width; height: 240px;
+        x: 0; y: 468px; width: parent.width; height: 240px;
         Heading { x: 2px; y: 0; text: @tr("YAZI"); }
         TextPanel { x: 0; y: 20px; width: parent.width; }
     }

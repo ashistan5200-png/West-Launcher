@@ -4,6 +4,23 @@ use super::doc::{blank, IRect};
 use super::select::Mask;
 use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke as SkStroke, Transform};
 
+/// Fırçanın pikselleri nasıl değiştirdiği
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fx {
+    /// düz boya (ya da silgi)
+    Paint,
+    /// açıkla / karart: pozlama fırçaları
+    Dodge,
+    Burn,
+    /// bulanıklaştır / keskinleştir fırçaları
+    Blur,
+    Sharpen,
+    /// klon damgası: kaynak = hedef - (dx, dy)
+    Clone { dx: i32, dy: i32 },
+    /// iyileştirme: kaynağın dokusu, hedefin rengi ve ışığıyla
+    Heal { dx: i32, dy: i32 },
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Brush {
     /// çap (px)
@@ -14,6 +31,7 @@ pub struct Brush {
     pub opacity: f32,
     pub color: [u8; 3],
     pub erase: bool,
+    pub fx: Fx,
 }
 
 /// Tek bir fırça vuruşu: yuvarlak damgalar yol boyunca kapsama tamponuna işlenir (en büyük değer kalır),
@@ -87,6 +105,10 @@ impl Stroke {
         let w = self.w as usize;
         let op = self.brush.opacity.clamp(0.0, 1.0);
         let col = self.brush.color;
+        if self.brush.fx != Fx::Paint {
+            self.apply_fx(orig, dst, sel, rect, op);
+            return;
+        }
         for y in rect.y0 as usize..rect.y1 as usize {
             for x in rect.x0 as usize..rect.x1 as usize {
                 let i = y * w + x;
@@ -110,6 +132,124 @@ impl Stroke {
                     }
                     d[3] = (o[3] as f32 * (1.0 - c) + 255.0 * c + 0.5).min(255.0) as u8;
                 }
+            }
+        }
+    }
+}
+
+/// Ön-çarpılmış `p` üzerinde (x, y) çevresindeki (2r+1)² kutunun ortalaması
+fn box_avg(p: &[u8], w: i32, h: i32, x: i32, y: i32, r: i32) -> [f32; 4] {
+    let mut acc = [0f32; 4];
+    let mut n = 0f32;
+    for yy in (y - r).max(0)..=(y + r).min(h - 1) {
+        for xx in (x - r).max(0)..=(x + r).min(w - 1) {
+            let o = ((yy * w + xx) * 4) as usize;
+            for k in 0..4 {
+                acc[k] += p[o + k] as f32;
+            }
+            n += 1.0;
+        }
+    }
+    if n > 0.0 {
+        for v in &mut acc {
+            *v /= n;
+        }
+    }
+    acc
+}
+
+fn px_at(p: &[u8], w: i32, h: i32, x: i32, y: i32) -> [f32; 4] {
+    if x < 0 || y < 0 || x >= w || y >= h {
+        return [0.0; 4];
+    }
+    let o = ((y * w + x) * 4) as usize;
+    [p[o] as f32, p[o + 1] as f32, p[o + 2] as f32, p[o + 3] as f32]
+}
+
+impl Stroke {
+    /// Boyama dışındaki fırçalar (açıkla/karart, bulanık/keskin, klon, iyileştir)
+    fn apply_fx(&self, orig: &Pixmap, dst: &mut Pixmap, sel: Option<&Mask>, rect: IRect, op: f32) {
+        let (w, h) = (self.w as i32, self.h as i32);
+        let od = orig.data();
+        let blur_r = ((self.brush.size / 14.0).round() as i32).clamp(1, 5);
+        for y in rect.y0..rect.y1 {
+            for x in rect.x0..rect.x1 {
+                let i = (y * w + x) as usize;
+                let mut c = self.cov[i] as f32 / 255.0 * op;
+                if let Some(s) = sel {
+                    c *= s.data[i] as f32 / 255.0;
+                }
+                let o = px_at(od, w, h, x, y);
+                let mut out = o;
+                if c > 0.0 {
+                    match self.brush.fx {
+                        Fx::Dodge => {
+                            let k = c * 0.45;
+                            for v in out.iter_mut().take(3) {
+                                *v = *v + (o[3] - *v) * k;
+                            }
+                        }
+                        Fx::Burn => {
+                            let k = c * 0.45;
+                            for v in out.iter_mut().take(3) {
+                                *v *= 1.0 - k;
+                            }
+                        }
+                        Fx::Blur => {
+                            let a = box_avg(od, w, h, x, y, blur_r);
+                            for k in 0..4 {
+                                out[k] = o[k] * (1.0 - c) + a[k] * c;
+                            }
+                        }
+                        Fx::Sharpen => {
+                            let a = box_avg(od, w, h, x, y, 1);
+                            for k in 0..3 {
+                                out[k] = (o[k] + (o[k] - a[k]) * c * 1.6).clamp(0.0, o[3]);
+                            }
+                        }
+                        Fx::Clone { dx, dy } => {
+                            let s = px_at(od, w, h, x - dx, y - dy);
+                            for k in 0..4 {
+                                out[k] = o[k] * (1.0 - c) + s[k] * c;
+                            }
+                        }
+                        Fx::Heal { dx, dy } => {
+                            let s = px_at(od, w, h, x - dx, y - dy);
+                            let (sa, da) = (box_avg(od, w, h, x - dx, y - dy, 3), box_avg(od, w, h, x, y, 3));
+                            let mut healed = [0f32; 4];
+                            for k in 0..3 {
+                                healed[k] = (da[k] + (s[k] - sa[k])).clamp(0.0, 255.0);
+                            }
+                            healed[3] = s[3];
+                            let ha = healed[3].max(1.0);
+                            for k in 0..3 {
+                                healed[k] = healed[k].min(ha);
+                            }
+                            for k in 0..4 {
+                                out[k] = o[k] * (1.0 - c) + healed[k] * c;
+                            }
+                        }
+                        Fx::Paint => {}
+                    }
+                }
+                let d = &mut dst.data_mut()[i * 4..i * 4 + 4];
+                for k in 0..4 {
+                    d[k] = (out[k] + 0.5).clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+    }
+
+    /// Fırça kapsamasını gri tonlu maskeye uygular (`value`: 255 göster, 0 gizle)
+    pub fn apply_mask(&self, orig: &[u8], dst: &mut [u8], rect: IRect, value: u8) {
+        let rect = rect.clamp(self.w, self.h);
+        let w = self.w as usize;
+        let op = self.brush.opacity.clamp(0.0, 1.0);
+        for y in rect.y0 as usize..rect.y1 as usize {
+            for x in rect.x0 as usize..rect.x1 as usize {
+                let i = y * w + x;
+                let c = self.cov[i] as f32 / 255.0 * op;
+                dst[i] = (orig[i] as f32 * (1.0 - c) + value as f32 * c + 0.5).clamp(0.0, 255.0) as u8;
             }
         }
     }
@@ -305,7 +445,7 @@ mod tests {
     }
 
     fn brush(size: f32) -> Brush {
-        Brush { size, hardness: 1.0, opacity: 1.0, color: [255, 0, 0], erase: false }
+        Brush { size, hardness: 1.0, opacity: 1.0, color: [255, 0, 0], erase: false, fx: Fx::Paint }
     }
 
     #[test]
@@ -413,5 +553,29 @@ mod tests {
         assert_eq!((c.x1, c.y1), (200, 100));
         let rev = drag_rect((60.0, 60.0), (10.0, 20.0), None, 200, 100);
         assert_eq!((rev.x0, rev.y0, rev.x1, rev.y1), (10, 20, 60, 60));
+    }
+
+    #[test]
+    fn fx_brushes_change_pixels_as_expected() {
+        use tiny_skia::Pixmap;
+        let mut src = Pixmap::new(40, 40).unwrap();
+        for (i, p) in src.data_mut().chunks_exact_mut(4).enumerate() {
+            let v = if (i % 40) < 20 { 60 } else { 200 };
+            p.copy_from_slice(&[v, v, v, 255]);
+        }
+        let run = |fx: Fx| {
+            let mut st = Stroke::new(40, 40, Brush { fx, ..brush(24.0) });
+            let r = st.stamp_to(20.0, 20.0);
+            let mut dst = src.clone();
+            st.apply(&src, &mut dst, None, r.pad(2));
+            dst
+        };
+        let at = |p: &Pixmap, x: usize, y: usize| p.data()[(y * 40 + x) * 4];
+        assert!(at(&run(Fx::Dodge), 10, 20) > 60, "açıkla");
+        assert!(at(&run(Fx::Burn), 30, 20) < 200, "karart");
+        let b = run(Fx::Blur);
+        assert!(at(&b, 19, 20) > 60 && at(&b, 20, 20) < 200, "bulanık kenar yumuşar");
+        let k = run(Fx::Clone { dx: 10, dy: 0 });
+        assert_eq!(at(&k, 22, 20), 60, "klon: kaynak 12,20 koyu");
     }
 }

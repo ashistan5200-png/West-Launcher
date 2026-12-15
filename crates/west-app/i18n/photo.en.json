@@ -1,12 +1,20 @@
 {
  "AYARLAMALAR VE FİLTRELER": "ADJUSTMENTS AND FILTERS",
+ "Alt+tık: kaynağı seç, sonra boyayarak kopyala": "Alt+click: pick the source, then paint to copy",
+ "Alt+tık: kaynağı seç, sonra lekenin üstünü boya": "Alt+click: pick the source, then paint over the blemish",
  "Alttakiyle birleştir": "Merge down",
+ "Açıkla": "Dodge",
+ "Açıkla / karart": "Dodge / burn",
  "Açıldı": "Opened",
+ "Boyayarak açıkla ya da karart": "Paint to lighten or darken",
+ "Boyayarak bulanıklaştır ya da keskinleştir": "Paint to blur or sharpen",
+ "Bulanık / keskin": "Blur / sharpen",
  "Daralt": "Shrink",
  "Dolgu": "Fill",
  "Doygunluk / Canlılık": "Saturation / Vibrance",
  "EFEKTLER": "EFFECTS",
  "Ekran görüntüsü düzenleyici": "Screenshot editor",
+ "Eğik": "Italic",
  "Genişlet": "Grow",
  "Gizlemek istediğin alanı sürükleyerek seç": "Drag over the area you want to hide",
  "Görüntü üzerinde sürükleyerek çiz": "Drag over the image to draw",
@@ -20,6 +28,8 @@
  "Katman opaklığı": "Layer opacity",
  "Katmanı taşı": "Move layer",
  "Kutu": "Box",
+ "MASKE": "MASK",
+ "Maske boya": "Paint mask",
  "Normal": "Normal",
  "Orijinal dosya hiçbir zaman değişmez; düzenlenmiş kopya galeriye eklenir.": "The original file never changes; the edited copy is added to the gallery.",
  "Orijinal dosya hiçbir zaman değiştirilmez": "The original file is never modified",
@@ -48,5 +58,7 @@
  "WestPhoto modu: açık": "WestPhoto mode: on",
  "YAZI": "TEXT",
  "Yazı ekle": "Add text",
- "Yumuşat": "Feather"
+ "Yumuşat": "Feather",
+ "İyileştirme": "Healing",
+ "İyileştirme fırçası": "Healing brush"
 }

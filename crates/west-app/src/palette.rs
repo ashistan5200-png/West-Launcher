@@ -622,6 +622,14 @@ pub fn wire(app: &App, svc: Option<Services>) {
         key(&a, text.as_str(), ctrl, shift)
     });
     let weak = app.as_weak();
+    st.on_key_up(move |text| {
+        if let Some(a) = weak.upgrade() {
+            if text.as_str() == " " && a.global::<PhotoState>().get_open() {
+                crate::photo::key_up(&a, text.as_str());
+            }
+        }
+    });
+    let weak = app.as_weak();
     st.on_query_changed(move || {
         if let Some(a) = weak.upgrade() {
             refresh(&a);

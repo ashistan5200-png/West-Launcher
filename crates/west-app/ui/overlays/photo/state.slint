@@ -1,6 +1,6 @@
 // WestPhoto ortak durumu. Rust tarafı `src/photo/`.
 export struct PhotoToolRow { key: string, icon: string, label: string, hint: string }
-export struct PhotoLayerRow { name: string, visible: bool, active: bool, thumb: image, text: bool, blend: string, opacity: float }
+export struct PhotoLayerRow { name: string, visible: bool, active: bool, thumb: image, text: bool, blend: string, opacity: float, mask: bool }
 export struct PhotoParam { label: string, min: float, max: float, value: float, text: string }
 export struct PhotoOpRow { key: string, label: string, on: bool }
 
@@ -43,18 +43,23 @@ export global PhotoState {
     in-out property <string> grad-kind: "linear";
     in-out property <bool> grad-fade: false;
     in-out property <string> aspect: "free";
+    // açıkla/karart ve bulanık/keskin fırçalarının kipi: dodge, burn, blur, sharpen
+    in-out property <string> fx-mode: "dodge";
     // paneller
     in-out property <string> tab: "layers";
     in property <[PhotoLayerRow]> layers;
     in property <string> blend-name: "Normal";
     in property <float> layer-opacity: 1.0;
     in property <bool> layer-text;
+    in property <bool> layer-mask;
+    in property <bool> mask-edit;
     in property <bool> fx-shadow;
     in property <bool> fx-glow;
     in property <bool> fx-stroke;
     in-out property <string> text-value;
     in-out property <float> text-size: 64;
     in property <bool> text-bold: true;
+    in property <bool> text-italic;
     in property <string> text-font: "jakarta";
     in property <string> text-align: "left";
     in property <[string]> history;

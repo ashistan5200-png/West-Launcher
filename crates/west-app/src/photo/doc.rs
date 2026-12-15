@@ -277,6 +277,8 @@ pub struct Layer {
     pub blend: Blend,
     pub text: Option<TextData>,
     pub fx: Effects,
+    /// katman maskesi: 255 görünür, 0 gizli
+    pub mask: Option<Arc<super::select::Mask>>,
 }
 
 #[derive(Clone)]
@@ -298,7 +300,7 @@ impl Doc {
     /// Tek "Arka plan" katmanlı belge
     pub fn from_pixmap(p: Pixmap, name: &str) -> Doc {
         let (w, h) = (p.width(), p.height());
-        let layer = Layer { id: 1, name: name.to_string(), pix: Arc::new(p), visible: true, opacity: 1.0, blend: Blend::Normal, text: None, fx: Effects::default() };
+        let layer = Layer { id: 1, name: name.to_string(), pix: Arc::new(p), visible: true, opacity: 1.0, blend: Blend::Normal, text: None, fx: Effects::default(), mask: None };
         Doc { w, h, layers: vec![layer], active: 0, sel: None, next_id: 2 }
     }
 
@@ -319,7 +321,7 @@ impl Doc {
     }
 
     pub fn new_layer(&mut self, name: &str) -> usize {
-        let l = Layer { id: self.next_id, name: name.to_string(), pix: Arc::new(blank(self.w, self.h)), visible: true, opacity: 1.0, blend: Blend::Normal, text: None, fx: Effects::default() };
+        let l = Layer { id: self.next_id, name: name.to_string(), pix: Arc::new(blank(self.w, self.h)), visible: true, opacity: 1.0, blend: Blend::Normal, text: None, fx: Effects::default(), mask: None };
         self.next_id += 1;
         let at = (self.active + 1).min(self.layers.len());
         self.layers.insert(at, l);
@@ -375,6 +377,7 @@ impl Doc {
         let flat = tmp.flatten();
         below.pix = Arc::new(flat);
         below.text = None;
+        below.mask = None;
         true
     }
 
@@ -399,6 +402,15 @@ impl Doc {
         }
         for l in &mut self.layers {
             l.pix = Arc::new(crop_pixmap(&l.pix, r));
+            if let Some(m) = &l.mask {
+                let mut nm = super::select::Mask::rect(r.w() as u32, r.h() as u32, IRect::new(0, 0, r.w(), r.h()));
+                for y in 0..r.h() as usize {
+                    for x in 0..r.w() as usize {
+                        nm.data[y * r.w() as usize + x] = m.data[(y + r.y0 as usize) * m.w as usize + x + r.x0 as usize];
+                    }
+                }
+                l.mask = Some(Arc::new(nm));
+            }
             if let Some(t) = &mut l.text {
                 t.x -= r.x0 as f32;
                 t.y -= r.y0 as f32;
@@ -499,7 +511,22 @@ pub fn composite(doc: &Doc, out: &mut [u8], r: IRect, ovr: Option<(usize, &Pixma
             Some((oi, p)) if oi == i => p,
             _ => &l.pix,
         };
-        owned.push(if l.visible && l.fx.any() { Some(super::fx::with_effects(src, &l.fx)) } else { None });
+        let fxed = if l.visible && l.fx.any() { Some(super::fx::with_effects(src, &l.fx)) } else { None };
+        // katman maskesi: ön-çarpılmış pikselin dört kanalı da maskeyle ölçeklenir
+        owned.push(match (&l.mask, l.visible) {
+            (Some(m), true) => {
+                let mut p = fxed.unwrap_or_else(|| src.clone());
+                for (px, &mv) in p.data_mut().chunks_exact_mut(4).zip(m.data.iter()) {
+                    if mv != 255 {
+                        for c in px.iter_mut() {
+                            *c = ((*c as u32 * mv as u32 + 127) / 255) as u8;
+                        }
+                    }
+                }
+                Some(p)
+            }
+            _ => fxed,
+        });
     }
     let mut srcs: Vec<Src> = Vec::new();
     for (i, l) in doc.layers.iter().enumerate() {
@@ -542,7 +569,7 @@ mod tests {
 
     fn two(back: [u8; 4], front: [u8; 4], mode: Blend, op: f32) -> [u8; 4] {
         let mut d = Doc::from_pixmap(px(back), "a");
-        d.layers.push(Layer { id: 9, name: "b".into(), pix: Arc::new(px(front)), visible: true, opacity: op, blend: mode, text: None, fx: Effects::default() });
+        d.layers.push(Layer { id: 9, name: "b".into(), pix: Arc::new(px(front)), visible: true, opacity: op, blend: mode, text: None, fx: Effects::default(), mask: None });
         let p = d.flatten();
         let s = p.data();
         [s[0], s[1], s[2], s[3]]
@@ -622,5 +649,21 @@ mod tests {
         p.data_mut()[o..o + 4].copy_from_slice(&[9, 8, 7, 255]);
         let c = crop_pixmap(&p, IRect::new(1, 2, 3, 4));
         assert_eq!(&c.data()[0..4], &[9, 8, 7, 255]);
+    }
+
+    #[test]
+    fn layer_mask_hides_pixels() {
+        let mut d = Doc::from_pixmap(blank(4, 1), "bg");
+        for px in Arc::make_mut(&mut d.layers[0].pix).data_mut().chunks_exact_mut(4) {
+            px.copy_from_slice(&[255, 0, 0, 255]);
+        }
+        let mut m = super::super::select::Mask::rect(4, 1, IRect::new(0, 0, 4, 1));
+        m.data[0] = 0;
+        m.data[1] = 128;
+        d.layers[0].mask = Some(Arc::new(m));
+        let f = d.flatten();
+        assert_eq!(f.data()[3], 0);
+        assert!(f.data()[7] > 100 && f.data()[7] < 160);
+        assert_eq!(f.data()[11], 255);
     }
 }
