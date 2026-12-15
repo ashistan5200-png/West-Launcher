@@ -1,9 +1,16 @@
-# Rust sürümünün (west-client) deneme derlemesi. Yalnızca elle çalıştırılır ve
-# hiçbir şey yayınlamaz: derlemeyi "Artifacts" olarak bırakır, yayın akışına (release.yml) dokunmaz.
+# Rust sürümünün (west-client) deneme derlemesi. Hiçbir şey yayınlamaz:
+# kurulum dosyalarını "Artifacts" olarak bırakır, yayın akışına (release.yml) dokunmaz.
+# Elle çalışır; ayrıca bu dosya ya da paketleme betiği rust-launcher dalında değişince çalışır.
 name: Rust beta (elle)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [rust-launcher]
+    paths:
+      - ".github/workflows/rust-beta.yml"
+      - "scripts/package-rust.sh"
+      - "crates/west-app/Packager.toml"
 
 permissions:
   contents: read
@@ -15,26 +22,39 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            file: west-client.exe
-            name: West-Client-Rust-Windows
+            platform: windows
           - os: macos-latest
-            file: west-client
-            name: West-Client-Rust-macOS
+            platform: macos
           - os: ubuntu-22.04
-            file: west-client
-            name: West-Client-Rust-Linux
+            platform: linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
       - name: Linux bağımlılıkları
-        if: matrix.os == 'ubuntu-22.04'
+        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev libgl1-mesa-dev libssl-dev pkg-config
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev libgl1-mesa-dev libssl-dev pkg-config \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libfuse2 file xdg-utils
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
       - uses: swatinem/rust-cache@v2
-      - run: cargo build --release -p west-app
+
+      - name: Kurulum dosyalarını derle
+        shell: bash
+        run: scripts/package-rust.sh ${{ matrix.platform }}
+
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
-          path: target/release/${{ matrix.file }}
+          name: West-Client-Rust-${{ matrix.platform }}
+          path: dist-rust/West-*
+          if-no-files-found: error
