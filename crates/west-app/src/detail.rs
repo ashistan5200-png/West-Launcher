@@ -735,8 +735,24 @@ pub fn on_game_exit(app: &App, payload: serde_json::Value) {
     }
 }
 
-/// `live-relaunch` ve `live-relaunched` olayları (şimdilik yalnızca durum bilgisi)
-pub fn on_live(_app: &App, _event: &str, _payload: serde_json::Value) {}
+/// Oyun içi mod merkezi: "live-relaunch" değişiklikler uygulandıktan sonra aynı dünyaya/sunucuya geri açar,
+/// "live-relaunched" oyun yeni oturumla açıldığında çalışıyor durumunu tazeler
+pub fn on_live(app: &App, event: &str, payload: serde_json::Value) {
+    if event == "live-relaunched" {
+        crate::reload(app);
+        sync_running(app);
+        return;
+    }
+    let Some(id) = payload["instanceId"].as_str().map(str::to_string) else { return };
+    let join = payload["join"].as_str().map(str::to_string);
+    let Some(sv) = svc(app) else { return };
+    let weak = app.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(400), move || {
+        if weak.upgrade().is_some() {
+            sv.launch(id, join);
+        }
+    });
+}
 
 // ───────────── düğmeler ─────────────
 

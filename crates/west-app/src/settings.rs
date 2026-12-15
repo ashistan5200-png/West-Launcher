@@ -422,7 +422,7 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
                 toggle("cursor_trail", &tr("İmleç parçacıkları"), &tr("Fare geçtiği yerde sönen küçük, parlak pikseller bırakır."), s.theme.cursor_trail),
                 choice("opacity", &tr("Yüzey opaklığı"), &tr("Kartların ve panellerin arkasının ne kadar dolu görüneceği."), &opacity_key(s.theme.opacity), &[("60", "%60".into()), ("75", "%75".into()), ("94", "%94".into()), ("100", "%100".into())]),
                 toggle("ashi_pet", &tr("Ashi köşede otursun"), &tr("Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur (tıklayınca uyanır)."), c.pet),
-                toggle("ashi_sfx", &tr("Ashi sesleri"), &tr("Ashi zıplarken, elma yerken ya da korkarken küçük sesler çıkarır."), c.sfx),
+                // "Ashi sesleri" anahtarı yok: ses çıkışı için ek sistem kitaplığı gerekir, Rust sürümünde sesler yok
             ],
         )],
         "game" => {

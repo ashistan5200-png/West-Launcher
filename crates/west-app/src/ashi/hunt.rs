@@ -60,16 +60,32 @@ fn seed() -> usize {
     })
 }
 
+/// Av süren paketin kimliği (her iş parçacığından okunabilir; Oyna düğmesi av sürerken kilitlenir)
+static HUNTING: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn hunting(id: &str) -> bool {
+    HUNTING.lock().map(|h| h.as_deref() == Some(id)).unwrap_or(false)
+}
+
+fn lock_sync() {
+    let id = VIEW.with(|v| v.borrow().as_ref().filter(|v| v.status == Status::Running).map(|v| v.id.clone()));
+    if let Ok(mut h) = HUNTING.lock() {
+        *h = id;
+    }
+}
+
 /// Bu örnekte av sürüyor mu
 pub fn running(id: &str) -> bool {
     VIEW.with(|v| v.borrow().as_ref().map(|v| v.id == id && v.status == Status::Running).unwrap_or(false))
 }
 
 fn clear_card(app: &App) {
+    lock_sync();
     app.global::<AshiState>().set_card(0);
 }
 
 fn push(app: &App) {
+    lock_sync();
     let st = app.global::<AshiState>();
     VIEW.with(|v| {
         let v = v.borrow();
@@ -97,7 +113,10 @@ pub fn show_offer(app: &App, id: String, name: String, mod_count: usize) {
     }
     let line = lines::offer(&name, seed());
     OFFER.with(|o| *o.borrow_mut() = Some(Offer { id, name, mod_count }));
-    VIEW.with(|v| *v.borrow_mut() = None);
+    {
+            VIEW.with(|v| *v.borrow_mut() = None);
+            lock_sync();
+        }
     let st = app.global::<AshiState>();
     st.set_card(1);
     st.set_card_title(tr("Suçlu Avcısı").into());
@@ -368,7 +387,10 @@ pub fn wire(app: &App) {
                 // close: süren av kartı kapatılırsa av sürer; yalnızca biten kart kapanır
                 let running = VIEW.with(|v| v.borrow().as_ref().map(|v| v.status == Status::Running).unwrap_or(false));
                 if !running {
-                    VIEW.with(|v| *v.borrow_mut() = None);
+                    {
+            VIEW.with(|v| *v.borrow_mut() = None);
+            lock_sync();
+        }
                     OFFER.with(|o| *o.borrow_mut() = None);
                     clear_card(&a);
                 }
@@ -382,7 +404,10 @@ pub fn on_disabled(app: &App, res: Result<Vec<String>, String>) {
     match res {
         Ok(f) => {
             crate::ui_util::toast(app, "ok", &trf("{0} mod kapatıldı. İstediğin zaman İçerik sekmesinden geri açarsın.", &[&f.len()]));
+            {
             VIEW.with(|v| *v.borrow_mut() = None);
+            lock_sync();
+        }
             clear_card(app);
             crate::reload(app);
         }

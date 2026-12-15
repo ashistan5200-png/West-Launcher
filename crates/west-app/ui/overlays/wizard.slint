@@ -14,6 +14,8 @@ export global WizardState {
     in property <bool> has-account;
     in property <string> account-names;
     in-out property <string> name;
+    in-out property <string> password;
+    in-out property <bool> pw-visible;
     in property <string> error;
     in property <bool> busy;
     // Microsoft cihaz kodu
@@ -87,7 +89,7 @@ export component WizardOverlay inherits Rectangle {
         background: #040410d9;
         TouchArea { }
         Glass {
-            width: 480px; height: 470px;
+            width: 480px; height: 520px;
             x: (parent.width - self.width) / 2; y: max(16px, (parent.height - self.height) / 2);
             r: 24px;
             Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 24px; }
@@ -116,7 +118,7 @@ export component WizardOverlay inherits Rectangle {
             }
 
             if WizardState.step == 1 : Rectangle {
-                x: 28px; y: 84px; width: parent.width - 56px; height: 290px;
+                x: 28px; y: 84px; width: parent.width - 56px; height: 340px;
                 Text { x: 0; y: 0; width: parent.width; height: 32px; text: @tr("Giriş yap"); color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
                 Text { x: 0; y: 40px; width: parent.width; height: 40px; text: @tr("Minecraft hesabını bağla. İstersen sonra Ayarlar'dan da ekleyebilirsin."); color: Ufuk.muted; font-size: 13.5px; wrap: word-wrap; overflow: elide; }
                 if WizardState.has-account : Rectangle {
@@ -154,6 +156,23 @@ export component WizardOverlay inherits Rectangle {
                         if WizardState.name == "" && !ti.has-focus : Text { x: 44px; y: 0; width: parent.width - 60px; height: parent.height; text: @tr("Kullanıcı adı"); color: Ufuk.faint; font-size: 14px; vertical-alignment: center; }
                     }
                     if WizardState.error != "" : Text { x: 0; y: 176px; width: parent.width; height: 20px; text: WizardState.error; color: Ufuk.danger; font-size: 12.5px; overflow: elide; }
+                }
+                // isteğe bağlı launcher şifresi
+                Rectangle {
+                    x: 0; y: WizardState.has-account ? 168px : 296px; width: parent.width; height: 42px; border-radius: 21px; background: #08081a73; border-width: 1px; border-color: pw.has-focus ? Ufuk.accent : Ufuk.line;
+                    Icon { x: 16px; y: 12px; width: 18px; height: 18px; name: "shield"; tint: Ufuk.muted; }
+                    pw := TextInput {
+                        x: 44px; y: 0; width: parent.width - 44px - 48px; height: parent.height;
+                        text <=> WizardState.password; input-type: WizardState.pw-visible ? InputType.text : InputType.password;
+                        font-size: 14px; color: Ufuk.text; vertical-alignment: center; single-line: true;
+                        accepted => { WizardState.next(); }
+                    }
+                    if WizardState.password == "" && !pw.has-focus : Text { x: 44px; y: 0; width: parent.width - 60px; height: parent.height; text: @tr("Launcher şifresi (isteğe bağlı)"); color: Ufuk.faint; font-size: 14px; vertical-alignment: center; overflow: elide; }
+                    Rectangle {
+                        x: parent.width - 42px; y: 0; width: 42px; height: parent.height;
+                        Icon { x: 12px; y: 12px; width: 18px; height: 18px; name: WizardState.pw-visible ? "eye-off" : "eye"; tint: Ufuk.muted; }
+                        TouchArea { mouse-cursor: pointer; clicked => { WizardState.pw-visible = !WizardState.pw-visible; } }
+                    }
                 }
             }
 

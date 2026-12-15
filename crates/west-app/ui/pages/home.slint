@@ -17,6 +17,8 @@ export global HomeState {
     in property <[HomeCardSlot]> slots;
     in property <[HomeChip]> hidden;
     in property <length> grid-h: 0px;
+    in-out property <length> grid-ax: 0px;
+    in-out property <length> grid-ay: 0px;
     // profil resmi boyutu: s | m | l
     in-out property <string> profile: "m";
     in property <[RowExtra]> world-extra;
@@ -335,8 +337,10 @@ export component HomePage inherits VerticalLayout {
                 if root.width > 780px : QuickAction { icon: "image"; text: @tr("Ekran görüntüleri"); clicked => { root.go(5); } }
             }
             // kartlar: yerleri Rust hesaplar (masonry)
-            Rectangle {
+            grid := Rectangle {
                 height: HomeState.grid-h;
+                // Ashi kart kenarlarına konabilsin: ızgaranın pencere içindeki konumu (kaydırma dahil)
+                Timer { interval: 50ms; running: !HomeState.editing; triggered => { HomeState.grid-ax = grid.absolute-position.x; HomeState.grid-ay = grid.absolute-position.y; } }
                 for s[i] in HomeState.slots : Rectangle {
                     x: s.x; y: s.y; width: s.w; height: s.h;
                     if s.id == "worlds" : ListCard {

@@ -1,5 +1,7 @@
 {
-  "Modları kapat": "Mods deaktivieren",
-  "Tur {0}/{1} · {2} şüpheli mod": "Runde {0}/{1} · {2} verdächtige Mods",
-  "{0} mod kapatıldı. İstediğin zaman İçerik sekmesinden geri açarsın.": "{0} Mods deaktiviert. Du kannst sie jederzeit im Reiter Inhalt wieder aktivieren."
+ "Ashi suçlu avında; bitince oynayabilirsin": "Ashi jagt gerade den Übeltäter; danach kannst du spielen",
+ "Launcher şifresi (isteğe bağlı)": "Launcher-Passwort (optional)",
+ "Modları kapat": "Mods deaktivieren",
+ "Tur {0}/{1} · {2} şüpheli mod": "Runde {0}/{1} · {2} verdächtige Mods",
+ "{0} mod kapatıldı. İstediğin zaman İçerik sekmesinden geri açarsın.": "{0} Mods deaktiviert. Du kannst sie jederzeit im Reiter Inhalt wieder aktivieren."
 }

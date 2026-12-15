@@ -11,6 +11,9 @@ export global TourState {
     in property <string> title;
     in property <string> text;
     in property <bool> last;
+    in property <string> more;
+    in-out property <bool> show-more;
+    callback toggle-more();
     callback next();
     callback back();
     callback skip();
@@ -61,7 +64,7 @@ export component TourOverlay inherits Rectangle {
         }
 
         Rectangle {
-            width: 400px; height: 188px;
+            width: 400px; height: TourState.more == "" ? 188px : (TourState.show-more ? 288px : 214px);
             x: !hole ? (parent.width - self.width) / 2
                 : t == 100 ? hx + (hw - self.width) / 2
                 : min(parent.width - self.width - 12px, hx + hw + 18px);
@@ -77,6 +80,12 @@ export component TourOverlay inherits Rectangle {
                 background: k == TourState.step ? Ufuk.accent : k < TourState.step ? #ff8a4c80 : #ffffff29;
             }
             Text { x: 20px; y: 50px; width: parent.width - 40px; height: 84px; text: TourState.text; color: Ufuk.muted; font-size: 13.5px; wrap: word-wrap; overflow: elide; }
+            if TourState.more != "" && !TourState.show-more : Rectangle {
+                x: 20px; y: 130px; width: lbl.preferred-width; height: 22px;
+                lbl := Text { x: 0; y: 0; text: @tr("Bu ne işe yarıyor?"); color: ma.has-hover ? Ufuk.accent-hover : Ufuk.accent; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+                ma := TouchArea { mouse-cursor: pointer; clicked => { TourState.toggle-more(); } }
+            }
+            if TourState.more != "" && TourState.show-more : Text { x: 20px; y: 134px; width: parent.width - 40px; height: 72px; text: TourState.more; color: Ufuk.text; font-size: 12.5px; wrap: word-wrap; overflow: elide; }
             Rectangle {
                 x: 20px; y: parent.height - 20px - 36px; width: parent.width - 40px; height: 36px;
                 if TourState.step > 0 : Btn { x: 0; y: 0; width: 68px; text: @tr("Geri"); clicked => { TourState.back(); } }

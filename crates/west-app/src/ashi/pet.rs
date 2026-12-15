@@ -37,6 +37,22 @@ pub enum Spot {
     Nav { idx: i32, fx: f32 },
     /// Pencerenin alt kenarı
     Floor { fx: f32 },
+    /// Ana sayfadaki `idx`'inci kartın (`home::IDS` sırası) üst kenarı; kart görünmüyorsa Ashi eski yerinde oturur
+    Card { idx: u8, fx: f32 },
+}
+
+thread_local! {
+    /// Ana sayfadaki kartların pencere koordinatlarındaki üst kenarı: (x, y, genişlik); `home::IDS` sırasıyla, görünmeyen None
+    static CARDS: RefCell<Vec<Option<(f32, f32, f32)>>> = const { RefCell::new(Vec::new()) };
+}
+
+fn card_rect(idx: u8) -> Option<(f32, f32, f32)> {
+    CARDS.with(|c| c.borrow().get(idx as usize).copied().flatten())
+}
+
+/// Kart kenarlarında yakalama için yatay payı (kenar boyunca oturma aralığı)
+pub fn card_edge(x: f32, w: f32) -> (f32, f32) {
+    (x + 0.08 * w, x + 0.92 * w)
 }
 
 pub const HOME: Spot = Spot::Nav { idx: 7, fx: 0.74 };
@@ -53,6 +69,10 @@ pub fn spot_xy(s: &Spot, win: (f32, f32)) -> (f32, f32) {
     match s {
         Spot::Nav { idx, fx } => (SIDEBAR_L + fx.clamp(0.08, 0.92) * SIDEBAR_W, nav_y(*idx, win.1)),
         Spot::Floor { fx } => (fx.clamp(0.05, 0.95) * win.0.max(1.0), win.1 - 4.0),
+        Spot::Card { idx, fx } => match card_rect(*idx) {
+            Some((x, y, w)) => (x + fx.clamp(0.08, 0.92) * w, y),
+            None => spot_xy(&HOME, win),
+        },
     }
 }
 
@@ -68,6 +88,15 @@ pub fn nearest(px: f32, py: f32, win: (f32, f32), max: f32) -> Option<(Spot, (f3
         if d <= max && best.map(|b| d < b.2).unwrap_or(true) {
             let fx = (x - SIDEBAR_L) / SIDEBAR_W;
             best = Some((Spot::Nav { idx, fx }, (x, y), d));
+        }
+    }
+    for (idx, c) in CARDS.with(|c| c.borrow().clone()).into_iter().enumerate() {
+        let Some((cx, cy, cw)) = c else { continue };
+        let (lo, hi) = card_edge(cx, cw);
+        let x = px.clamp(lo, hi);
+        let d = (px - x).hypot(py - cy);
+        if d <= max && best.map(|b| d < b.2).unwrap_or(true) {
+            best = Some((Spot::Card { idx: idx as u8, fx: (x - cx) / cw }, (x, cy), d));
         }
     }
     let y = win.1 - 4.0;
@@ -707,6 +736,33 @@ pub fn set_skin(app: &App, tex: crate::render3d::Texture, slim: bool) {
     });
 }
 
+/// Ana sayfa açıkken kartların pencere koordinatlarını okur (kaydırmayla birlikte değişir)
+fn update_cards(app: &App) {
+    use slint::Model;
+    let hs = app.global::<crate::HomeState>();
+    let cards: Vec<Option<(f32, f32, f32)>> = if app.get_page() == 0 && !hs.get_editing() {
+        let (ax, ay) = (hs.get_grid_ax(), hs.get_grid_ay());
+        let win_h = app.window().size().height as f32 / app.window().scale_factor();
+        let mut v: Vec<Option<(f32, f32, f32)>> = vec![None; crate::home::IDS.len()];
+        for s in hs.get_slots().iter() {
+            if let Some(i) = crate::home::IDS.iter().position(|id| *id == s.id.as_str()) {
+                let y = ay + s.y;
+                if y > 60.0 && y < win_h - 40.0 {
+                    v[i] = Some((ax + s.x, y, s.w));
+                }
+            }
+        }
+        v
+    } else {
+        Vec::new()
+    };
+    CARDS.with(|c| {
+        if *c.borrow() != cards {
+            *c.borrow_mut() = cards;
+        }
+    });
+}
+
 pub fn tick(app: &App) {
     let dt = with(|p| {
         let now = Instant::now();
@@ -715,6 +771,7 @@ pub fn tick(app: &App) {
         dt
     })
     .unwrap_or(0.033);
+    update_cards(app);
     // ayarlar sayfasındaki anahtarlar
     let st = app.global::<AshiState>();
     let (want_on, want_sfx) = (st.get_pet_enabled(), st.get_sfx());
@@ -794,6 +851,19 @@ mod tests {
         // MainState.sidebar-y-of(0) = nav-top = 80
         assert_eq!(nav_y(0, 1000.0), 80.0);
         assert_eq!(nav_y(3, 1000.0), 212.0);
+    }
+
+    #[test]
+    fn card_tops_are_perches_while_visible() {
+        let win = (1600.0, 1000.0);
+        CARDS.with(|c| *c.borrow_mut() = vec![None, Some((300.0, 500.0, 400.0))]);
+        let (s, xy, _) = nearest(500.0, 495.0, win, 80.0).unwrap();
+        assert!(matches!(s, Spot::Card { idx: 1, .. }), "{s:?}");
+        assert_eq!(xy.1, 500.0);
+        assert_eq!(spot_xy(&Spot::Card { idx: 1, fx: 0.5 }, win), (500.0, 500.0));
+        // kart gizlenince Ashi eski yerine döner
+        CARDS.with(|c| c.borrow_mut().clear());
+        assert_eq!(spot_xy(&Spot::Card { idx: 1, fx: 0.5 }, win), spot_xy(&HOME, win));
     }
 
     #[test]

@@ -272,6 +272,27 @@ fn next(app: &App) {
             refresh_account(app);
         }
     }
+    if step == 1 {
+        let pw = st.get_password().to_string();
+        if !pw.is_empty() {
+            if pw.chars().count() < 4 {
+                st.set_error(tr("En az 4 karakter").into());
+                return;
+            }
+            if let Some(s) = svc() {
+                match s.set_launcher_password(Some(pw)) {
+                    Ok(_) => {
+                        st.set_password("".into());
+                        crate::settings::lock_changed(true);
+                    }
+                    Err(e) => {
+                        st.set_error(e.into());
+                        return;
+                    }
+                }
+            }
+        }
+    }
     go(app, (step + 1).min(3));
 }
 
@@ -333,21 +354,23 @@ struct Step {
     target: i32,
     title: String,
     text: String,
+    /// "Bu ne işe yarıyor?" ile açılan ek açıklama (boşsa bağlantı görünmez)
+    more: String,
     mood: &'static str,
 }
 
 fn steps() -> Vec<Step> {
-    let s = |page, target, title: &str, text: &str, mood| Step { page, target, title: tr(title), text: tr(text), mood };
-    // tr-keys-begin 0,1
+    let s = |page, target, title: &str, text: &str, more: &str, mood| Step { page, target, title: tr(title), text: tr(text), more: if more.is_empty() { String::new() } else { tr(more) }, mood };
+    // tr-keys-begin 0,1,2
     vec![
-        s(0, -1, "Selam, ben Ashi!", "West Client'a hoş geldin. Sana birkaç dakikada her şeyi gezdireyim; istediğin an geçebilirsin.", "wave"),
-        s(0, 100, "Ana sayfa", "Son oynadığın paketler, dünyaların ve sunucuların burada. Oyna düğmesiyle tek tıkta oyuna girersin.", "idle"),
-        s(1, 1, "Kütüphane", "Tüm instance'ların burada. Her biri kendi modları, ayarları ve dünyalarıyla tamamen ayrı.", "idle"),
-        s(2, 2, "Keşfet", "Modrinth'teki on binlerce içeriği sürüme, yükleyiciye ve kategoriye göre süzerim. Mod, modpack, shader ve resource pack tek tıkla kurulur.", "search"),
-        s(4, 4, "Skinler", "Skin arşivin, 3D önizleme ve hesapların burada.", "think"),
-        s(5, 5, "Ekran görüntüleri", "Oyunda F2'ye bastığın an fotoğraf burada belirir. Kırp, filtre uygula, üzerine yaz.", "celebrate"),
-        s(7, 7, "Ayarlar", "Dil, görünüm, bellek, Java ve hesaplar burada. Sihirbazı ve bu turu da buradan yeniden açabilirsin.", "idle"),
-        s(0, -1, "Hızlı arama", "Ctrl+K ile komut paletini aç: paket, sayfa ve ayar ara, hemen git. Hepsi bu kadar; iyi oyunlar!", "wave"),
+        s(0, -1, "Selam, ben Ashi!", "West Client'a hoş geldin. Sana birkaç dakikada her şeyi gezdireyim; istediğin an geçebilirsin.", "Ben bu launcher'ın rehberi ve iz sürücüsüyüm: mod bulurum, çöken paketlerde suçlu modu yakalarım, sorularını cevaplarım.", "wave"),
+        s(0, 100, "Ana sayfa", "Son oynadığın paketler, dünyaların ve sunucuların burada. Oyna düğmesiyle tek tıkta oyuna girersin.", "", "idle"),
+        s(1, 1, "Kütüphane", "Tüm instance'ların burada. Her biri kendi modları, ayarları ve dünyalarıyla tamamen ayrı.", "Vanilla, Fabric, Quilt, Forge ve NeoForge destekliyorum. Bir instance'ı klonlayabilir ya da şablon yapıp yeni paketlere temel olarak kullanabilirsin.", "idle"),
+        s(2, 2, "Keşfet", "Modrinth'teki on binlerce içeriği sürüme, yükleyiciye ve kategoriye göre süzerim. Mod, modpack, shader ve resource pack tek tıkla kurulur.", "Bir modun ihtiyaç duyduğu kütüphaneleri (Fabric API, Architectury…) kendim bulup kurarım; zaten kuruluysa atlarım.", "search"),
+        s(4, 4, "Skinler", "Skin arşivin, 3D önizleme ve hesapların burada.", "Bilgisayarından .png yükleyebilir, bir oyuncunun skinini alabilir, favorilerini saklayıp tek tıkla hesabına uygulayabilirsin.", "think"),
+        s(5, 5, "Ekran görüntüleri", "Oyunda F2'ye bastığın an fotoğraf burada belirir. Kırp, filtre uygula, üzerine yaz.", "Düzenlemeler her zaman kopya olarak kaydedilir; orijinal dosyan hiç değişmez. Panoya kopyalayıp Discord'a yapıştırabilirsin.", "celebrate"),
+        s(7, 7, "Ayarlar", "Dil, görünüm, bellek, Java ve hesaplar burada. Sihirbazı ve bu turu da buradan yeniden açabilirsin.", "", "idle"),
+        s(0, -1, "Hızlı arama", "Ctrl+K ile komut paletini aç: paket, sayfa ve ayar ara, hemen git. Hepsi bu kadar; iyi oyunlar!", "", "wave"),
     ]
     // tr-keys-end
 }
@@ -371,6 +394,8 @@ fn set_tour_step(app: &App, i: usize) {
     st.set_target(s.target);
     st.set_title(s.title.clone().into());
     st.set_text(s.text.clone().into());
+    st.set_more(s.more.clone().into());
+    st.set_show_more(false);
     st.set_last(i + 1 == list.len());
     crate::ashi::set_mood(app, s.mood);
     st.set_open(true);
@@ -386,6 +411,15 @@ fn end_tour(app: &App) {
 
 fn wire_tour(app: &App) {
     let st = app.global::<TourState>();
+    st.on_toggle_more({
+        let weak = app.as_weak();
+        move || {
+            if let Some(a) = weak.upgrade() {
+                let st = a.global::<TourState>();
+                st.set_show_more(!st.get_show_more());
+            }
+        }
+    });
     let weak = app.as_weak();
     st.on_next(move || {
         if let Some(a) = weak.upgrade() {
