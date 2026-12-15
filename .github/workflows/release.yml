@@ -1,13 +1,19 @@
-# main dalına gönderimde (veya elle) Windows, macOS ve Linux kurulum
-# dosyalarını derler ve package.json'daki sürümle (örn. v0.1.0) GitHub
-# Releases'e yükler; etiketi GitHub kendisi oluşturur. İndirme sayfasındaki
-# düğmeler sabit adlı dosyalara bağlanır: releases/latest/download/<ad>.
+# main dalına gönderimde (veya elle) West Client'ı (Rust) Windows, macOS ve Linux için derler ve
+# package.json'daki sürümle (örn. v0.9.0) GitHub Releases'e yayınlar. Sürüm notu = son commit mesajı.
+# Dosya adları sabittir; 0.8.x güncelleyicisi West-Launcher-* adlarını arar, bu yüzden her dosya iki adla yüklenir.
 name: Sürüm yayınla
 
 on:
   push:
     branches: [main]
-    paths: ["src/**", "src-tauri/**", "package.json", ".github/workflows/release.yml"]
+    paths:
+      - "crates/**"
+      - "src/**"
+      - "src-tauri/**"
+      - "scripts/**"
+      - "package.json"
+      - "Cargo.toml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 concurrency:
@@ -17,28 +23,28 @@ concurrency:
 permissions:
   contents: write
 
-
 jobs:
   build:
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
           - os: windows-latest
-            args: "--bundles nsis"
+            platform: windows
           - os: macos-latest
-            args: "--target universal-apple-darwin --bundles dmg"
+            platform: macos
           - os: ubuntu-22.04
-            args: "--bundles deb,appimage"
+            platform: linux
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Linux bağımlılıkları
-        if: matrix.os == 'ubuntu-22.04'
+        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev libgl1-mesa-dev libssl-dev pkg-config \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libfuse2 file xdg-utils
 
       - uses: actions/setup-node@v4
         with:
@@ -47,44 +53,46 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
-      - run: npm ci
-
-      - name: Sürüm etiketi
+      - name: Kurulum dosyalarını derle
         shell: bash
-        run: echo "TAG=v$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+        run: scripts/package-rust.sh ${{ matrix.platform }}
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
         with:
-          tagName: ${{ env.TAG }}
-          releaseName: "West Client ${{ env.TAG }}"
-          # Sürüm notları = son commit mesajı (launcher'daki güncelleme penceresinde gösterilir)
-          releaseBody: ${{ github.event.head_commit.message || 'West Client güncellemesi' }}
-          releaseDraft: false
-          args: ${{ matrix.args }}
+          name: dist-${{ matrix.platform }}
+          path: dist-rust/West-*
+          if-no-files-found: error
 
-      # İndirme sayfasının her zaman aynı adrese bağlanabilmesi için sabit adlı kopyalar
-      - name: Sabit adlı dosyaları yükle
+  publish:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist-rust
+          merge-multiple: true
+
+      - name: Sürümü yayınla
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTES: ${{ github.event.head_commit.message || 'West Client güncellemesi' }}
         run: |
-          set -e
-          B=src-tauri/target
-          case "${{ matrix.os }}" in
-            windows-latest) cp "$(ls $B/release/bundle/nsis/*-setup.exe | head -1)" West-Launcher-Setup.exe; F=West-Launcher-Setup.exe ;;
-            macos-latest)   cp "$(ls $B/universal-apple-darwin/release/bundle/dmg/*.dmg | head -1)" West-Launcher-macOS.dmg; F=West-Launcher-macOS.dmg ;;
-            ubuntu-22.04)   cp "$(ls $B/release/bundle/deb/*.deb | head -1)" West-Launcher-Linux.deb
-                            cp "$(ls $B/release/bundle/appimage/*.AppImage | head -1)" West-Launcher-Linux.AppImage
-                            F="West-Launcher-Linux.deb West-Launcher-Linux.AppImage" ;;
-          esac
-          # Yeni adlı kopyalar (indirme sayfası); eski adlar eski sürümlerin otomatik güncellemesi için kalır
-          for f in $F; do cp "$f" "${f/West-Launcher/West-Client}"; F="$F ${f/West-Launcher/West-Client}"; done
-          gh release upload "$TAG" $F --clobber
+          set -euo pipefail
+          TAG="v$(node -p "require('./package.json').version")"
+          ls -l dist-rust
+          printf '%s\n' "$NOTES" > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "West Client $TAG" --notes-file notes.md --draft=false
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "West Client $TAG" --notes-file notes.md
+          fi
+          gh release upload "$TAG" dist-rust/West-* --clobber
+          echo "Yayınlandı: $TAG"
