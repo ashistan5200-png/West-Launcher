@@ -25,6 +25,10 @@ fn info(title: &str, desc: &str) -> SetRow {
     SetRow { key: "".into(), title: title.into(), desc: desc.into(), kind: 3, on: false, value: "".into(), opts: ModelRc::default() }
 }
 
+fn button(key: &str, title: &str, desc: &str, label: &str) -> SetRow {
+    SetRow { key: key.into(), title: title.into(), desc: desc.into(), kind: 4, on: false, value: label.into(), opts: ModelRc::default() }
+}
+
 fn group(title: &str, rows: Vec<SetRow>) -> SetGroup {
     let h = rows.len() as f32 * 68.0 + if title.is_empty() { 0.0 } else { 30.0 };
     SetGroup { title: title.into(), rows: ModelRc::new(VecModel::from(rows)), y: 0.0, h }
@@ -73,6 +77,7 @@ pub fn build(tab: &str, s: &Settings) -> Vec<SetGroup> {
                 info(concat!("Sürüm ", env!("CARGO_PKG_VERSION")), "Slint ile Rust'ta baştan yazıldı. Veriler klasik sürümle ortak."),
                 toggle("auto_update", "Otomatik indir", "Yeni sürümü arka planda indirir; kurmadan önce yine sorar.", s.auto_update),
             ]),
+            group("Launcher sürümü", vec![button("switch_classic", "Klasik sürüme geç", "Eski (Tauri) West Client'ı açar. Paketlerin, hesapların ve ayarların aynı kalır.", "Klasik sürüme geç")]),
             group("Veri", vec![info("Veri klasörü", &west_core::paths::Paths::default_root().display().to_string())]),
         ],
         _ => vec![

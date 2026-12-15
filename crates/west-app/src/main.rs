@@ -10,6 +10,7 @@ mod data;
 mod host;
 mod news;
 mod gallery;
+mod browse;
 mod servers;
 mod settings;
 mod skins;
@@ -68,6 +69,19 @@ fn setup(app: &App, host: Option<host::Services>) {
     if host.is_some() {
         gallery::refresh(app.as_weak());
     }
+    app.set_br_kinds(ModelRc::new(VecModel::from(browse::kinds())));
+    app.set_br_loaders(ModelRc::new(VecModel::from(browse::loaders())));
+    app.set_br_sorts(ModelRc::new(VecModel::from(browse::sorts())));
+    if let Some(h) = host.clone() {
+        let weak = app.as_weak();
+        app.on_br_search(move || {
+            if let Some(a) = weak.upgrade() {
+                h.browse(browse::query(&a));
+            }
+        });
+        h2_initial_search(&host, app);
+    }
+    app.on_open_url(|u| open_url(&u));
     let svc = host.clone();
     let cur = move || svc.as_ref().map(|h| h.settings()).unwrap_or_default();
     settings::push(app, &cur());
@@ -156,6 +170,7 @@ fn setup(app: &App, host: Option<host::Services>) {
             servers::push(app);
             *news::NOTES.lock().unwrap() = news::demo();
             news::push(app);
+            browse::demo(app);
             *gallery::SHOTS.lock().unwrap() = gallery::demo();
             gallery::push(app);
             *skins::SKINS.lock().unwrap() = skins::demo();
@@ -215,4 +230,22 @@ fn main() {
     let services = host::Services::start(app.as_weak(), rt.handle().clone());
     setup(&app, Some(services));
     app.run().unwrap();
+}
+
+fn h2_initial_search(host: &Option<host::Services>, app: &App) {
+    if let Some(h) = host {
+        h.browse(browse::query(app));
+    }
+}
+
+fn open_url(u: &str) {
+    if !u.starts_with("https://") {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("cmd").args(["/C", "start", "", u]).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(u).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(u).spawn();
 }

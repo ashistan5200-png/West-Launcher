@@ -96,7 +96,7 @@ pub fn relative(t: Option<DateTime<Utc>>) -> String {
     }
 }
 
-fn hash(s: &str) -> u32 {
+pub fn hash(s: &str) -> u32 {
     let mut h: u32 = 2166136261;
     for b in s.bytes() {
         h ^= b as u32;

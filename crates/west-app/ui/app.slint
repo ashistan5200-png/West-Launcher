@@ -6,8 +6,8 @@ import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, SegItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, SegItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -48,6 +48,22 @@ export component App inherits Window {
     callback srv-copy(string);
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
+    in property <[HitItem]> br-hits;
+    in property <[SegItem]> br-kinds;
+    in property <[SegItem]> br-loaders;
+    in property <[SegItem]> br-sorts;
+    in property <int> br-total;
+    in property <int> br-pages: 1;
+    in property <bool> br-loading;
+    in property <string> br-error;
+    in-out property <string> br-kind: "mod";
+    in-out property <string> br-loader: "";
+    in-out property <string> br-sort: "relevance";
+    in-out property <string> br-query;
+    in-out property <string> br-version;
+    in-out property <int> br-page: 1;
+    callback br-search();
+    callback open-url(string);
     in property <[SetGroup]> set-groups;
     in property <[SegItem]> set-tabs;
     in-out property <string> set-tab: "general";
@@ -119,7 +135,6 @@ export component App inherits Window {
                 NavItem { label: "Haberler"; glyph: "≡"; active: root.page == 6; clicked => { root.page = 6; } }
                 Rectangle { vertical-stretch: 1; }
                 NavItem { label: "Ayarlar"; glyph: "⚙"; active: root.page == 7; clicked => { root.page = 7; } }
-                Pill { text: "Klasik sürüme geç"; clicked => { root.switch-classic(); } }
                 Text { text: "Slint ile yapıldı"; color: Ufuk.faint; font-size: 8px; horizontal-alignment: center; opacity: 0.7; }
             }
         }
@@ -177,7 +192,13 @@ export component App inherits Window {
                     changed => { root.srv-changed(); } refresh => { root.srv-refresh(); } join(a) => { root.srv-join(a); } copy(a) => { root.srv-copy(a); }
                 }
                 if root.page == 6 : NewsPage { news: root.news; mods: root.mods; filters: root.news-filters; tab <=> root.news-tab; filter <=> root.news-filter; changed => { root.news-changed(); } }
-                if root.page == 2 : SoonPage { title: "Keşfet"; }
+                if root.page == 2 : Rectangle { BrowsePage {
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    hits: root.br-hits; kinds: root.br-kinds; loaders: root.br-loaders; sorts: root.br-sorts;
+                    total: root.br-total; pages: root.br-pages; loading: root.br-loading; error: root.br-error;
+                    kind <=> root.br-kind; loader <=> root.br-loader; sort <=> root.br-sort; query <=> root.br-query; version <=> root.br-version; page <=> root.br-page;
+                    search => { root.br-search(); } open-url(u) => { root.open-url(u); }
+                } }
                 if root.page == 4 : Rectangle { SkinsPage { x: 0; y: 0; width: parent.width; height: parent.height;
                     items: root.skin-items; filters: root.skin-filters; sub: root.skin-sub; preview: root.skin-preview; has: root.skin-has;
                     name: root.skin-name; slim: root.skin-slim; fav: root.skin-fav;
@@ -192,7 +213,7 @@ export component App inherits Window {
                 }
                 if root.page == 7 : Rectangle { SettingsPage { x: 0; y: 0; width: parent.width; height: parent.height;
                     groups: root.set-groups; tabs: root.set-tabs; tab <=> root.set-tab;
-                    tab-changed => { root.set-tab-changed(); } toggle(k) => { root.set-toggle(k); }
+                    tab-changed => { root.set-tab-changed(); } toggle(k) => { if k == "switch_classic" { root.switch-classic(); } else { root.set-toggle(k); } }
                     choose(k, v) => { root.set-choose(k, v); } step(k, d) => { root.set-step(k, d); }
                 } }
             }
