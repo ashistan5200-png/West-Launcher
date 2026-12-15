@@ -363,7 +363,7 @@ fn open_url(u: &str) {
         return;
     }
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("cmd").args(["/C", "start", "", u]).spawn();
+    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", u]).spawn();
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(u).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]

@@ -42,7 +42,7 @@ pub fn load() -> Vec<Shot> {
     let paths = Paths::new(Paths::default_root());
     let mut list = west_core::screenshots::list(&paths, None).unwrap_or_default();
     list.sort_by(|a, b| b.modified.cmp(&a.modified));
-    list.truncate(300);
+    list.truncate(120);
     list.into_iter()
         .filter_map(|s| {
             let src = s.thumb.clone().unwrap_or_else(|| s.path.clone());
