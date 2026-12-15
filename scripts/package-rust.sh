@@ -92,7 +92,13 @@ case "$OS" in
 
     ensure_packager
     packager_cfg
-    cargo packager --config Packager.generated.toml --formats appimage --release
+    # cargo-packager AppRun'ı 0764 izniyle yazar; appimagetool "diğerleri çalıştıramaz" diye reddeder.
+    # İlk deneme AppRun'ı indirir ve başarısız olur; izni düzeltip yeniden denenir.
+    if ! cargo packager --config Packager.generated.toml --formats appimage --release; then
+      find "$HOME/.cache" "$HOME/.local/share" -name 'AppRun-*' -exec chmod a+rx {} + 2>/dev/null || true
+      rm -rf "$DIST/packager/.cargo-packager/appimage"
+      cargo packager --config Packager.generated.toml --formats appimage --release
+    fi
     rm -f Packager.generated.toml
     APPIMAGE=$(find "$DIST/packager" -name '*.AppImage' -print -quit)
     [ -n "$APPIMAGE" ] || { echo "HATA: .AppImage üretilmedi" >&2; exit 1; }
