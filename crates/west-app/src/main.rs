@@ -20,6 +20,7 @@ mod host;
 mod i18n;
 mod instance_ops;
 mod lifecycle;
+mod lock;
 mod modals;
 mod news;
 mod onboarding;
@@ -75,6 +76,7 @@ fn setup(app: &App, host: Option<Services>) {
     instance_ops::wire(app, host.clone());
     onboarding::wire(app, host.clone());
     palette::wire(app, host.clone());
+    lock::wire(app, host.clone());
     ashi::wire(app, host.clone());
     photo::wire(app, host.clone());
     skinedit::wire(app, host.clone());
@@ -129,6 +131,7 @@ fn overlay_shot(app: &App, name: &str) {
         "libmenu" | "rename" | "pickver" => instance_ops::shot(app, name),
         "homeedit" => home::shot(app, name),
         "confirm" => ui_util::confirm(app, &i18n::tr("Instance silinsin mi?"), &i18n::tr("Çöp Kutusu'na taşınır, 30 gün içinde geri yükleyebilirsin."), &i18n::tr("Sil"), true, |_| {}),
+        "lock" | "lock-error" | "lock-forgot" => lock::shot(app, name),
         "toast" => {
             ui_util::toast(app, "ok", &i18n::tr("Bağlantı panoya kopyalandı"));
             ui_util::toast(app, "error", &i18n::tr("İndirme başarısız oldu"));

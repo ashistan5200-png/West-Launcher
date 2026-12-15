@@ -271,6 +271,7 @@ pub struct Cache {
     cache_size: Option<u64>,
     storage: Option<Storage>,
     cf_key: bool,
+    has_lock: bool,
     all_packs: bool,
     last_inst: Option<(String, String)>,
     inst_count: usize,
@@ -541,11 +542,17 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
             let mut rows = vec![
                 step("downloads", &tr("Aynı anda indirme"), &trf("{0} dosya. İnternetin yavaşsa düşür.", &[&s.max_concurrent_downloads]), s.max_concurrent_downloads.to_string()),
                 secret_field("curseforge", &tr("CurseForge API anahtarı"), &if ca.cf_key { tr("Kayıtlı. Değiştirmek için yenisini yaz; silmek için alanı boş bırakıp Enter'a bas.") } else { tr("CurseForge'daki içerikleri aramak ve kurmak için. console.curseforge.com'dan ücretsiz alınır; yalnızca bu bilgisayarda saklanır.") }, &if ca.cf_key { tr("•••••••• (kayıtlı)") } else { tr("Anahtarı yapıştır") }),
+                secret_field("launcher_pw", &tr("Launcher kilidi"), &if ca.has_lock { tr("Açık: West Client açılırken şifre soruyor.") } else { tr("Bilgisayarı başkasıyla paylaşıyorsan West Client açılırken şifre sorsun.") }, &if ca.has_lock { tr("Yeni şifre") } else { tr("En az 4 karakter") }),
                 button("clear_cache", &tr("İndirme önbelleği"), &cache_desc, &tr("Temizle")),
                 button("open_data", &tr("Veri klasörü"), &west_core::paths::Paths::default_root().display().to_string(), &tr("Aç")),
                 text_field("discord_id", &tr("Discord uygulama kimliği"), &tr("Boş bırak: West Client'ın kendi Discord uygulaması kullanılır."), s.discord_client_id.as_deref().unwrap_or(""), &tr("Boş"), 240.0),
                 danger("reset_settings", &tr("Ayarları sıfırla"), &tr("Tüm ayarları varsayılana döndürür. Dil korunur."), &tr("Sıfırla")),
             ];
+            if ca.has_lock {
+                if let Some(i) = rows.iter().position(|r| r.key.as_str() == "launcher_pw") {
+                    rows.insert(i + 1, danger("lock_remove", &tr("Kilidi kaldır"), &tr("West Client açılırken artık şifre sormaz."), &tr("Kaldır")));
+                }
+            }
             let mut groups = vec![(String::new(), std::mem::take(&mut rows))];
             let mut st_rows = Vec::new();
             match &ca.storage {
@@ -755,7 +762,10 @@ fn load_for_tab(app: &App, svc: &Option<Services>, tab: &str) {
         }
         "advanced" => {
             h.load_storage();
-            with_cache(|c| c.cf_key = h.cf_key_set());
+            with_cache(|c| {
+                c.cf_key = h.cf_key_set();
+                c.has_lock = h.lock_set();
+            });
         }
         "accounts" => h.load_west(),
         _ => {}
@@ -763,7 +773,12 @@ fn load_for_tab(app: &App, svc: &Option<Services>, tab: &str) {
     let _ = app;
 }
 
-fn switch_classic() {
+/// Kilit durumu dışarıdan değişti (şifre sıfırlandı)
+pub fn lock_changed(has: bool) {
+    with_cache(|c| c.has_lock = has);
+}
+
+fn switch_classic(app: &App) {
     // Yan yana kurulu klasik (Tauri) launcher'ı aç, bunu kapat
     let me = std::env::current_exe().unwrap_or_default();
     let name = if cfg!(windows) { "west-launcher.exe" } else { "west-launcher" };
@@ -771,7 +786,8 @@ fn switch_classic() {
     if other.exists() && std::process::Command::new(other).spawn().is_ok() {
         let _ = slint::quit_event_loop();
     } else {
-        eprintln!("klasik sürüm bu uygulamanın yanında kurulu değil");
+        tracing::warn!("klasik sürüm bu uygulamanın yanında kurulu değil");
+        crate::ui_util::toast(app, "error", &tr("Klasik sürüm bu uygulamanın yanında kurulu değil"));
     }
 }
 
@@ -794,7 +810,10 @@ pub fn wire(app: &App, svc: Option<Services>) {
     crate::i18n::apply_lang(&s0.language);
     apply_theme(app, &s0);
     if let Some(h) = &svc {
-        with_cache(|c| c.cf_key = h.cf_key_set());
+        with_cache(|c| {
+            c.cf_key = h.cf_key_set();
+            c.has_lock = h.lock_set();
+        });
     }
     push(app, &s0);
 
@@ -832,6 +851,17 @@ pub fn wire(app: &App, svc: Option<Services>) {
                             with_cache(|c| c.cf_key = has);
                         }
                     }
+                }
+                "launcher_pw" => {
+                    if let Some(h) = &svc {
+                        let v = val.as_deref().unwrap_or("").to_string();
+                        if !v.is_empty() {
+                            let has = crate::lock::apply_setting(&a, h, Some(v));
+                            with_cache(|c| c.has_lock = has);
+                            push(&a, &s);
+                        }
+                    }
+                    return;
                 }
                 "accent" if val.as_deref().and_then(normalize_hex).is_none() => {
                     // geçersiz renk yazıldı: yok say, alanı eski değerle yeniden çiz
@@ -902,7 +932,12 @@ pub fn wire(app: &App, svc: Option<Services>) {
             }
         });
     }
-    app.on_switch_classic(switch_classic);
+    let weak = app.as_weak();
+    app.on_switch_classic(move || {
+        if let Some(a) = weak.upgrade() {
+            switch_classic(&a);
+        }
+    });
     // "Otomatik" gökyüzü günün saatine göre değişir; on dakikada bir bakmak yeter
     if svc.is_some() {
         let weak = app.as_weak();
@@ -919,7 +954,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
 fn on_action(app: &App, svc: &Option<Services>, key: &str, val: &str) {
     match key {
         "check_update" => crate::update::open(app),
-        "switch_classic" => switch_classic(),
+        "switch_classic" => switch_classic(app),
         "tour" => crate::onboarding::start_tour(app),
         "wizard" => crate::onboarding::start_wizard(app),
         "open_data" => crate::platform::open_path(&west_core::paths::Paths::default_root()),
@@ -949,6 +984,13 @@ fn on_action(app: &App, svc: &Option<Services>, key: &str, val: &str) {
             if let (Some(h), Ok(major)) = (svc, val.parse::<u32>()) {
                 with_cache(|c| c.installing = Some(major));
                 h.install_java(major);
+                push(app, &load_settings(svc));
+            }
+        }
+        "lock_remove" => {
+            if let Some(h) = svc {
+                let has = crate::lock::apply_setting(app, h, None);
+                with_cache(|c| c.has_lock = has);
                 push(app, &load_settings(svc));
             }
         }

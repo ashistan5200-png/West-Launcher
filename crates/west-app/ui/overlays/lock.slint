@@ -1,0 +1,93 @@
+// Launcher kilidi: açılışta şifre sorar, doğru şifre girilmeden geçilemez.
+// Rust tarafı: src/lock.rs (durumu doldurur, doğrulamayı arka planda yapar).
+import { Ufuk } from "../theme.slint";
+import { Glass } from "../widgets.slint";
+
+export global LockState {
+    in-out property <bool> open;
+    // şifre denetleniyor
+    in-out property <bool> checking;
+    // son deneme yanlıştı
+    in-out property <bool> error;
+    // "Şifremi unuttum" ekranı
+    in-out property <bool> forgot;
+    callback unlock(string);
+    callback reset();
+}
+
+component LockBtn inherits Rectangle {
+    in property <string> text;
+    in property <int> tone: 0;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 42px; border-radius: 21px;
+    background: !enabled ? #ffffff0c
+        : tone == 1 ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent)
+        : tone == 2 ? (ta.has-hover ? #ff8794 : Ufuk.danger)
+        : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: tone == 0 ? 1px : 0px; border-color: Ufuk.line;
+    Text {
+        x: 0; y: 0; width: parent.width; height: parent.height; text: root.text; overflow: elide;
+        horizontal-alignment: center; vertical-alignment: center; font-size: 14px; font-weight: 800;
+        color: !enabled ? Ufuk.faint : tone == 0 ? Ufuk.text : Ufuk.on-accent;
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component LockOverlay inherits Rectangle {
+    if LockState.open : Rectangle {
+        background: @linear-gradient(180deg, Ufuk.sky-0 0%, Ufuk.sky-1 100%);
+        // altındaki her şeyi engeller
+        TouchArea { }
+        fs := FocusScope {
+            // tuşlar ancak şifre alanına gider; kısayollara sızmaz
+            key-pressed(e) => { accept }
+            Glass {
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                width: min(440px, parent.width - 60px); height: 250px;
+                Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 22px; }
+                if !LockState.forgot : Rectangle {
+                    init => { pw.focus(); }
+                    Text { x: 24px; y: 22px; width: parent.width - 48px; text: @tr("Tekrar hoş geldin"); color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; overflow: elide; }
+                    Text { x: 24px; y: 62px; width: parent.width - 48px; text: @tr("Launcher şifresi"); color: Ufuk.muted; font-size: 13px; font-weight: 600; }
+                    Rectangle {
+                        x: 24px; y: 86px; width: parent.width - 48px; height: 40px; border-radius: 20px;
+                        background: #08081a73; border-width: 1px; border-color: LockState.error ? Ufuk.danger : pw.has-focus ? #ff8a4cb3 : Ufuk.line;
+                        Rectangle {
+                            x: 16px; width: parent.width - 32px; clip: true;
+                            pw := TextInput {
+                                x: 0; width: parent.width; color: Ufuk.text; font-size: 14px; vertical-alignment: center;
+                                input-type: InputType.password;
+                                enabled: !LockState.checking;
+                                selection-background-color: #ff8a4c66; selection-foreground-color: white;
+                                edited => { LockState.error = false; }
+                                accepted => { if self.text != "" && !LockState.checking { LockState.unlock(self.text); } }
+                            }
+                        }
+                    }
+                    if LockState.error : Text { x: 24px; y: 134px; width: parent.width - 48px; text: @tr("Şifre yanlış. Tekrar dene."); color: Ufuk.danger; font-size: 12.5px; font-weight: 600; }
+                    Rectangle {
+                        x: 24px; y: parent.height - 24px - 42px; width: 150px; height: 42px;
+                        Text { width: parent.width; text: @tr("Şifremi unuttum"); color: fa.has-hover ? Ufuk.text : Ufuk.muted; font-size: 13px; font-weight: 600; horizontal-alignment: left; vertical-alignment: center; }
+                        fa := TouchArea { mouse-cursor: pointer; clicked => { LockState.forgot = true; } }
+                    }
+                    LockBtn {
+                        x: parent.width - 24px - 140px; y: parent.height - 24px - 42px; width: 140px;
+                        text: @tr("Kilidi aç"); tone: 1; enabled: pw.text != "" && !LockState.checking;
+                        clicked => { LockState.unlock(pw.text); }
+                    }
+                }
+                if LockState.forgot : Rectangle {
+                    Text { x: 24px; y: 22px; width: parent.width - 48px; text: @tr("Şifreyi sıfırla"); color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; overflow: elide; }
+                    Text {
+                        x: 24px; y: 62px; width: parent.width - 48px; height: 110px; wrap: word-wrap; overflow: elide;
+                        text: @tr("Güvenliğin için şifre sıfırlanırken bu launcher'daki kayıtlı hesaplar da kaldırılır. Instance'ların, modların ve dünyaların olduğu gibi kalır; hesabını sonra yeniden bağlayabilirsin.");
+                        color: Ufuk.muted; font-size: 13.5px;
+                    }
+                    LockBtn { x: parent.width - 24px - 210px; y: parent.height - 24px - 42px; width: 210px; text: @tr("Sıfırla ve aç"); tone: 2; clicked => { LockState.reset(); } }
+                    LockBtn { x: parent.width - 24px - 210px - 10px - 120px; y: parent.height - 24px - 42px; width: 120px; text: @tr("Vazgeç"); clicked => { LockState.forgot = false; } }
+                }
+            }
+        }
+    }
+}

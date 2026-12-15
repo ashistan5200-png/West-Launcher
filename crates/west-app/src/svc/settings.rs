@@ -155,3 +155,29 @@ impl Services {
         });
     }
 }
+
+/// Launcher kilidi
+impl Services {
+    pub fn lock_set(&self) -> bool {
+        security::lock_status(self.state).has_password
+    }
+
+    /// `None` ya da boş: kilidi kaldırır. Dönüş: kilit açık mı
+    pub fn set_launcher_password(&self, password: Option<String>) -> Result<bool, String> {
+        security::set_launcher_password(self.state, password).map(|s| s.has_password).map_err(|e| e.to_string())
+    }
+
+    /// Şifreyi arka planda doğrular (Argon2 yavaştır); sonuç arayüz iş parçacığında `done`'a gelir
+    pub fn verify_launcher_password(&self, password: String, done: impl FnOnce(&crate::App, bool) + Send + 'static) {
+        let (state, ui) = (self.state, self.ui.clone());
+        self.rt.spawn(async move {
+            let ok = security::verify_launcher_password(state, password).await.unwrap_or(false);
+            let _ = ui.upgrade_in_event_loop(move |a| done(&a, ok));
+        });
+    }
+
+    /// "Şifremi unuttum": kilidi ve kayıtlı hesapları siler
+    pub fn reset_launcher_lock(&self) -> Result<(), String> {
+        security::reset_launcher_lock(self.state).map_err(|e| e.to_string())
+    }
+}

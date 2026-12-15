@@ -1,0 +1,6 @@
+{
+ "Güvenliğin için şifre sıfırlanırken bu launcher'daki kayıtlı hesaplar da kaldırılır. Instance'ların, modların ve dünyaların olduğu gibi kalır; hesabını sonra yeniden bağlayabilirsin.": "For your safety, resetting the password also removes the accounts saved in this launcher. Your instances, mods and worlds stay as they are; you can reconnect your account afterwards.",
+ "Kilidi kaldır": "Remove lock",
+ "West Client açılırken artık şifre sormaz.": "West Client will no longer ask for a password at startup.",
+ "Klasik sürüm bu uygulamanın yanında kurulu değil": "The classic version is not installed next to this app"
+}
