@@ -219,3 +219,21 @@ export component SmallBtn inherits Rectangle {
     l := Text { text: root.text; color: primary ? Ufuk.on-accent : Ufuk.text; font-size: 13px; font-weight: 700; }
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
+
+export component Field inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text;
+    callback edited();
+    height: 42px; border-radius: 14px;
+    background: #08081a73; border-width: 1px; border-color: ti.has-focus ? #ff8a4cb3 : Ufuk.line;
+    animate border-color { duration: Ufuk.quick; }
+    Rectangle {
+        x: 14px; width: parent.width - 28px; clip: true;
+        ti := TextInput {
+            x: 0; width: parent.width; text <=> root.text; color: Ufuk.text; font-size: 14px; vertical-alignment: center;
+            selection-background-color: #ff8a4c66; selection-foreground-color: white;
+            edited => { root.edited(); }
+        }
+        if root.text == "" : Text { x: 0; width: parent.width; text: root.placeholder; color: Ufuk.faint; font-size: 14px; vertical-alignment: center; }
+    }
+}

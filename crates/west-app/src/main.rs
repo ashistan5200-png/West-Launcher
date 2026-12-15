@@ -15,6 +15,7 @@ mod gallery;
 mod home;
 mod accounts;
 mod browse;
+mod modals;
 mod servers;
 mod settings;
 mod skins;
@@ -30,6 +31,16 @@ fn refresh_library(app: &App) {
         app.set_lib_filters(ModelRc::new(VecModel::from(lib.filters)));
         app.set_lib_eyebrow(lib.eyebrow.into());
     });
+}
+
+/// Diskten paketleri yeniden okur (oluşturma/aktarma/geri yükleme sonrası)
+pub fn reload(app: &App) {
+    let paths = Paths::new(Paths::default_root());
+    let entries = data::from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
+    ALL.with(|a| *a.borrow_mut() = entries.clone());
+    let home = data::library(&entries, &[], "", "all", 0);
+    app.set_instances(ModelRc::new(VecModel::from(home.items)));
+    refresh_library(app);
 }
 
 fn setup(app: &App, host: Option<host::Services>) {
@@ -131,6 +142,7 @@ fn setup(app: &App, host: Option<host::Services>) {
             }
         });
     }
+    modals::wire(app, host.clone());
     app.on_open_url(|u| open_url(&u));
     let svc = host.clone();
     let cur = move || svc.as_ref().map(|h| h.settings()).unwrap_or_default();
@@ -160,6 +172,28 @@ fn setup(app: &App, host: Option<host::Services>) {
         });
     }
     let weak = app.as_weak();
+    {
+        let (weak, svc) = (app.as_weak(), host.clone());
+        app.on_skin_upload(move || {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
+                if let Some(f) = rfd::FileDialog::new().add_filter("Skin (PNG)", &["png"]).pick_file() {
+                    h.import_skin(a.as_weak(), f.display().to_string());
+                }
+            }
+        });
+        if let Some(h) = &host {
+            h.load_skins(app.as_weak());
+        }
+    }
+    {
+        let (weak, svc) = (app.as_weak(), host.clone());
+        app.on_skin_apply(move || {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
+                a.set_skin_apply_msg("Uygulanıyor…".into());
+                h.apply_skin(a.as_weak(), a.get_skin_selected().to_string());
+            }
+        });
+    }
     app.on_skin_changed(move || {
         if let Some(a) = weak.upgrade() {
             skins::push(&a);
@@ -172,12 +206,18 @@ fn setup(app: &App, host: Option<host::Services>) {
             skins::push(&a);
         }
     });
+    let svc_fav = host.clone();
+    let svc_slim = host.clone();
+    let svc_del = host.clone();
     let weak = app.as_weak();
     app.on_skin_toggle_fav(move || {
         if let Some(a) = weak.upgrade() {
             let id = a.get_skin_selected().to_string();
             if let Some(s) = skins::SKINS.lock().unwrap().iter_mut().find(|s| s.id == id) {
                 s.favorite = !s.favorite;
+                if let Some(h) = &svc_fav {
+                    h.update_skin(s.id.clone(), None, Some(s.favorite));
+                }
             }
             skins::push(&a);
         }
@@ -188,6 +228,9 @@ fn setup(app: &App, host: Option<host::Services>) {
             let id = a.get_skin_selected().to_string();
             if let Some(s) = skins::SKINS.lock().unwrap().iter_mut().find(|s| s.id == id) {
                 s.slim = v;
+                if let Some(h) = &svc_slim {
+                    h.update_skin(s.id.clone(), Some(v), None);
+                }
             }
             skins::push(&a);
         }
@@ -196,6 +239,9 @@ fn setup(app: &App, host: Option<host::Services>) {
     app.on_skin_delete(move || {
         if let Some(a) = weak.upgrade() {
             let id = a.get_skin_selected().to_string();
+            if let Some(h) = &svc_del {
+                h.delete_skin(id.clone());
+            }
             skins::SKINS.lock().unwrap().retain(|s| s.id != id);
             a.set_skin_selected("".into());
             skins::push(&a);
@@ -268,6 +314,15 @@ fn screenshot(path: &str, w: u32, h: u32, page: i32) {
     if let Ok(t) = std::env::var("WEST_TAB") {
         app.set_set_tab(t.into());
         settings::push(&app, &Default::default());
+    }
+    if let Ok(m) = std::env::var("WEST_MODAL") {
+        let m: i32 = m.parse().unwrap_or(0);
+        app.set_modal(m);
+        app.set_new_version("26.2".into());
+        if m >= 2 {
+            let r = |t: &str, k: &str| ListRow { title: t.into(), sub: "Fabric 1.21.4 · 12 gün kaldı".into(), key: k.into(), color: data::hsl(200.0, 0.5, 0.42), extra: t.chars().next().unwrap().to_string().into() };
+            modals::set_rows(&app, vec![r("Eski Survival", "a"), r("Test Paketi", "b")]);
+        }
     }
     app.show().unwrap();
     win.set_size(slint::PhysicalSize::new(w, h));

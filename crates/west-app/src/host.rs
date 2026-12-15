@@ -153,6 +153,176 @@ impl Services {
         });
     }
 
+    pub fn latest_release(&self, ui: Weak<App>) {
+        let state = self.state;
+        self.rt.spawn(async move {
+            if let Ok(v) = west_core::commands::versions::list_mc_versions(state, false).await {
+                if let Some(first) = v.first().map(|m| m.id.clone()) {
+                    let _ = ui.upgrade_in_event_loop(move |a| {
+                        if a.get_new_version().is_empty() {
+                            a.set_new_version(first.into());
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    pub fn create_instance(&self, ui: Weak<App>, name: String, mc: String, loader: String) {
+        use west_core::instance::{Loader, LoaderKind, NewInstance};
+        let state = self.state;
+        self.rt.spawn(async move {
+            let res: Result<(), String> = async {
+                let kind = match loader.as_str() {
+                    "fabric" => LoaderKind::Fabric,
+                    "quilt" => LoaderKind::Quilt,
+                    "forge" => LoaderKind::Forge,
+                    "neoforge" => LoaderKind::NeoForge,
+                    _ => LoaderKind::Vanilla,
+                };
+                let mc = if mc.is_empty() {
+                    west_core::commands::versions::list_mc_versions(state, false).await.map_err(|e| e.to_string())?.first().map(|m| m.id.clone()).ok_or("Sürüm listesi boş")?
+                } else {
+                    mc
+                };
+                let version = if kind == LoaderKind::Vanilla {
+                    None
+                } else {
+                    let v = west_core::commands::versions::list_loader_versions(state, kind, mc.clone()).await.map_err(|e| e.to_string())?;
+                    Some(v.into_iter().find(|x| x.stable).or(None).map(|x| x.version).ok_or_else(|| format!("{mc} için bu yükleyici sürümü yok"))?)
+                };
+                west_core::commands::instance::create_instance(state, NewInstance { name, mc_version: mc, loader: Loader { kind, version }, icon: None, group: None })
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            }
+            .await;
+            let _ = ui.upgrade_in_event_loop(move |a| {
+                a.set_modal_busy(false);
+                match res {
+                    Ok(()) => {
+                        a.set_modal(0);
+                        a.set_new_name("".into());
+                        crate::reload(&a);
+                    }
+                    Err(e) => a.set_modal_msg(e.into()),
+                }
+            });
+        });
+    }
+
+    pub fn trash_load(&self, ui: Weak<App>) {
+        let state = self.state;
+        self.rt.spawn(async move {
+            let items = west_core::commands::instance::list_trash(state).await.unwrap_or_default();
+            let rows = crate::modals::trash_rows(items);
+            let _ = ui.upgrade_in_event_loop(move |a| crate::modals::set_rows(&a, rows));
+        });
+    }
+
+    pub fn trash_restore(&self, ui: Weak<App>, key: String) {
+        let state = self.state;
+        self.rt.spawn(async move {
+            let r = west_core::commands::instance::restore_trash(state, key).await;
+            let items = west_core::commands::instance::list_trash(state).await.unwrap_or_default();
+            let rows = crate::modals::trash_rows(items);
+            let _ = ui.upgrade_in_event_loop(move |a| {
+                crate::modals::set_rows(&a, rows);
+                a.set_modal_msg(match r { Ok(i) => format!("{} geri yüklendi.", i.name), Err(e) => e.to_string() }.into());
+                crate::reload(&a);
+            });
+        });
+    }
+
+    pub fn trash_purge(&self, ui: Weak<App>, key: Option<String>) {
+        let state = self.state;
+        self.rt.spawn(async move {
+            let _ = west_core::commands::instance::purge_trash(state, key).await;
+            let items = west_core::commands::instance::list_trash(state).await.unwrap_or_default();
+            let rows = crate::modals::trash_rows(items);
+            let _ = ui.upgrade_in_event_loop(move |a| crate::modals::set_rows(&a, rows));
+        });
+    }
+
+    pub fn detect(&self, ui: Weak<App>) {
+        self.rt.spawn(async move {
+            let list = west_core::commands::importer::detect_launchers().await;
+            let rows = crate::modals::found_rows(list);
+            let _ = ui.upgrade_in_event_loop(move |a| crate::modals::set_rows(&a, rows));
+        });
+    }
+
+    pub fn import(&self, ui: Weak<App>, found: west_core::importer::Found) {
+        let (state, app) = (self.state, self.app.clone());
+        self.rt.spawn(async move {
+            let r = west_core::commands::importer::import_instance(app, state, found, None, true).await;
+            let _ = ui.upgrade_in_event_loop(move |a| {
+                a.set_modal_msg(match r { Ok(i) => format!("{} aktarıldı.", i.name), Err(e) => e.to_string() }.into());
+                crate::reload(&a);
+            });
+        });
+    }
+
+    pub fn import_modpack(&self, ui: Weak<App>, path: String) {
+        let (state, app) = (self.state, self.app.clone());
+        self.rt.spawn(async move {
+            let r = west_core::commands::content::import_modpack_file(app, state, path).await;
+            let _ = ui.upgrade_in_event_loop(move |a| {
+                a.set_modal_msg(match r { Ok(i) => format!("{} kuruldu.", i.name), Err(e) => e.to_string() }.into());
+                crate::reload(&a);
+            });
+        });
+    }
+
+    pub fn load_skins(&self, ui: Weak<App>) {
+        let state = self.state;
+        std::thread::spawn(move || {
+            let list: Vec<crate::skins::Skin> = west_core::commands::skins::list_skins(state)
+                .into_iter()
+                .filter_map(|s| {
+                    Some(crate::skins::Skin { id: s.entry.id, name: s.entry.name, slim: s.entry.slim, favorite: s.entry.favorite, used: s.entry.last_used.is_some(), png: crate::skins::decode(&s.data_url)? })
+                })
+                .collect();
+            let _ = ui.upgrade_in_event_loop(move |a| {
+                *crate::skins::SKINS.lock().unwrap() = list;
+                crate::skins::push(&a);
+            });
+        });
+    }
+
+    pub fn update_skin(&self, id: String, slim: Option<bool>, favorite: Option<bool>) {
+        let _ = west_core::commands::skins::update_skin(self.state, id, None, slim, favorite);
+    }
+
+    pub fn delete_skin(&self, id: String) {
+        let _ = west_core::commands::skins::delete_skin(self.state, id);
+    }
+
+    pub fn import_skin(&self, ui: Weak<App>, path: String) {
+        let state = self.state;
+        let me = self.clone();
+        std::thread::spawn(move || {
+            if west_core::commands::skins::import_skin_file(state, path).is_ok() {
+                me.load_skins(ui);
+            }
+        });
+    }
+
+    pub fn apply_skin(&self, ui: Weak<App>, skin_id: String) {
+        let state = self.state;
+        self.rt.spawn(async move {
+            let store = west_core::accounts::AccountStore::load(&state.paths.accounts_file());
+            let acc = store.views().into_iter().find(|v| v.active && !matches!(v.kind, west_core::accounts::AccountKind::Offline));
+            let msg = match acc {
+                None => "Skin uygulamak için etkin bir Microsoft hesabı gerekir.".to_string(),
+                Some(v) => match west_core::commands::accounts::apply_skin(state, skin_id, v.uuid).await {
+                    Ok(_) => format!("{} hesabına uygulandı.", v.username),
+                    Err(e) => e.to_string(),
+                },
+            };
+            let _ = ui.upgrade_in_event_loop(move |a| a.set_skin_apply_msg(msg.into()));
+        });
+    }
+
     pub fn settings(&self) -> west_core::settings::Settings {
         west_core::commands::settings::get_settings(self.state)
     }

@@ -6,8 +6,8 @@ import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, DetailRow, DetailPage, AccountItem, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, SegItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, DetailRow, DetailPage, AccountItem, ListRow, ModalHost, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, DetailRow, AccountItem, ListRow, SegItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -48,6 +48,19 @@ export component App inherits Window {
     callback srv-copy(string);
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
+    in-out property <int> modal;
+    in property <[ListRow]> modal-rows;
+    in-out property <string> modal-msg;
+    in property <bool> modal-busy;
+    in-out property <string> new-name;
+    in-out property <string> new-version;
+    in-out property <string> new-loader: "fabric";
+    callback modal-open(int);
+    callback modal-create();
+    callback modal-row-act(string);
+    callback modal-row-del(string);
+    callback modal-empty();
+    callback modal-pick();
     in property <[AccountItem]> acc-items;
     in property <string> acc-active;
     in-out property <string> acc-code;
@@ -120,6 +133,9 @@ export component App inherits Window {
     in-out property <string> skin-filter: "all";
     in-out property <bool> skin-back: false;
     callback skin-changed();
+    callback skin-upload();
+    callback skin-apply();
+    in-out property <string> skin-apply-msg;
     callback skin-select(string);
     callback skin-toggle-fav();
     callback skin-set-slim(bool);
@@ -174,7 +190,7 @@ export component App inherits Window {
                 if root.page == 0 : HomePage {
                     greeting: root.greeting; eyebrow: root.home-eyebrow; instances: root.instances;
                     worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top;
-                    play(id) => { root.play(id); } go(p) => { root.page = p; }
+                    play(id) => { root.play(id); } go(p) => { root.page = p; } modal(m) => { root.modal-open(m); }
                 }
                 if root.page == 8 : Rectangle { DetailPage {
                     x: 0; y: 0; width: parent.width; height: parent.height;
@@ -186,7 +202,7 @@ export component App inherits Window {
                     instances: root.lib-items; filters: root.lib-filters; eyebrow: root.lib-eyebrow;
                     query <=> root.lib-query; filter <=> root.lib-filter; sort <=> root.lib-sort; view <=> root.lib-view;
                     changed => { root.lib-changed(); }
-                    play(id) => { root.play(id); } open(id) => { root.open-instance(id); }
+                    play(id) => { root.play(id); } open(id) => { root.open-instance(id); } modal(m) => { root.modal-open(m); }
                 }
                 if root.page == 3 : ServersPage {
                     servers: root.servers; regions: root.srv-regions; query <=> root.srv-query; region <=> root.srv-region;
@@ -205,7 +221,7 @@ export component App inherits Window {
                     name: root.skin-name; slim: root.skin-slim; fav: root.skin-fav;
                     selected <=> root.skin-selected; query <=> root.skin-query; filter <=> root.skin-filter; back <=> root.skin-back;
                     changed => { root.skin-changed(); } select(id) => { root.skin-select(id); }
-                    toggle-fav => { root.skin-toggle-fav(); } set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); }
+                    toggle-fav => { root.skin-toggle-fav(); } upload => { root.skin-upload(); } apply => { root.skin-apply(); } account: root.acc-active; apply-msg: root.skin-apply-msg; set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); }
                 } }
                 if root.page == 5 : GalleryPage {
                     groups: root.gal-groups; total: root.gal-total; all: root.gal-all;
@@ -223,6 +239,13 @@ export component App inherits Window {
         }
     }
 
+    ModalHost {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        modal: root.modal; rows: root.modal-rows; msg: root.modal-msg; busy: root.modal-busy;
+        new-name <=> root.new-name; new-version <=> root.new-version; new-loader <=> root.new-loader;
+        close => { root.modal = 0; } create => { root.modal-create(); }
+        row-act(k) => { root.modal-row-act(k); } row-del(k) => { root.modal-row-del(k); } empty-all => { root.modal-empty(); } pick-file => { root.modal-pick(); }
+    }
     if root.busy || root.status != "" : Glass {
         x: parent.width - 360px - 20px; y: parent.height - 84px - 20px; width: 360px; height: 84px;
         VerticalLayout {
