@@ -58,3 +58,4 @@ jobs:
           name: West-Client-Rust-${{ matrix.platform }}
           path: dist-rust/West-*
           if-no-files-found: error
+# macOS bağlantı işleyicisi düzeltmesi sonrası yeniden denendi

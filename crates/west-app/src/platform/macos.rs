@@ -56,7 +56,8 @@ fn deliver(url: String) {
 /// Olay döngüsü başlamadan önce, ana iş parçacığında çağrılır; uygulama hazır olana kadar bağlantılar kuyrukta bekler
 pub fn install_url_handler() {
     unsafe {
-        let handler: Retained<UrlHandler> = msg_send_id![UrlHandler::alloc().set_ivars(()), init];
+        let this = UrlHandler::alloc().set_ivars(());
+        let handler: Retained<UrlHandler> = msg_send_id![super(this), init];
         let mgr: Retained<AnyObject> = msg_send_id![objc2::class!(NSAppleEventManager), sharedAppleEventManager];
         let _: () = msg_send![&*mgr, setEventHandler: &*handler, andSelector: sel!(handleGetURL:withReplyEvent:), forEventClass: GURL, andEventID: GURL];
         // işleyici uygulama boyunca yaşamalı
