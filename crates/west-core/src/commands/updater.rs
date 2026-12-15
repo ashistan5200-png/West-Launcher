@@ -149,3 +149,9 @@ pub async fn install_update(app: AppHandle) -> Result<()> {
     });
     Ok(())
 }
+
+/// Yeni sürümü indirir (kurmaz); ilerleme `update-status` olaylarıyla bildirilir.
+pub async fn download_update(app: AppHandle) -> Result<UpdateStatus> {
+    fetch(&app).await?;
+    Ok(status(&app.state::<AppState>()))
+}

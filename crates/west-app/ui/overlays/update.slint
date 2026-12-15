@@ -1,8 +1,191 @@
-// Sahip paket: B. P0 iskeleti: yalnızca durum ve boş katman; paket kendi içeriğini buraya yazar.
+// Sahip paket: B. Uygulama içi güncelleme penceresi + sürüm hazırken beliren küçük çip.
+// Rust tarafı: src/update.rs (UpdateState'i doldurur, geri çağırmaları bağlar).
+import { Ufuk } from "../theme.slint";
+import { Glass } from "../widgets.slint";
+import { Icon } from "../widgets/icon.slint";
+import { ScrollView } from "std-widgets.slint";
+
 export global UpdateState {
     in-out property <bool> open;
+    // yeni sürüm var (çip ve pencere bu duruma göre)
+    in-out property <bool> available;
+    in-out property <bool> checking;
+    in-out property <bool> downloading;
+    in-out property <bool> downloaded;
+    in-out property <string> current;
+    in-out property <string> version;
+    in-out property <string> title;
+    in-out property <string> error;
+    // 0..1
+    in-out property <float> progress;
+    in-out property <string> progress-text;
+    // Sürüm notları: paralel modeller (tür: 0 paragraf, 1 başlık, 2 madde). y ve yükseklikleri Rust hesaplar,
+    // çünkü ScrollView kaydırmalı metnin yüksekliğini kendiliğinden bilmez.
+    in-out property <[string]> notes;
+    in-out property <[int]> note-kinds;
+    in-out property <[length]> note-ys;
+    in-out property <[length]> note-hs;
+    in-out property <length> notes-height;
+    callback download();
+    callback install();
+    callback later();
+    callback check();
+    callback open-page();
+}
+
+component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 42px;
+    border-radius: 21px;
+    background: !enabled ? #ffffff0c
+        : primary ? (ta.has-hover ? Ufuk.accent-hover : Ufuk.accent)
+        : (ta.has-hover ? #ffffff26 : #ffffff14);
+    border-width: primary ? 0px : 1px;
+    border-color: Ufuk.line;
+    Text {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        text: root.text; horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+        color: !enabled ? Ufuk.faint : primary ? Ufuk.on-accent : Ufuk.text;
+        font-size: 14px; font-weight: 800;
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component UpdateOverlay inherits Rectangle {
-    if UpdateState.open : Rectangle { }
+    // Pencere kapalıyken yeni sürüm varsa üst köşede küçük çip (tıklayınca pencere açılır)
+    if UpdateState.available && !UpdateState.open : Rectangle {
+        x: parent.width - self.width - 16px; y: 12px; width: 190px; height: 34px; border-radius: 17px;
+        background: chip.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+        Icon { x: 12px; y: 9px; width: 16px; height: 16px; name: "download"; tint: Ufuk.on-accent; }
+        Text {
+            x: 36px; y: 0; width: parent.width - 36px - 10px; height: parent.height;
+            text: @tr("Yeni sürüm {}", UpdateState.version);
+            color: Ufuk.on-accent; font-size: 13px; font-weight: 800; vertical-alignment: center; overflow: elide;
+        }
+        chip := TouchArea { mouse-cursor: pointer; clicked => { UpdateState.open = true; } }
+    }
+
+    if UpdateState.open : Rectangle {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        background: #04041099;
+        TouchArea { clicked => { UpdateState.later(); } }
+        Glass {
+            property <length> w: 560px;
+            property <length> extra: (UpdateState.downloading || UpdateState.downloaded ? 52px : 0px) + (UpdateState.error != "" ? 36px : 0px);
+            // içeriğe göre yükseklik: başlık 86 + notlar başlığı 26 + notlar + boşluk 16 + düğme 42 + alt kenar 24
+            property <length> h: min(580px, parent.height - 40px, UpdateState.available ? max(300px, 86px + 26px + UpdateState.notes-height + 16px + 42px + 24px + extra) : 120px + 42px + extra);
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            width: w; height: h;
+            r: 22px;
+            Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: #121030; border-radius: 22px; }
+            TouchArea { }
+
+            // Başlık
+            Rectangle {
+                x: 24px; y: 24px; width: 40px; height: 40px; border-radius: 20px; background: #ff8a4c26;
+                Icon {
+                    x: 10px; y: 10px; width: 20px; height: 20px;
+                    name: UpdateState.available ? "download" : UpdateState.error != "" ? "alert" : UpdateState.checking ? "refresh" : "check";
+                    tint: UpdateState.error != "" && !UpdateState.available ? Ufuk.danger : Ufuk.accent;
+                }
+            }
+            Text {
+                x: 76px; y: 22px; width: parent.width - 76px - 24px; height: 28px;
+                text: UpdateState.available ? @tr("Yeni sürüm hazır")
+                    : UpdateState.checking ? @tr("Denetleniyor…")
+                    : UpdateState.error != "" ? @tr("Denetlenemedi")
+                    : @tr("Güncelsin");
+                color: Ufuk.text; font-family: Ufuk.display; font-size: 20px; font-weight: 800; overflow: elide;
+            }
+            Text {
+                x: 76px; y: 50px; width: parent.width - 76px - 24px; height: 18px;
+                text: UpdateState.available ? @tr("Sürüm {} yüklü, yeni sürüm {}", UpdateState.current, UpdateState.version)
+                    : UpdateState.checking ? "" : @tr("Sürüm {}", UpdateState.current);
+                color: Ufuk.muted; font-size: 13px; overflow: elide;
+            }
+
+            // Sürüm notları
+            if UpdateState.available : Rectangle {
+                x: 24px; y: 86px; width: parent.width - 48px; height: parent.height - 86px - 24px - 42px - 16px - (UpdateState.downloading || UpdateState.downloaded ? 52px : 0px) - (UpdateState.error != "" ? 36px : 0px);
+                Text { x: 0; y: 0; width: parent.width - 130px; height: 18px; text: UpdateState.title; color: Ufuk.text; font-size: 14px; font-weight: 800; overflow: elide; }
+                Rectangle {
+                    x: parent.width - 124px; y: -2px; width: 124px; height: 22px;
+                    Text { x: 0; y: 0; width: parent.width - 18px; height: parent.height; text: @tr("Sürüm sayfası"); horizontal-alignment: right; vertical-alignment: center; color: pg.has-hover ? Ufuk.accent-hover : Ufuk.accent; font-size: 12.5px; font-weight: 700; }
+                    Icon { x: parent.width - 14px; y: 5px; width: 12px; height: 12px; name: "external-link"; tint: pg.has-hover ? Ufuk.accent-hover : Ufuk.accent; }
+                    pg := TouchArea { mouse-cursor: pointer; clicked => { UpdateState.open-page(); } }
+                }
+                ScrollView {
+                    x: 0; y: 26px; width: parent.width; height: parent.height - 26px;
+                    content-width: self.width - 12px;
+                    Rectangle {
+                        x: 0; y: 0; width: parent.content-width; height: max(UpdateState.notes-height, 1px);
+                        for line[i] in UpdateState.notes : Rectangle {
+                            x: 0; y: UpdateState.note-ys[i]; width: parent.width; height: UpdateState.note-hs[i];
+                            if UpdateState.note-kinds[i] == 2 : Rectangle {
+                                x: 4px; y: 8px; width: 5px; height: 5px; border-radius: 3px; background: Ufuk.accent;
+                            }
+                            Text {
+                                x: UpdateState.note-kinds[i] == 2 ? 18px : 0px; y: 0;
+                                width: parent.width - self.x; height: parent.height;
+                                text: line;
+                                wrap: word-wrap;
+                                color: UpdateState.note-kinds[i] == 1 ? Ufuk.text : Ufuk.muted;
+                                font-size: UpdateState.note-kinds[i] == 1 ? 14.5px : 13.5px;
+                                font-weight: UpdateState.note-kinds[i] == 1 ? 800 : 500;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // İndirme çubuğu
+            if UpdateState.available && (UpdateState.downloading || UpdateState.downloaded) : Rectangle {
+                x: 24px; y: parent.height - 24px - 42px - 16px - (UpdateState.error != "" ? 36px : 0px) - 44px; width: parent.width - 48px; height: 44px;
+                Rectangle { x: 0; y: 8px; width: parent.width; height: 8px; border-radius: 4px; background: #ffffff1a; }
+                Rectangle {
+                    x: 0; y: 8px; width: max(8px, parent.width * UpdateState.progress); height: 8px; border-radius: 4px;
+                    background: UpdateState.downloaded ? Ufuk.success : Ufuk.accent;
+                    animate width { duration: 150ms; }
+                }
+                Text {
+                    x: 0; y: 24px; width: parent.width; height: 18px;
+                    text: UpdateState.downloaded ? @tr("İndirildi, kurulmaya hazır") : @tr("İndiriliyor… {}", UpdateState.progress-text);
+                    color: Ufuk.muted; font-size: 12px;
+                }
+            }
+
+            // Hata
+            if UpdateState.error != "" : Text {
+                x: 24px; y: parent.height - 24px - 42px - 16px - 32px; width: parent.width - 48px; height: 32px;
+                text: UpdateState.error; color: Ufuk.danger; font-size: 12.5px; wrap: word-wrap; overflow: elide;
+            }
+
+            // Düğmeler
+            if UpdateState.available : Rectangle {
+                x: 24px; y: parent.height - 24px - 42px; width: parent.width - 48px; height: 42px;
+                Btn {
+                    x: parent.width - 100px; y: 0; width: 100px;
+                    text: @tr("Sonra"); clicked => { UpdateState.later(); }
+                }
+                Btn {
+                    x: parent.width - 100px - 10px - 210px; y: 0; width: 210px;
+                    primary: true; enabled: !UpdateState.downloading;
+                    text: UpdateState.downloading ? @tr("İndiriliyor…") : @tr("Kur ve yeniden başlat");
+                    clicked => { UpdateState.install(); }
+                }
+                if !UpdateState.downloaded && !UpdateState.downloading : Btn {
+                    x: parent.width - 100px - 10px - 210px - 10px - 100px; y: 0; width: 100px;
+                    text: @tr("İndir"); clicked => { UpdateState.download(); }
+                }
+            }
+            if !UpdateState.available : Rectangle {
+                x: 24px; y: parent.height - 24px - 42px; width: parent.width - 48px; height: 42px;
+                Btn { x: parent.width - 100px; y: 0; width: 100px; primary: true; text: @tr("Kapat"); clicked => { UpdateState.later(); } }
+                Btn { x: parent.width - 100px - 10px - 150px; y: 0; width: 150px; enabled: !UpdateState.checking; text: @tr("Yeniden denetle"); clicked => { UpdateState.check(); } }
+            }
+        }
+    }
 }

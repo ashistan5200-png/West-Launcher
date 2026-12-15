@@ -189,11 +189,10 @@ pub fn wire(app: &App, svc: Option<Services>) {
         });
     }
     {
-        let (weak, svc) = (app.as_weak(), svc);
+        let weak = app.as_weak();
         app.on_check_update(move || {
-            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
-                a.set_status("Denetleniyor…".into());
-                h.check_update(a.as_weak());
+            if let Some(a) = weak.upgrade() {
+                crate::update::open(&a);
             }
         });
     }
