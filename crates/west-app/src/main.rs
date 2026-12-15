@@ -46,7 +46,7 @@ pub fn reload(app: &App) {
 fn setup(app: &App, host: Option<host::Services>) {
     let paths = Paths::new(Paths::default_root());
     let mut entries = data::from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
-    if entries.is_empty() {
+    if entries.is_empty() && host.is_none() {
         entries = data::demo();
     }
     ALL.with(|a| *a.borrow_mut() = entries.clone());
@@ -349,7 +349,8 @@ fn main() {
     let app = App::new().unwrap();
     let services = host::Services::start(app.as_weak(), rt.handle().clone());
     setup(&app, Some(services));
-    app.run().unwrap();
+    app.show().unwrap();
+    slint::run_event_loop_until_quit().unwrap();
 }
 
 fn h2_initial_search(host: &Option<host::Services>, app: &App) {

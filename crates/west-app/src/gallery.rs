@@ -47,7 +47,7 @@ pub fn load() -> Vec<Shot> {
         .filter_map(|s| {
             let src = s.thumb.clone().unwrap_or_else(|| s.path.clone());
             let img = image::open(&src).ok()?;
-            let img = if img.width() > 360 { img.resize(360, 360 * img.height() / img.width().max(1), image::imageops::FilterType::Triangle) } else { img };
+            let img = if img.width() > 360 { img.resize(360, (360 * img.height() / img.width().max(1)).max(1), image::imageops::FilterType::Triangle) } else { img };
             let rgba = img.to_rgba8();
             let local = s.modified.with_timezone(&Local);
             Some(Shot {

@@ -2,6 +2,7 @@
 
 use crate::{App, DetailRow};
 use slint::Model as _;
+use slint::ComponentHandle as _;
 use slint::{ModelRc, VecModel};
 use west_core::content::manage;
 use west_core::paths::Paths;
@@ -82,17 +83,29 @@ pub fn open(app: slint::Weak<App>, id: String) {
     }
     std::thread::spawn(move || {
         let l = load(&id);
-        let _ = app.upgrade_in_event_loop(move |a| apply(&a, l));
+        let _ = app.upgrade_in_event_loop(move |a| {
+            if a.get_det_id() == id.as_str() {
+                apply(&a, l);
+            }
+        });
     });
 }
 
 pub fn toggle(app: &App, key: &str) {
     let id = app.get_det_id().to_string();
-    let paths = Paths::new(Paths::default_root());
-    let game = paths.instance_game_dir(&id);
     let on = app.get_det_mods().iter().find(|m| m.key == key).map(|m| m.on).unwrap_or(true);
-    let _ = manage::set_enabled(&game, &[key.to_string()], !on);
-    apply(app, load(&id));
+    let key = key.to_string();
+    let weak = app.as_weak();
+    std::thread::spawn(move || {
+        let game = Paths::new(Paths::default_root()).instance_game_dir(&id);
+        let _ = manage::set_enabled(&game, &[key], !on);
+        let l = load(&id);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if a.get_det_id() == id.as_str() {
+                apply(&a, l);
+            }
+        });
+    });
 }
 
 pub fn open_folder(id: &str) {

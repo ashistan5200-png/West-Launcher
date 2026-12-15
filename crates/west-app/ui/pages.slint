@@ -304,7 +304,7 @@ export component SkinsPage inherits VerticalLayout {
                         }
                     }
                     Rectangle { vertical-stretch: 1; }
-                    Pill { text: root.account == "" ? "Önce bir Microsoft hesabı ekle" : root.account + " hesabına uygula"; primary: root.account != ""; enabled: root.account != ""; height: 44px; clicked => { root.apply(); } }
+                    Pill { text: root.account == "" ? "Önce bir hesap ekle" : root.account + " hesabına uygula"; primary: root.account != ""; enabled: root.account != ""; height: 44px; clicked => { root.apply(); } }
                     if root.apply-msg != "" : Text { text: root.apply-msg; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
                 }
             }

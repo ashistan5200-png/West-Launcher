@@ -24,6 +24,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
     app.on_modal_open(move |m| {
         let Some(a) = weak.upgrade() else { return };
         a.set_modal(m);
+        a.set_modal_busy(false);
         a.set_modal_msg("".into());
         set_rows(&a, vec![]);
         if let Some(h) = &s {

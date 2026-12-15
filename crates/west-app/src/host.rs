@@ -31,6 +31,8 @@ impl Host for SlintHost {
                 let _ = self.ui.upgrade_in_event_loop(|app| {
                     app.set_busy(false);
                     app.set_status("".into());
+                    crate::reload(&app);
+                    crate::home::load(app.as_weak());
                 });
             }
             "ms-login" => {
@@ -66,6 +68,9 @@ impl Host for SlintHost {
                 WindowCmd::Focus => {}
             }
         });
+    }
+    fn resource_dir(&self) -> std::path::PathBuf {
+        std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default()
     }
     fn exit(&self, _code: i32) {
         let _ = slint::quit_event_loop();
@@ -189,7 +194,8 @@ impl Services {
                     None
                 } else {
                     let v = west_core::commands::versions::list_loader_versions(state, kind, mc.clone()).await.map_err(|e| e.to_string())?;
-                    Some(v.into_iter().find(|x| x.stable).or(None).map(|x| x.version).ok_or_else(|| format!("{mc} için bu yükleyici sürümü yok"))?)
+                    let pick = v.iter().find(|x| x.stable).or_else(|| v.first()).map(|x| x.version.clone());
+                    Some(pick.ok_or_else(|| format!("{mc} için bu yükleyici sürümü yok"))?)
                 };
                 west_core::commands::instance::create_instance(state, NewInstance { name, mc_version: mc, loader: Loader { kind, version }, icon: None, group: None })
                     .map(|_| ())
@@ -200,7 +206,9 @@ impl Services {
                 a.set_modal_busy(false);
                 match res {
                     Ok(()) => {
-                        a.set_modal(0);
+                        if a.get_modal() == 1 {
+                            a.set_modal(0);
+                        }
                         a.set_new_name("".into());
                         crate::reload(&a);
                     }
@@ -311,9 +319,9 @@ impl Services {
         let state = self.state;
         self.rt.spawn(async move {
             let store = west_core::accounts::AccountStore::load(&state.paths.accounts_file());
-            let acc = store.views().into_iter().find(|v| v.active && !matches!(v.kind, west_core::accounts::AccountKind::Offline));
+            let acc = store.views().into_iter().find(|v| v.active);
             let msg = match acc {
-                None => "Skin uygulamak için etkin bir Microsoft hesabı gerekir.".to_string(),
+                None => "Skin uygulamak için etkin bir hesap gerekir.".to_string(),
                 Some(v) => match west_core::commands::accounts::apply_skin(state, skin_id, v.uuid).await {
                     Ok(_) => format!("{} hesabına uygulandı.", v.username),
                     Err(e) => e.to_string(),
@@ -354,6 +362,8 @@ impl Services {
     }
 
     pub fn spawn_servers(&self) {
+        static SRV_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let my = SRV_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let (state, ui) = (self.state, self.ui.clone());
         self.rt.spawn(async move {
             let list = west_core::features::server_list(&state.http).await;
@@ -376,8 +386,14 @@ impl Services {
                         if i >= rows.len() {
                             break;
                         }
+                        if SRV_GEN.load(std::sync::atomic::Ordering::SeqCst) != my {
+                            break;
+                        }
                         let addr = rows[i].address.clone();
                         let res = west_core::features::probe(&addr).await;
+                        if SRV_GEN.load(std::sync::atomic::Ordering::SeqCst) != my {
+                            break;
+                        }
                         {
                             let mut g = crate::servers::ROWS.lock().unwrap();
                             if let Some(r) = g.iter_mut().find(|r| r.address == addr) {
