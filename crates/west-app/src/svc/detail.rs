@@ -23,7 +23,7 @@ pub struct Loaded {
 }
 
 /// Paket simgesi / kapağı: diskten çözer ve küçültür (arka planda çağrılır)
-fn load_img(path: &Option<String>, max: u32) -> Option<image::RgbaImage> {
+pub(crate) fn load_img(path: &Option<String>, max: u32) -> Option<image::RgbaImage> {
     let img = image::open(path.as_ref()?).ok()?;
     let img = if img.width() > max || img.height() > max { img.resize(max, max, image::imageops::FilterType::Triangle) } else { img };
     Some(img.to_rgba8())

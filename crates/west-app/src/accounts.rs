@@ -16,6 +16,7 @@ pub fn push(app: &App) {
     let active = items.iter().find(|a| a.active).map(|a| a.name.to_string()).unwrap_or_default();
     app.set_acc_active(active.into());
     app.set_acc_items(ModelRc::new(VecModel::from(items)));
+    crate::home::refresh_greeting(app);
 }
 
 pub fn demo(app: &App) {
@@ -24,6 +25,7 @@ pub fn demo(app: &App) {
         AccountItem { letter: "M".into(), uuid: "2".into(), name: "Misafir".into(), microsoft: false, active: false },
     ])));
     app.set_acc_active("WestOyuncu".into());
+    crate::home::refresh_greeting(app);
 }
 
 pub fn wire(app: &App, svc: Option<Services>) {

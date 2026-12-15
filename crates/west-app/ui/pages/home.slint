@@ -5,7 +5,9 @@ import { HomeRow, InstanceItem } from "../structs.slint";
 import { ScrollView } from "std-widgets.slint";
 
 // Ana sayfa kartının yeri: Rust'ta hesaplanır (sütun ataması ve y kaydırmaları), Slint'te yalnızca çizilir
-export struct HomeCardSlot { id: string, title: string, x: length, y: length, w: length, h: length, can-prev: bool, can-next: bool }
+export struct HomeCardSlot { id: string, title: string, x: length, y: length, w: length, h: length, can-prev: bool, can-next: bool, size: string }
+// Liste satırı eki: gerçek simge (dünya simgesi, sunucu favicon'u) ve canlı durum rozeti; tone 0 yok, 1 iyi, 2 orta, 3 yavaş, 4 kapalı
+export struct RowExtra { icon: image, has-icon: bool, badge: string, tone: int }
 export struct HomeChip { id: string, title: string }
 
 // Sahip paket: I
@@ -15,6 +17,18 @@ export global HomeState {
     in property <[HomeCardSlot]> slots;
     in property <[HomeChip]> hidden;
     in property <length> grid-h: 0px;
+    // profil resmi boyutu: s | m | l
+    in-out property <string> profile: "m";
+    in property <[RowExtra]> world-extra;
+    in property <[RowExtra]> server-extra;
+    in property <image> hero-icon;
+    in property <bool> hero-has-icon;
+    in property <image> hero-banner;
+    in property <bool> hero-has-banner;
+    // mod güncelleme satırı
+    in property <int> upd-count;
+    in property <string> upd-text;
+    in property <bool> upd-busy;
     in property <[HomeRow]> news;
     in property <[HomeRow]> packs;
     in property <bool> packs-loaded;
@@ -37,6 +51,10 @@ export global HomeState {
     callback open-pack(string);
     callback fix-perf();
     callback open-hero();
+    callback set-size(string, string);
+    callback set-profile(string);
+    callback new-menu();
+    callback update-mods();
 }
 
 // Kart çerçevesi: cam yüzey, düzenleme kipinde yukarı/aşağı/gizle düğmeleri ve tıklamaları yutan örtü
@@ -48,6 +66,13 @@ component CardFrame inherits Rectangle {
     if root.editing : Rectangle {
         x: 0; y: 0; width: parent.width; height: parent.height; border-radius: Ufuk.radius; background: #0a09244d;
         TouchArea { }
+        // boyut: küçük / orta / geniş
+        for z[i] in [{ k: "s", t: "S" }, { k: "m", t: "M" }, { k: "l", t: "L" }] : Rectangle {
+            x: parent.width - 3 * 30px - 2 * 6px - 12px - 14px - 3 * 30px + i * 30px; y: 12px; width: 26px; height: 26px; border-radius: 13px;
+            background: root.slot.size == z.k ? Ufuk.accent : (za.has-hover ? #ffffff30 : #ffffff1c);
+            Text { text: z.t; color: root.slot.size == z.k ? Ufuk.on-accent : Ufuk.text; font-size: 12px; font-weight: 800; }
+            za := TouchArea { mouse-cursor: pointer; clicked => { HomeState.set-size(root.slot.id, z.k); } }
+        }
         for k[i] in [0, 1, 2] : Rectangle {
             property <bool> usable: k == 0 ? root.slot.can-prev : k == 1 ? root.slot.can-next : true;
             x: parent.width - 3 * 30px - 2 * 6px - 12px + i * 36px; y: 10px; width: 30px; height: 30px; border-radius: 15px;
@@ -87,6 +112,7 @@ component ListCard inherits CardFrame {
     in property <string> go-label;
     in property <string> go-icon: "play";
     in property <bool> loaded: true;
+    in property <[RowExtra]> extras;
     callback act();
     callback pick(string);
     CardTitle { width: parent.width - 40px - (root.action != "" ? 90px : 0px); text: root.slot.title; }
@@ -94,12 +120,23 @@ component ListCard inherits CardFrame {
     if root.rows.length == 0 : Text {
         x: 20px; y: 54px; width: parent.width - 40px; text: root.loaded ? root.empty : @tr("Yükleniyor…"); color: Ufuk.muted; font-size: 13px; wrap: word-wrap;
     }
-    for r[i] in root.rows : Rectangle {
+    for r[i] in root.rows : rw := Rectangle {
         x: 12px; y: 50px + i * 58px; width: parent.width - 24px; height: 52px; border-radius: 14px;
         background: ra.has-hover ? #ffffff12 : transparent;
-        Rectangle { x: 8px; y: 6px; width: 40px; height: 40px; border-radius: 12px; background: r.color; Text { text: r.letter; color: white; font-family: Ufuk.display; font-size: 18px; font-weight: 800; } }
-        Text { x: 60px; y: 8px; width: parent.width - 60px - (root.go-label != "" ? 100px : 12px); text: r.title; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
-        Text { x: 60px; y: 28px; width: parent.width - 60px - (root.go-label != "" ? 100px : 12px); text: r.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+        property <RowExtra> ex: i < root.extras.length ? root.extras[i] : { icon: @image-url("../icons/dot.svg"), has-icon: false, badge: "", tone: 0 };
+        property <length> bw: ex.badge != "" ? 118px : 0px;
+        Rectangle {
+            x: 8px; y: 6px; width: 40px; height: 40px; border-radius: 12px; background: r.color; clip: true;
+            if !rw.ex.has-icon : Text { text: r.letter; color: white; font-family: Ufuk.display; font-size: 18px; font-weight: 800; }
+            if rw.ex.has-icon : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: rw.ex.icon; image-fit: cover; image-rendering: pixelated; }
+        }
+        Text { x: 60px; y: 8px; width: parent.width - 60px - (root.go-label != "" ? 100px : 12px) - rw.bw; text: r.title; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
+        Text { x: 60px; y: 28px; width: parent.width - 60px - (root.go-label != "" ? 100px : 12px) - rw.bw; text: r.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+        if rw.ex.badge != "" : Text {
+            x: parent.width - (root.go-label != "" ? 100px : 12px) - 118px; y: 0; width: 112px; height: parent.height; text: rw.ex.badge; horizontal-alignment: right; vertical-alignment: center; overflow: elide;
+            font-size: 11.5px; font-weight: 700;
+            color: rw.ex.tone == 1 ? Ufuk.success : rw.ex.tone == 2 ? Ufuk.warn : rw.ex.tone == 3 ? #ff9a5c : rw.ex.tone == 4 ? Ufuk.danger : Ufuk.faint;
+        }
         if root.go-label != "" : Rectangle {
             x: parent.width - 90px; y: 11px; width: 80px; height: 30px; border-radius: 15px; background: ga.has-hover ? Ufuk.accent-hover : Ufuk.accent;
             HorizontalLayout {
@@ -213,6 +250,12 @@ export component HomePage inherits VerticalLayout {
                     HorizontalLayout {
                         spacing: 10px;
                         if !HomeState.editing : SmallBtn { text: @tr("Düzenle"); clicked => { HomeState.editing = true; } }
+                        if HomeState.editing : Text { text: @tr("Profil boyutu"); color: Ufuk.faint; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+                        if HomeState.editing : SegBar {
+                            items: [{ key: "s", label: @tr("Küçük"), count: -1 }, { key: "m", label: @tr("Orta"), count: -1 }, { key: "l", label: @tr("Büyük"), count: -1 }];
+                            value: HomeState.profile;
+                            changed => { HomeState.set-profile(self.value); }
+                        }
                         if HomeState.editing : SmallBtn { text: @tr("Varsayılana dön"); clicked => { HomeState.reset(); } }
                         if HomeState.editing : SmallBtn { text: @tr("Bitti"); primary: true; clicked => { HomeState.editing = false; } }
                     }
@@ -228,22 +271,27 @@ export component HomePage inherits VerticalLayout {
             }
             if root.instances.length > 0 : Rectangle {
                 height: 190px; border-radius: 22px; clip: true; border-width: 1px; border-color: Ufuk.line;
-                Cover {
+                property <length> pp: HomeState.profile == "s" ? 56px : (HomeState.profile == "l" ? 120px : 84px);
+                property <length> hx: 52px + self.pp;
+                if !HomeState.hero-has-banner : Cover {
                     x: 0; y: 0; width: parent.width; height: parent.height;
                     sky-a: root.instances[0].sky-a; sky-b: root.instances[0].sky-b; sun: 0.82;
-                    Rectangle { background: @linear-gradient(90deg, #0a0924f2 0%, #0a092499 55%, #0a092400 100%); }
                 }
+                if HomeState.hero-has-banner : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: HomeState.hero-banner; image-fit: cover; }
+                Rectangle { x: 0; y: 0; width: parent.width; height: parent.height; background: @linear-gradient(90deg, #0a0924f2 0%, #0a092499 55%, #0a092400 100%); }
                 Rectangle {
-                    x: 28px; y: 34px; width: 112px; height: 112px; border-radius: 28px; background: @linear-gradient(135deg, root.instances[0].sky-a, root.instances[0].sky-b);
-                    border-width: 1px; border-color: #ffffff2e;
-                    Text { text: root.instances[0].initial; color: white; font-family: Ufuk.display; font-size: 52px; font-weight: 800; }
+                    x: 28px; y: (parent.height - self.height) / 2; width: parent.pp; height: parent.pp; border-radius: parent.pp * 0.25; clip: true;
+                    background: @linear-gradient(135deg, root.instances[0].sky-a, root.instances[0].sky-b); border-width: 1px; border-color: #ffffff2e;
+                    if !HomeState.hero-has-icon : Text { text: root.instances[0].initial; color: white; font-family: Ufuk.display; font-size: parent.width * 0.46; font-weight: 800; }
+                    if HomeState.hero-has-icon : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: HomeState.hero-icon; image-fit: cover; }
+                    TouchArea { mouse-cursor: pointer; clicked => { HomeState.open-hero(); } }
                 }
-                Rectangle { x: 164px; y: 39px; width: 8px; height: 8px; border-radius: 4px; background: Ufuk.accent; }
-                Text { x: 180px; y: 36px; text: root.instances[0].running ? @tr("ŞU AN OYNANIYOR") : @tr("KALDIĞIN YERDEN DEVAM ET"); color: Ufuk.accent; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
-                Text { x: 164px; y: 56px; width: parent.width - 164px - 40px; text: root.instances[0].name; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; overflow: elide; }
-                Text { x: 164px; y: 100px; width: parent.width - 164px - 40px; text: root.instances[0].detail + "  ·  " + root.instances[0].played; color: #ffffffcc; font-size: 14px; overflow: elide; }
+                Rectangle { x: parent.hx + 4px; y: 39px; width: 8px; height: 8px; border-radius: 4px; background: Ufuk.accent; }
+                Text { x: parent.hx + 20px; y: 36px; text: root.instances[0].running ? @tr("ŞU AN OYNANIYOR") : @tr("KALDIĞIN YERDEN DEVAM ET"); color: Ufuk.accent; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                Text { x: parent.hx; y: 56px; width: parent.width - parent.hx - 40px; text: root.instances[0].name; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; overflow: elide; }
+                Text { x: parent.hx; y: 100px; width: parent.width - parent.hx - 40px; text: root.instances[0].detail + "  ·  " + root.instances[0].played; color: #ffffffcc; font-size: 14px; overflow: elide; }
                 Rectangle {
-                    x: 164px; y: 132px; width: 124px; height: 42px; border-radius: 21px; background: pa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                    x: parent.hx; y: 132px; width: 124px; height: 42px; border-radius: 21px; background: pa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
                     HorizontalLayout {
                         alignment: center; spacing: 8px;
                         Icon { y: (parent.height - 15px) / 2; width: 15px; height: 15px; name: root.instances[0].running ? "square" : "play"; tint: Ufuk.on-accent; }
@@ -252,9 +300,30 @@ export component HomePage inherits VerticalLayout {
                     pa := TouchArea { mouse-cursor: pointer; clicked => { root.play(root.instances[0].id); } }
                 }
                 Rectangle {
-                    x: 300px; y: 132px; width: 110px; height: 42px; border-radius: 21px; background: da.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
+                    x: parent.hx + 136px; y: 132px; width: 110px; height: 42px; border-radius: 21px; background: da.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
                     Text { text: @tr("Kütüphane"); color: white; font-size: 13.5px; font-weight: 700; }
                     da := TouchArea { mouse-cursor: pointer; clicked => { root.go(1); } }
+                }
+                Rectangle {
+                    x: parent.hx + 256px; y: 132px; width: 42px; height: 42px; border-radius: 21px; background: na.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
+                    Icon { x: 13px; y: 13px; width: 16px; height: 16px; name: "plus"; tint: white; }
+                    na := TouchArea { mouse-cursor: pointer; clicked => { HomeState.new-menu(); } }
+                }
+                Rectangle {
+                    x: parent.hx + 306px; y: 132px; width: 42px; height: 42px; border-radius: 21px; background: sa2.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
+                    Icon { x: 13px; y: 13px; width: 16px; height: 16px; name: "settings"; tint: white; }
+                    sa2 := TouchArea { mouse-cursor: pointer; clicked => { HomeState.open-hero(); } }
+                }
+            }
+            // mod güncellemesi varsa tek satır uyarı
+            if HomeState.upd-text != "" : Rectangle {
+                height: 44px; border-radius: 22px; background: #ffb84d1c; border-width: 1px; border-color: #ffb84d4d;
+                Icon { x: 16px; y: 14px; width: 16px; height: 16px; name: "refresh"; tint: Ufuk.warn; }
+                Text { x: 42px; y: 0; width: parent.width - 42px - 170px; height: parent.height; text: HomeState.upd-text; color: Ufuk.text; font-size: 13px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                if HomeState.upd-count > 0 && !HomeState.upd-busy : Rectangle {
+                    x: parent.width - 156px; y: 7px; width: 146px; height: 30px; border-radius: 15px; background: ua.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                    Text { text: @tr("Hepsini güncelle"); color: Ufuk.on-accent; font-size: 12.5px; font-weight: 800; }
+                    ua := TouchArea { mouse-cursor: pointer; clicked => { HomeState.update-mods(); } }
                 }
             }
             // hızlı eylemler
@@ -273,13 +342,13 @@ export component HomePage inherits VerticalLayout {
                     if s.id == "worlds" : ListCard {
                         x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
                         action: @tr("Tümü"); empty: @tr("Henüz dünya yok. Oyna'ya bas ve bir dünya oluştur; burada görünür.");
-                        rows: root.worlds; go-label: @tr("Gir"); loaded: root.loaded;
+                        rows: root.worlds; go-label: @tr("Gir"); loaded: root.loaded; extras: HomeState.world-extra;
                         act => { root.go(1); } pick(k) => { HomeState.enter(k); }
                     }
                     if s.id == "servers" : ListCard {
                         x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
                         action: @tr("Keşfet"); empty: @tr("Kayıtlı sunucun yok. Sunucular sayfasından birini hazırla.");
-                        rows: root.servers; go-label: @tr("Katıl"); loaded: root.loaded;
+                        rows: root.servers; go-label: @tr("Katıl"); loaded: root.loaded; extras: HomeState.server-extra;
                         act => { root.go(3); } pick(k) => { HomeState.enter(k); }
                     }
                     if s.id == "week" : WeekCard {

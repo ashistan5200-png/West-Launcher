@@ -44,4 +44,46 @@ impl Services {
             done,
         );
     }
+
+    /// Kayıtlı sunucuları paralel yoklar (en fazla 6 sn); sonuç adres sırasıyla gelir
+    pub fn home_probe(&self, addrs: Vec<String>, done: impl FnOnce(&App, Vec<Option<west_core::features::ServerProbe>>) + Send + 'static) {
+        self.arun(
+            move |_, _| async move {
+                let tasks: Vec<_> = addrs.into_iter().map(|a| tokio::spawn(async move { west_core::features::probe(&a).await.ok() })).collect();
+                let mut out = Vec::new();
+                for t in tasks {
+                    out.push(t.await.ok().flatten());
+                }
+                out
+            },
+            done,
+        );
+    }
+
+    /// Paketin güncellemesi olan etkin içeriklerinin kimlikleri (önbellekten)
+    pub fn home_updates(&self, id: String, done: impl FnOnce(&App, Vec<String>) + Send + 'static) {
+        self.arun(
+            move |state, _| async move {
+                west_core::commands::content::list_content(state, id)
+                    .await
+                    .map(|c| c.into_iter().filter(|x| x.update.is_some() && x.enabled).map(|x| x.id).collect())
+                    .unwrap_or_default()
+            },
+            done,
+        );
+    }
+
+    pub fn home_update_all(&self, id: String, ids: Vec<String>, done: impl FnOnce(&App, Result<(), String>) + Send + 'static) {
+        self.arun(
+            move |state, app| async move { west_core::commands::content::update_content(app, state, id, ids).await.map(|_| ()).map_err(|e| e.to_string()) },
+            done,
+        );
+    }
+
+    /// Paket simgesi ve kapağı (arka plan iş parçacığında)
+    pub fn home_hero_images(id: &str) -> (Option<image::RgbaImage>, Option<image::RgbaImage>) {
+        let paths = west_core::paths::Paths::new(west_core::paths::Paths::default_root());
+        let Ok(inst) = west_core::instance::InstanceManager::new(&paths).get(id) else { return (None, None) };
+        (super::detail::load_img(&inst.icon, 256), super::detail::load_img(&inst.banner, 1280))
+    }
 }

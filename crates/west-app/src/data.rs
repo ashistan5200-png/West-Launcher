@@ -237,6 +237,7 @@ pub fn reload(app: &App) {
             refresh_library(&app);
             crate::detail::sync_inst(&app);
             crate::detail::sync_running(&app);
+            crate::home::refresh_hero(&app);
         });
     });
 }

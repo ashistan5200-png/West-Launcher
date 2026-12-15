@@ -58,9 +58,41 @@ pub fn move_card(l: &mut Layout, id: &str, dir: i32) {
     l.swap(vis[pos], vis[other as usize]);
 }
 
-/// Sütun sayısı: sayfa genişliğine göre
-pub fn cols_for(width: f32) -> usize {
-    if width >= 960.0 { 3 } else if width >= 620.0 { 2 } else { 1 }
+/// Kart boyutları: s (4/12), m (6/12), l (12/12 sütun)
+pub type Sizes = Vec<(String, String)>;
+
+pub fn default_size(id: &str) -> &'static str {
+    match id {
+        "week" | "perf" | "news" => "s",
+        _ => "m",
+    }
+}
+
+pub fn default_sizes() -> Sizes {
+    IDS.iter().map(|i| (i.to_string(), default_size(i).to_string())).collect()
+}
+
+pub fn size_of(sizes: &Sizes, id: &str) -> String {
+    sizes.iter().find(|(i, _)| i == id).map(|(_, s)| s.clone()).filter(|s| matches!(s.as_str(), "s" | "m" | "l")).unwrap_or_else(|| default_size(id).to_string())
+}
+
+/// 12 sütunluk ızgarada kaplanan sütun sayısı; dar sayfada kartlar büyür (klasik arayüzle aynı eşikler)
+pub fn span_for(size: &str, canvas: f32) -> usize {
+    let base = match size {
+        "s" => 4,
+        "l" => 12,
+        _ => 6,
+    };
+    if canvas <= 520.0 {
+        12
+    } else if canvas <= 820.0 {
+        match base {
+            4 => 6,
+            _ => 12,
+        }
+    } else {
+        base
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -72,18 +104,35 @@ pub struct Slot {
     pub h: f32,
 }
 
-/// Kartları sırayla en kısa sütuna koyar (eşitlikte soldaki); (yerler, toplam yükseklik)
-pub fn masonry(items: &[(String, f32)], cols: usize, col_w: f32, gap: f32) -> (Vec<Slot>, f32) {
-    let cols = cols.max(1);
-    let mut ys = vec![0.0f32; cols];
+/// Kartları sırayla 12 sütunluk raflara dizer; her rafın yüksekliği en uzun kartındır (kartlar raf boyunca uzar).
+/// Girdi: (kimlik, sütun, yükseklik(genişlik)); çıktı: (yerler, toplam yükseklik)
+pub fn shelf(items: &[(String, usize)], canvas: f32, gap: f32, height: impl Fn(&str, f32) -> f32) -> (Vec<Slot>, f32) {
+    let unit = (canvas - 11.0 * gap) / 12.0;
+    let width_of = |span: usize| unit * span as f32 + (span as f32 - 1.0) * gap;
     let mut out = Vec::new();
-    for (id, h) in items {
-        let c = (0..cols).fold(0, |best, i| if ys[i] < ys[best] - 0.01 { i } else { best });
-        out.push(Slot { id: id.clone(), x: c as f32 * (col_w + gap), y: ys[c], w: col_w, h: *h });
-        ys[c] += h + gap;
+    let mut y = 0.0f32;
+    let mut i = 0;
+    while i < items.len() {
+        let mut j = i;
+        let mut used = 0;
+        while j < items.len() && used + items[j].1 <= 12 {
+            used += items[j].1;
+            j += 1;
+        }
+        if j == i {
+            j = i + 1;
+        }
+        let row_h = items[i..j].iter().map(|(id, sp)| height(id, width_of(*sp))).fold(0.0f32, f32::max);
+        let mut x = 0.0;
+        for (id, sp) in &items[i..j] {
+            let w = width_of(*sp);
+            out.push(Slot { id: id.clone(), x, y, w, h: row_h });
+            x += w + gap;
+        }
+        y += row_h + gap;
+        i = j;
     }
-    let total = ys.iter().cloned().fold(0.0f32, f32::max);
-    (out, if total > 0.0 { total - gap } else { 0.0 })
+    (out, if y > 0.0 { y - gap } else { 0.0 })
 }
 
 #[derive(Clone, Copy, Default)]
@@ -144,6 +193,10 @@ struct Ui {
     svc: Option<Services>,
     summary: Option<west_core::home::HomeSummary>,
     packs_started: bool,
+    sizes: Sizes,
+    srv_icons: Vec<Option<image::RgbaImage>>,
+    srv_addrs: Vec<String>,
+    upd_ids: Vec<String>,
 }
 
 thread_local! {
@@ -153,6 +206,10 @@ thread_local! {
         svc: None,
         summary: None,
         packs_started: false,
+        sizes: crate::prefs::get::<Sizes>("home.sizes").unwrap_or_else(default_sizes),
+        srv_icons: Vec::new(),
+        srv_addrs: Vec::new(),
+        upd_ids: Vec::new(),
     });
 }
 
@@ -179,21 +236,19 @@ pub fn relayout(app: &App) {
         shots: hs.get_shots().row_count(),
         perf: hs.get_perf_has(),
     };
-    let (layout, width) = UI.with(|u| {
+    let (layout, width, sizes) = UI.with(|u| {
         let u = u.borrow();
-        (u.layout.clone(), if u.width > 0.0 { u.width } else { 1000.0 })
+        (u.layout.clone(), if u.width > 0.0 { u.width } else { 1000.0 }, u.sizes.clone())
     });
     let canvas = (width - 12.0).max(300.0);
-    let cols = cols_for(canvas);
-    let col_w = (canvas - (cols as f32 - 1.0) * GAP) / cols as f32;
     let vis: Vec<&(String, bool)> = layout.iter().filter(|(_, v)| *v).collect();
-    let items: Vec<(String, f32)> = vis.iter().map(|(id, _)| (id.clone(), card_h(id, col_w, &c))).collect();
-    let (slots, total) = masonry(&items, cols, col_w, GAP);
+    let items: Vec<(String, usize)> = vis.iter().map(|(id, _)| (id.clone(), span_for(&size_of(&sizes, id), canvas))).collect();
+    let (slots, total) = shelf(&items, canvas, GAP, |id, w| card_h(id, w, &c));
     let n = slots.len();
     let model: Vec<HomeCardSlot> = slots
         .into_iter()
         .enumerate()
-        .map(|(i, s)| HomeCardSlot { title: title_of(&s.id).into(), id: s.id.into(), x: s.x, y: s.y, w: s.w, h: s.h, can_prev: i > 0, can_next: i + 1 < n })
+        .map(|(i, s)| HomeCardSlot { title: title_of(&s.id).into(), size: size_of(&sizes, &s.id).into(), id: s.id.into(), x: s.x, y: s.y, w: s.w, h: s.h, can_prev: i > 0, can_next: i + 1 < n })
         .collect();
     hs.set_slots(ModelRc::new(VecModel::from(model)));
     hs.set_grid_h(total);
@@ -211,22 +266,211 @@ fn set_layout(app: &App, f: impl FnOnce(&mut Layout)) {
     relayout(app);
 }
 
-pub fn greeting() -> (String, String) {
+fn save_sizes(s: &Sizes) {
+    crate::prefs::set("home.sizes", s);
+}
+
+// ───────────── gerçek simgeler, canlı sunucu durumu, güncelleme satırı ─────────────
+
+use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
+static GEN: AtomicU64 = AtomicU64::new(0);
+static HERO_GEN: AtomicU64 = AtomicU64::new(0);
+
+fn extra_of(icon: Option<&image::RgbaImage>, badge: String, tone: i32) -> crate::RowExtra {
+    crate::RowExtra { icon: icon.map(crate::ui_util::to_image).unwrap_or_default(), has_icon: icon.is_some(), badge: badge.into(), tone }
+}
+
+fn small(img: image::RgbaImage) -> image::RgbaImage {
+    if img.width() > 96 || img.height() > 96 { image::imageops::resize(&img, 96, 96, image::imageops::FilterType::Triangle) } else { img }
+}
+
+pub fn ping_tone(ms: u64) -> i32 {
+    if ms < 80 { 1 } else if ms < 180 { 2 } else { 3 }
+}
+
+fn push_extras(app: &App, worlds: &[Option<image::RgbaImage>], servers: &[(Option<image::RgbaImage>, String, i32)]) {
+    let hs = app.global::<HomeState>();
+    let w: Vec<crate::RowExtra> = worlds.iter().map(|i| extra_of(i.as_ref(), String::new(), 0)).collect();
+    let v: Vec<crate::RowExtra> = servers.iter().map(|(i, b, t)| extra_of(i.as_ref(), b.clone(), *t)).collect();
+    hs.set_world_extra(ModelRc::new(VecModel::from(w)));
+    hs.set_server_extra(ModelRc::new(VecModel::from(v)));
+}
+
+/// Dünya simgelerini ve sunucu favicon'larını çözer (arka planda), sonra sunucuları yoklar
+fn load_extras(s: &west_core::home::HomeSummary, svc: Option<Services>) -> impl FnOnce(&App) + Send + 'static {
+    let worlds: Vec<Option<image::RgbaImage>> = s.worlds.iter().take(4).map(|w| w.icon.as_deref().and_then(crate::skins::decode).map(small)).collect();
+    let servers: Vec<Option<image::RgbaImage>> = s.servers.iter().take(4).map(|v| v.icon.as_deref().and_then(crate::skins::decode).map(small)).collect();
+    let addrs: Vec<String> = s.servers.iter().take(4).map(|v| v.address.clone()).collect();
+    let my = GEN.fetch_add(1, SeqCst) + 1;
+    move |app: &App| {
+        if GEN.load(SeqCst) != my {
+            return;
+        }
+        let rows: Vec<(Option<image::RgbaImage>, String, i32)> = servers.iter().map(|i| (i.clone(), String::new(), 0)).collect();
+        push_extras(app, &worlds, &rows);
+        UI.with(|u| {
+            let mut u = u.borrow_mut();
+            u.srv_icons = servers;
+            u.srv_addrs = addrs.clone();
+        });
+        let Some(sv) = svc else { return };
+        if addrs.is_empty() {
+            return;
+        }
+        let sent = addrs.clone();
+        sv.home_probe(addrs, move |a, res| {
+            if GEN.load(SeqCst) != my {
+                return;
+            }
+            let icons = UI.with(|u| u.borrow().srv_icons.clone());
+            let rows: Vec<(Option<image::RgbaImage>, String, i32)> = sent
+                .iter()
+                .enumerate()
+                .map(|(i, _)| {
+                    let base = icons.get(i).cloned().flatten();
+                    match res.get(i).and_then(|r| r.as_ref()) {
+                        Some(p) => {
+                            let ic = p.favicon.as_deref().and_then(crate::skins::decode).map(small).or(base);
+                            (ic, format!("{}/{} · {} ms", p.online, p.max, p.ping_ms), ping_tone(p.ping_ms))
+                        }
+                        None => (base, tr("Yanıt vermiyor"), 4),
+                    }
+                })
+                .collect();
+            // dünya simgeleri korunur: yalnızca sunucu satırlarını güncelle
+            let hs = a.global::<HomeState>();
+            let v: Vec<crate::RowExtra> = rows.iter().map(|(i, b, t)| extra_of(i.as_ref(), b.clone(), *t)).collect();
+            hs.set_server_extra(ModelRc::new(VecModel::from(v)));
+        });
+    }
+}
+
+/// Hero paketinin simgesi/kapağı ve güncelleme satırı
+pub fn refresh_hero(app: &App) {
+    let id = hero_id(app);
+    let my = HERO_GEN.fetch_add(1, SeqCst) + 1;
+    let hs = app.global::<HomeState>();
+    if id.is_empty() {
+        hs.set_hero_has_icon(false);
+        hs.set_hero_has_banner(false);
+        hs.set_upd_text("".into());
+        return;
+    }
+    let weak = app.as_weak();
+    let id2 = id.clone();
+    std::thread::spawn(move || {
+        let (icon, banner) = Services::home_hero_images(&id2);
+        let _ = weak.upgrade_in_event_loop(move |a| {
+            if HERO_GEN.load(SeqCst) != my {
+                return;
+            }
+            let hs = a.global::<HomeState>();
+            hs.set_hero_has_icon(icon.is_some());
+            if let Some(i) = icon {
+                hs.set_hero_icon(crate::ui_util::to_image(&i));
+            }
+            hs.set_hero_has_banner(banner.is_some());
+            if let Some(b) = banner {
+                hs.set_hero_banner(crate::ui_util::to_image(&b));
+            }
+        });
+    });
+    if let Some(sv) = svc() {
+        sv.home_updates(id, move |a, ids| {
+            if HERO_GEN.load(SeqCst) != my {
+                return;
+            }
+            UI.with(|u| u.borrow_mut().upd_ids = ids);
+            a.global::<HomeState>().set_upd_busy(false);
+            refresh_hero_text(a);
+        });
+    }
+}
+
+fn refresh_hero_text(app: &App) {
+    let n = UI.with(|u| u.borrow().upd_ids.len());
+    let hs = app.global::<HomeState>();
+    hs.set_upd_count(n as i32);
+    if hs.get_upd_busy() {
+        return;
+    }
+    let name = app.get_instances().row_data(0).map(|i| i.name.to_string()).unwrap_or_default();
+    hs.set_upd_text(if n == 0 { "".into() } else { trf("{0} için {1} mod güncellemesi var", &[&name, &n]).into() });
+}
+
+fn update_all(app: &App) {
+    let (Some(sv), id) = (svc(), hero_id(app)) else { return };
+    let ids = UI.with(|u| u.borrow().upd_ids.clone());
+    if id.is_empty() || ids.is_empty() {
+        return;
+    }
+    let hs = app.global::<HomeState>();
+    hs.set_upd_busy(true);
+    hs.set_upd_text(tr("Güncelleniyor…").into());
+    sv.home_update_all(id, ids, |a, r| {
+        match r {
+            Ok(()) => crate::ui_util::toast(a, "ok", &tr("Modlar güncellendi.")),
+            Err(e) => crate::ui_util::toast(a, "error", &e),
+        }
+        a.global::<HomeState>().set_upd_busy(false);
+        UI.with(|u| u.borrow_mut().upd_ids.clear());
+        refresh_hero_text(a);
+        refresh_hero(a);
+    });
+}
+
+/// "+" menüsü: seçici penceresini eylem listesi olarak kullanır
+fn new_menu(app: &App) {
+    let weak = app.as_weak();
+    crate::instance_ops::open_pick_loading(app, &tr("Yeni…"), move |_a, key| {
+        let Some(a) = weak.upgrade() else { return };
+        match key.as_str() {
+            "new" => a.invoke_modal_open(1),
+            "server" => a.invoke_modal_open(4),
+            "discover" => a.set_page(3),
+            "fps" => fix_perf(&a),
+            "mods" => {
+                let id = hero_id(&a);
+                if !id.is_empty() {
+                    crate::browse::target_instance(&a, &id);
+                }
+                a.set_page(2);
+            }
+            "import" => a.invoke_modal_open(3),
+            _ => {}
+        }
+    });
+    let p = |key: &str, label: String, sub: String| crate::instance_ops::Pick { key: key.into(), label, sub };
+    crate::instance_ops::fill_pick(
+        app,
+        vec![
+            p("new", tr("Yeni instance"), String::new()),
+            p("server", tr("Sunucuya göre hazırla"), String::new()),
+            p("discover", tr("Sunucu keşfet"), String::new()),
+            p("fps", tr("FPS paketi"), String::new()),
+            p("mods", tr("Mod keşfet"), String::new()),
+            p("import", tr("Başka launcher'dan aktar"), String::new()),
+        ],
+    );
+}
+
+pub fn greeting(name: &str) -> (String, String) {
     let now = Local::now();
     // tr-keys-begin
-    let g = match now.hour() {
-        5..=11 => "Günaydın",
-        12..=17 => "İyi günler",
-        18..=22 => "İyi akşamlar",
-        _ => "İyi geceler",
+    let (plain, named) = match now.hour() {
+        5..=11 => ("Günaydın", "Günaydın, {0}"),
+        12..=17 => ("İyi günler", "İyi günler, {0}"),
+        18..=22 => ("İyi akşamlar", "İyi akşamlar, {0}"),
+        _ => ("İyi geceler", "İyi geceler, {0}"),
     };
     // tr-keys-end
+    let g = if name.is_empty() { tr(plain) } else { trf(named, &[&name]) };
     // tr-keys-begin
     const GUN: [&str; 7] = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
     const AY: [&str; 12] = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
     // tr-keys-end
     let eyebrow = format!("{} {} {}", now.day(), tr(AY[now.month0() as usize]), tr(GUN[now.weekday().num_days_from_monday() as usize])).to_uppercase();
-    (tr(g), eyebrow)
+    (g, eyebrow)
 }
 
 /// Son 7 günün kısa gün adları (sonuncusu bugün)
@@ -301,10 +545,15 @@ pub fn refresh_shots(app: &App) {
 }
 
 /// Dil değişince Rust'ta üretilen metinleri yeniden basar
-pub fn refresh_lang(app: &App) {
-    let (g, e) = greeting();
+pub fn refresh_greeting(app: &App) {
+    let (g, e) = greeting(app.get_acc_active().as_str());
     app.set_greeting(g.into());
     app.set_home_eyebrow(e.into());
+}
+
+pub fn refresh_lang(app: &App) {
+    refresh_greeting(app);
+    refresh_hero_text(app);
     if let Some(s) = UI.with(|u| u.borrow().summary.clone()) {
         summary_rows(app, &s);
     }
@@ -399,10 +648,13 @@ pub fn load(app: slint::Weak<App>) {
     std::thread::spawn(move || {
         let s = west_core::home::summary(&Paths::new(Paths::default_root()));
         let perf = svc.as_ref().filter(|_| !hero.is_empty()).and_then(|v| v.home_perf(&hero)).and_then(|r| perf_view(&r));
+        let extras = load_extras(&s, svc);
         let _ = app.upgrade_in_event_loop(move |a| {
             apply(&a, s);
             push_perf(&a, perf);
             relayout(&a);
+            extras(&a);
+            refresh_hero(&a);
         });
     });
 }
@@ -441,11 +693,12 @@ fn fix_perf(app: &App) {
 }
 
 pub fn wire(app: &App, svc: Option<Services>) {
-    let (g, e) = greeting();
-    app.set_greeting(slint::SharedString::from(g));
-    app.set_home_eyebrow(slint::SharedString::from(e));
+    refresh_greeting(app);
     UI.with(|u| u.borrow_mut().svc = svc.clone());
     let hs = app.global::<HomeState>();
+    if let Some(p) = crate::prefs::get::<String>("home.profile").filter(|p| matches!(p.as_str(), "s" | "m" | "l")) {
+        hs.set_profile(p.into());
+    }
     let weak = app.as_weak();
     hs.on_resized({
         let weak = weak.clone();
@@ -490,7 +743,44 @@ pub fn wire(app: &App, svc: Option<Services>) {
         let weak = weak.clone();
         move || {
             if let Some(a) = weak.upgrade() {
+                UI.with(|u| u.borrow_mut().sizes = default_sizes());
+                save_sizes(&default_sizes());
+                a.global::<HomeState>().set_profile("m".into());
+                crate::prefs::set("home.profile", &"m".to_string());
                 set_layout(&a, |l| *l = default_layout());
+            }
+        }
+    });
+    hs.on_set_size({
+        let weak = weak.clone();
+        move |id, size| {
+            let Some(a) = weak.upgrade() else { return };
+            let sizes = UI.with(|u| {
+                let mut u = u.borrow_mut();
+                match u.sizes.iter_mut().find(|(i, _)| *i == id.as_str()) {
+                    Some(e) => e.1 = size.to_string(),
+                    None => u.sizes.push((id.to_string(), size.to_string())),
+                }
+                u.sizes.clone()
+            });
+            save_sizes(&sizes);
+            relayout(&a);
+        }
+    });
+    hs.on_set_profile(|p| crate::prefs::set("home.profile", &p.to_string()));
+    hs.on_new_menu({
+        let weak = weak.clone();
+        move || {
+            if let Some(a) = weak.upgrade() {
+                new_menu(&a);
+            }
+        }
+    });
+    hs.on_update_mods({
+        let weak = weak.clone();
+        move || {
+            if let Some(a) = weak.upgrade() {
+                update_all(&a);
             }
         }
     });
@@ -570,33 +860,34 @@ pub fn shot(app: &App, overlay: &str) {
 mod tests {
     use super::*;
 
-    fn items(hs: &[(&str, f32)]) -> Vec<(String, f32)> {
-        hs.iter().map(|(i, h)| (i.to_string(), *h)).collect()
+    fn items(v: &[(&str, usize)]) -> Vec<(String, usize)> {
+        v.iter().map(|(i, n)| (i.to_string(), *n)).collect()
     }
 
     #[test]
-    fn masonry_fills_shortest_column() {
-        let (s, total) = masonry(&items(&[("a", 100.0), ("b", 50.0), ("c", 80.0), ("d", 30.0), ("e", 40.0)]), 2, 200.0, 10.0);
-        // a -> sol (0), b -> sağ (0), c -> sağ (60 < 110), d -> sol (110 vs 150), e -> sol (150 vs 150: eşitlikte sol)
-        let pos: Vec<(f32, f32)> = s.iter().map(|x| (x.x, x.y)).collect();
-        assert_eq!(pos, vec![(0.0, 0.0), (210.0, 0.0), (210.0, 60.0), (0.0, 110.0), (0.0, 150.0)]);
-        assert_eq!(s[0].w, 200.0);
-        assert_eq!(total, 190.0);
+    fn shelf_rows_share_height_and_wrap() {
+        let h = |id: &str, _w: f32| match id {
+            "a" => 100.0,
+            "b" => 60.0,
+            _ => 40.0,
+        };
+        let (s, total) = shelf(&items(&[("a", 6), ("b", 6), ("c", 4), ("d", 4), ("e", 4), ("f", 12)]), 1000.0, 16.0, h);
+        assert_eq!((s[0].y, s[0].h, s[1].h), (0.0, 100.0, 100.0));
+        assert_eq!(s[1].x, s[0].w + 16.0);
+        assert_eq!((s[2].y, s[2].h), (116.0, 40.0));
+        assert_eq!(s[5].y, 172.0);
+        assert_eq!(total, 212.0);
+        assert!((s[0].w * 2.0 + 16.0 - 1000.0).abs() < 0.01);
+        assert_eq!(shelf(&[], 1000.0, 16.0, h), (vec![], 0.0));
     }
 
     #[test]
-    fn masonry_single_column_and_empty() {
-        let (s, total) = masonry(&items(&[("a", 10.0), ("b", 20.0)]), 1, 300.0, 16.0);
-        assert_eq!((s[1].x, s[1].y), (0.0, 26.0));
-        assert_eq!(total, 46.0);
-        assert_eq!(masonry(&[], 3, 100.0, 16.0), (vec![], 0.0));
-    }
-
-    #[test]
-    fn columns_follow_width() {
-        assert_eq!(cols_for(500.0), 1);
-        assert_eq!(cols_for(700.0), 2);
-        assert_eq!(cols_for(1300.0), 3);
+    fn spans_follow_size_and_width() {
+        assert_eq!((span_for("s", 1000.0), span_for("m", 1000.0), span_for("l", 1000.0)), (4, 6, 12));
+        assert_eq!((span_for("s", 700.0), span_for("m", 700.0)), (6, 12));
+        assert_eq!(span_for("s", 400.0), 12);
+        assert_eq!(size_of(&default_sizes(), "week"), "s");
+        assert_eq!(size_of(&vec![("week".into(), "x".into())], "week"), "s");
     }
 
     #[test]
