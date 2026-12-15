@@ -10,6 +10,7 @@ mod data;
 mod host;
 mod news;
 mod gallery;
+mod home;
 mod browse;
 mod servers;
 mod settings;
@@ -153,7 +154,12 @@ fn setup(app: &App, host: Option<host::Services>) {
     });
     app.on_srv_copy(|addr| println!("kopyalandı: {addr}"));
     app.on_srv_join(|addr| println!("katıl: {addr}"));
-    app.set_greeting(SharedString::from("İyi akşamlar"));
+    let (g, e) = home::greeting();
+    app.set_greeting(SharedString::from(g));
+    app.set_home_eyebrow(SharedString::from(e));
+    if host.is_some() {
+        home::load(app.as_weak());
+    }
     match host {
         Some(h) => {
             h.load_remote();
@@ -170,6 +176,7 @@ fn setup(app: &App, host: Option<host::Services>) {
             servers::push(app);
             *news::NOTES.lock().unwrap() = news::demo();
             news::push(app);
+            home::demo(app);
             browse::demo(app);
             *gallery::SHOTS.lock().unwrap() = gallery::demo();
             gallery::push(app);

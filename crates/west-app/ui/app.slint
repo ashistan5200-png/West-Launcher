@@ -6,8 +6,8 @@ import "fonts/bricolage-grotesque-700.ttf";
 import "fonts/bricolage-grotesque-800.ttf";
 import { Ufuk } from "theme.slint";
 import { Glass, Pill, NavItem, SegItem } from "widgets.slint";
-import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
-export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, SegItem }
+import { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, SkinsPage, ShotItem, ShotGroup, GalleryPage, SetRow, SetGroup, SettingsPage, HitItem, BrowsePage, HomeRow, HomePage, LibraryPage, ServersPage, NewsPage, SoonPage } from "pages.slint";
+export { InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, HomeRow, SegItem }
 
 component Sky inherits Rectangle {
     background: @linear-gradient(180deg, #14123a 0%, #2a2468 34%, #8a4a72 66%, #f0a070 100%);
@@ -48,6 +48,13 @@ export component App inherits Window {
     callback srv-copy(string);
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
+    in property <string> home-eyebrow;
+    in property <[HomeRow]> home-worlds;
+    in property <[HomeRow]> home-servers;
+    in property <[float]> home-week;
+    in property <string> home-week-total;
+    in property <string> home-week-top;
+    in property <bool> home-loaded;
     in property <[HitItem]> br-hits;
     in property <[SegItem]> br-kinds;
     in property <[SegItem]> br-loaders;
@@ -143,43 +150,10 @@ export component App inherits Window {
             horizontal-stretch: 1;
             VerticalLayout {
                 padding-top: 6px;
-                if root.page == 0 : VerticalLayout {
-                    spacing: 14px;
-                Text { text: root.greeting; color: Ufuk.text; font-size: 34px; font-weight: 800; }
-
-                if root.instances.length > 0 : Glass {
-                    height: 168px;
-                    HorizontalLayout {
-                        padding: 24px; spacing: 20px;
-                        VerticalLayout {
-                            alignment: center; spacing: 6px;
-                            Text { text: "KALDIĞIN YERDEN"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
-                            Text { text: root.instances[0].name; color: Ufuk.text; font-size: 26px; font-weight: 800; overflow: elide; }
-                            Text { text: root.instances[0].detail + "  ·  " + root.instances[0].played; color: Ufuk.muted; font-size: 14px; overflow: elide; }
-                            Rectangle { height: 10px; }
-                            HorizontalLayout {
-                                alignment: start;
-                                Pill { text: "▶  Oyna"; primary: true; clicked => { root.play(root.instances[0].id); } }
-                            }
-                        }
-                    }
-                }
-
-                Text { text: "Paketlerin"; color: Ufuk.text; font-size: 18px; font-weight: 800; }
-                GridLayout {
-                    spacing: 12px;
-                    for inst[i] in root.instances : Glass {
-                        row: floor(i / 3); col: mod(i, 3);
-                        height: 96px;
-                        VerticalLayout {
-                            padding: 16px; spacing: 4px; alignment: center;
-                            Text { text: inst.name; color: Ufuk.text; font-size: 16px; font-weight: 700; overflow: elide; }
-                            Text { text: inst.detail; color: Ufuk.muted; font-size: 13px; overflow: elide; }
-                        }
-                        TouchArea { clicked => { root.play(inst.id); } mouse-cursor: pointer; }
-                    }
-                }
-                Rectangle { vertical-stretch: 1; }
+                if root.page == 0 : HomePage {
+                    greeting: root.greeting; eyebrow: root.home-eyebrow; instances: root.instances;
+                    worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top;
+                    play(id) => { root.play(id); } go(p) => { root.page = p; }
                 }
                 if root.page == 1 : LibraryPage {
                     instances: root.lib-items; filters: root.lib-filters; eyebrow: root.lib-eyebrow;
