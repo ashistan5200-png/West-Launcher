@@ -217,16 +217,34 @@ fn main() {
         minimized: args.iter().any(|a| a == "--minimized"),
         urls: args.iter().filter(|a| a.starts_with("westclient://")).cloned().collect(),
     };
-    lifecycle::init_logging();
+    // Önce tek örnek talep edilir: iletilen ikinci süreç günlük dosyasını kesmesin
     if let single::Claim::Forwarded = single::claim_or_forward(&launch.urls) {
         return;
     }
+    lifecycle::init_logging();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio başlatılamadı");
     west_core::host::set_runtime(rt.handle().clone());
     let app = App::new().unwrap();
     let services = Services::start(app.as_weak(), rt.handle().clone());
     setup(&app, Some(services.clone()));
     lifecycle::startup(&services, &launch);
+    // Pencerenin X'i uygulamayı kapatır; oyun çalışırken pencere `hide` ile gizlenir (kapatma isteği değildir)
+    // ve olay döngüsü `run_event_loop_until_quit` sayesinde yaşamaya devam eder.
+    app.window().on_close_requested(|| {
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    });
+    // Sınama kancası: WEST_TEST_CLOSE_MS sonra pencere kapatma isteği simüle edilir
+    if let Some(ms) = std::env::var("WEST_TEST_CLOSE_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+        let weak = app.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(ms), move || {
+            if let Some(a) = weak.upgrade() {
+                a.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+            }
+        });
+    }
     app.show().unwrap();
     slint::run_event_loop_until_quit().unwrap();
+    single::shutdown();
+    std::process::exit(0);
 }

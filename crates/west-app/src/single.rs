@@ -75,6 +75,11 @@ fn claim(id: &str, msg: &Message) -> Result<Option<Listener>, std::io::Error> {
                 if !retried {
                     retried = true;
                     if let Some(f) = sock_file(id) {
+                        // Canlı bir dinleyici varsa dosyayı silme: önce bağlanmayı dene
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                        if send(id, msg).is_ok() {
+                            return Ok(None);
+                        }
                         let _ = std::fs::remove_file(f);
                     } else {
                         std::thread::sleep(std::time::Duration::from_millis(200));
@@ -108,18 +113,36 @@ pub fn claim_or_forward(urls: &[String]) -> Claim {
     }
 }
 
+/// Çıkışta dinleyiciyi bırakır ve (macOS) yuva dosyasını siler; sonraki başlatma birincil olur
+pub fn shutdown() {
+    drop(LISTENER.lock().unwrap().take());
+    if let Some(f) = sock_file(&socket_id()) {
+        let _ = std::fs::remove_file(f);
+    }
+}
+
 /// Dinleyiciyi arka plan iş parçacığında çalıştırır; her ileti için `handler` çağrılır
-fn run(l: Listener, handler: impl Fn(Message) + Send + 'static) {
+fn run(l: Listener, handler: impl Fn(Message) + Send + Sync + 'static) {
+    let handler = std::sync::Arc::new(handler);
     std::thread::Builder::new()
         .name("single-instance".into())
         .spawn(move || {
             for conn in l.incoming().flatten() {
-                let mut line = String::new();
-                if BufReader::new(conn).take(64 * 1024).read_line(&mut line).is_ok() {
-                    if let Ok(m) = serde_json::from_str::<Message>(line.trim()) {
-                        handler(m);
+                // Her bağlantı kendi iş parçacığında ve süre sınırıyla okunur: sessiz bir istemci diğerlerini tutamaz
+                let h = handler.clone();
+                std::thread::spawn(move || {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    std::thread::spawn(move || {
+                        let mut line = String::new();
+                        let ok = BufReader::new(conn).take(64 * 1024).read_line(&mut line).is_ok();
+                        let _ = tx.send(ok.then_some(line));
+                    });
+                    if let Ok(Some(line)) = rx.recv_timeout(std::time::Duration::from_secs(2)) {
+                        if let Ok(m) = serde_json::from_str::<Message>(line.trim()) {
+                            h(m);
+                        }
                     }
-                }
+                });
             }
         })
         .expect("single-instance iş parçacığı");
