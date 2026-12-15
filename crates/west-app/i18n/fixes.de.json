@@ -2,5 +2,10 @@
  "Güvenliğin için şifre sıfırlanırken bu launcher'daki kayıtlı hesaplar da kaldırılır. Instance'ların, modların ve dünyaların olduğu gibi kalır; hesabını sonra yeniden bağlayabilirsin.": "Zu deiner Sicherheit werden beim Zurücksetzen des Passworts auch die in diesem Launcher gespeicherten Konten entfernt. Deine Instanzen, Mods und Welten bleiben erhalten; du kannst dein Konto danach neu verbinden.",
  "Kilidi kaldır": "Sperre entfernen",
  "West Client açılırken artık şifre sormaz.": "West Client fragt beim Start nicht mehr nach einem Passwort.",
- "Klasik sürüm bu uygulamanın yanında kurulu değil": "Die klassische Version ist nicht neben dieser App installiert"
+ "Klasik sürüm bu uygulamanın yanında kurulu değil": "Die klassische Version ist nicht neben dieser App installiert",
+ "Oyun zaten çalışıyor": "Das Spiel läuft bereits",
+ "{0} oyununu {1} sunucusunda başlat?": "{0} auf dem Server {1} starten?",
+ "{0} oyununu başlat?": "{0} starten?",
+ "Bir bağlantı oyunu başlatmak istiyor": "Ein Link möchte ein Spiel starten",
+ "Başlat": "Starten"
 }

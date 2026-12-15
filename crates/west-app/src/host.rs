@@ -37,9 +37,6 @@ impl Host for SlintHost {
                 });
             }
             "game-exit" => {
-                if let Some(id) = payload["instanceId"].as_str() {
-                    RUNNING.lock().unwrap().retain(|r| r != id);
-                }
                 dispatch(&self.ui, move |app| {
                     app.set_busy(false);
                     app.set_status("".into());
@@ -135,11 +132,37 @@ fn stage_label(stage: &str) -> String {
     }
 }
 
-/// Çalışan oyunların paket kimlikleri
-pub static RUNNING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// Çekirdeğin çalışan oyun kaydı (tek doğruluk kaynağı: Ashi avları ve canlı yeniden başlatmalar da burada görünür)
+static STATE: std::sync::OnceLock<&'static AppState> = std::sync::OnceLock::new();
 
+pub fn set_state(s: &'static AppState) {
+    let _ = STATE.set(s);
+}
+
+/// Başlatma hazırlığı süren paketler (çift tıklamayı engeller; oyun henüz çekirdeğin kaydında değil)
+static LAUNCHING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Çalışan oyunların paket kimlikleri
 pub fn running_ids() -> Vec<String> {
-    RUNNING.lock().unwrap().clone()
+    STATE.get().map(|s| s.running.lock().keys().cloned().collect()).unwrap_or_default()
+}
+
+pub fn is_running(id: &str) -> bool {
+    STATE.get().is_some_and(|s| s.running.lock().contains_key(id))
+}
+
+/// Başlatma işaretini koyar; zaten başlatılıyorsa false
+pub fn begin_launch(id: &str) -> bool {
+    let mut l = LAUNCHING.lock().unwrap();
+    if l.iter().any(|r| r == id) {
+        return false;
+    }
+    l.push(id.to_string());
+    true
+}
+
+pub fn end_launch(id: &str) {
+    LAUNCHING.lock().unwrap().retain(|r| r != id);
 }
 
 fn has_companion(p: &std::path::Path) -> bool {

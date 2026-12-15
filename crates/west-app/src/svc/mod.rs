@@ -43,6 +43,7 @@ impl Services {
         let paths = Paths::new(Paths::default_root());
         let _ = paths.ensure();
         let state: &'static AppState = Box::leak(Box::new(AppState::new(paths)));
+        crate::host::set_state(state);
         let app = AppHandle::new(Arc::new(SlintHost { state, ui: ui.clone() }));
         Self { state, app, rt, ui }
     }

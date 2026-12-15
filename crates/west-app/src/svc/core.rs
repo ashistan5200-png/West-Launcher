@@ -6,11 +6,25 @@ use crate::App;
 use slint::Weak;
 
 impl Services {
-    /// Paketi (isteğe bağlı sunucuya katılarak) başlatır; zaten çalışıyorsa durdurur
+    /// Çalışan oyunu durdurur (yalnızca "Durdur" eylemi buraya gelir)
+    pub fn stop(&self, id: String) {
+        let _ = west_core::commands::launch::kill_instance(self.state, id);
+    }
+
+    /// Oyna/Durdur düğmesi: çalışıyorsa durdurur, değilse başlatır
+    pub fn play_or_stop(&self, id: String) {
+        if crate::host::is_running(&id) {
+            self.stop(id);
+        } else {
+            self.launch(id, None);
+        }
+    }
+
+    /// Paketi (isteğe bağlı sunucuya katılarak) başlatır. Zaten çalışıyorsa ya da başlatılıyorsa dokunmaz, bildirim gösterir.
     pub fn launch(&self, id: String, join: Option<String>) {
         let (state, app, ui) = (self.state, self.app.clone(), self.ui.clone());
-        if crate::host::RUNNING.lock().unwrap().contains(&id) {
-            let _ = west_core::commands::launch::kill_instance(state, id);
+        if crate::host::is_running(&id) || !crate::host::begin_launch(&id) {
+            let _ = ui.upgrade_in_event_loop(|a| crate::ui_util::toast(&a, "info", &tr("Oyun zaten çalışıyor")));
             return;
         }
         let name = crate::prefs::get::<String>("offline.name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_else(|_| tr("Oyuncu")));
@@ -23,9 +37,7 @@ impl Services {
         self.rt.spawn(async move {
             let rid = id.clone();
             let res = west_core::commands::launch::launch_instance(app, state, id, None, Some(name), join).await;
-            if res.is_ok() {
-                crate::host::RUNNING.lock().unwrap().push(rid);
-            }
+            crate::host::end_launch(&rid);
             let _ = ui.upgrade_in_event_loop(move |a| match res {
                 Ok(_) => {
                     crate::reload(&a);

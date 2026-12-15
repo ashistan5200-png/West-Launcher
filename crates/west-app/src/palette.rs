@@ -583,7 +583,13 @@ fn exec(app: &App, act: Act) {
             st.set_tab(t.into());
             st.invoke_tab_changed();
         }
-        Act::Play(id) => app.invoke_play(id.into()),
+        Act::Play(id) => {
+            if crate::host::is_running(&id) {
+                crate::ui_util::toast(app, "info", &tr("Oyun zaten çalışıyor"));
+            } else {
+                app.invoke_play(id.into());
+            }
+        }
         Act::Open(id) => app.invoke_open_instance(id.into()),
         Act::Modal(m) => {
             app.invoke_modal_open(m);

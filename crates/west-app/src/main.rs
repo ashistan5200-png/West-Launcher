@@ -131,6 +131,7 @@ fn overlay_shot(app: &App, name: &str) {
         "libmenu" | "rename" | "pickver" => instance_ops::shot(app, name),
         "homeedit" => home::shot(app, name),
         "confirm" => ui_util::confirm(app, &i18n::tr("Instance silinsin mi?"), &i18n::tr("Çöp Kutusu'na taşınır, 30 gün içinde geri yükleyebilirsin."), &i18n::tr("Sil"), true, |_| {}),
+        "playlink" => ui_util::confirm(app, &i18n::tr("Bir bağlantı oyunu başlatmak istiyor"), &i18n::trf("{0} oyununu {1} sunucusunda başlat?", &[&"Mavi Vadi Survival", &"play.ornek.net"]), &i18n::tr("Başlat"), false, |_| {}),
         "lock" | "lock-error" | "lock-forgot" => lock::shot(app, name),
         "toast" => {
             ui_util::toast(app, "ok", &i18n::tr("Bağlantı panoya kopyalandı"));

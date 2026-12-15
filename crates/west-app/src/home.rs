@@ -526,11 +526,11 @@ pub fn wire(app: &App, svc: Option<Services>) {
             load(app.as_weak());
             app.on_play({
                 let h = h.clone();
-                move |id| h.play(id.to_string())
+                move |id| h.play_or_stop(id.to_string())
             });
             hs.on_enter(move |key| match key.split_once('\t') {
                 Some((id, join)) => h.launch(id.to_string(), Some(join.to_string())),
-                None => h.play(key.to_string()),
+                None => h.play_or_stop(key.to_string()),
             });
             if !UI.with(|u| std::mem::replace(&mut u.borrow_mut().packs_started, true)) {
                 if let Some(h) = svc_clone() {

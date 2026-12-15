@@ -5,7 +5,7 @@
 
 use crate::i18n::tr;
 use crate::{App, InviteState, Services};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use std::cell::RefCell;
 use west_core::invite::InviteInfo;
 
@@ -38,7 +38,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
             open_invite(app, code);
         }
         if let Some(link) = play {
-            s.launch(link.id, link.join);
+            confirm_play(app, link.id, link.join);
         }
     }
 }
@@ -86,12 +86,38 @@ pub fn on_event(app: &App, event: &str, payload: serde_json::Value) {
             if let Some(s) = svc() {
                 let _ = west_core::commands::invite::take_pending_play(s.state);
                 if !id.is_empty() {
-                    s.launch(id, join);
+                    confirm_play(app, id, join);
                 }
             }
         }
         _ => {}
     }
+}
+
+/// `westclient://oyna/...` bağlantısı: başlatmadan önce her zaman sorulur; çalışan oyuna dokunulmaz
+fn confirm_play(app: &App, id: String, join: Option<String>) {
+    let Some(s) = svc() else { return };
+    if crate::host::is_running(&id) {
+        crate::ui_util::toast(app, "info", &tr("Oyun zaten çalışıyor"));
+        return;
+    }
+    let name = app
+        .get_lib_items()
+        .iter()
+        .chain(app.get_instances().iter())
+        .find(|i| i.id == id.as_str())
+        .map(|i| i.name.to_string())
+        .unwrap_or_else(|| id.clone());
+    let join = join.filter(|j| !j.trim().is_empty());
+    let body = match &join {
+        Some(j) => crate::i18n::trf("{0} oyununu {1} sunucusunda başlat?", &[&name, j]),
+        None => crate::i18n::trf("{0} oyununu başlat?", &[&name]),
+    };
+    crate::ui_util::confirm(app, &tr("Bir bağlantı oyunu başlatmak istiyor"), &body, &tr("Başlat"), false, move |yes| {
+        if yes {
+            s.launch(id, join);
+        }
+    });
 }
 
 fn svc() -> Option<Services> {

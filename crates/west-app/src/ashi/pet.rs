@@ -719,7 +719,7 @@ pub fn tick(app: &App) {
     let st = app.global::<AshiState>();
     let (want_on, want_sfx) = (st.get_pet_enabled(), st.get_sfx());
     // oyun açıkken Ashi yerinde durur (CPU harcama)
-    let resting = !crate::host::RUNNING.lock().unwrap().is_empty();
+    let resting = !crate::host::running_ids().is_empty();
     with(|p| {
         if p.enabled != want_on {
             p.enabled = want_on;
