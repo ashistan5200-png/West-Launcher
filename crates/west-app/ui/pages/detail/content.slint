@@ -86,7 +86,9 @@ export component ContentTab inherits VerticalLayout {
         ActBtn { icon: "refresh"; text: DetailState.checking ? @tr("Denetleniyor…") : @tr("Güncellemeleri denetle"); enabled: !DetailState.checking && DetailState.sub != "datapacks"; clicked => { DetailState.content-refresh(); } }
         if DetailState.updates > 0 : ActBtn { icon: "download"; text: @tr("Tümünü güncelle") + " (" + DetailState.updates + ")"; primary: true; enabled: !DetailState.running; clicked => { DetailState.content-update-all(); } }
         ActBtn { icon: "plus"; text: @tr("Dosya ekle"); enabled: !DetailState.running && DetailState.sub != "datapacks"; clicked => { DetailState.content-add(); } }
-        ActBtn { icon: "compass"; text: @tr("Keşfet'te ara"); clicked => { DetailState.content-discover(); } }
+        if DetailState.sub == "datapacks" : ActBtn { icon: "plus"; text: @tr("Dosyadan ekle (.zip)"); enabled: DetailState.dp-world != ""; clicked => { DetailState.dp-add(); } }
+        if DetailState.sub == "datapacks" : ActBtn { icon: "search"; text: @tr("Modrinth'te veri paketi ara"); enabled: DetailState.dp-world != ""; clicked => { DetailState.dp-search(); } }
+        if DetailState.sub != "datapacks" : ActBtn { icon: "compass"; text: @tr("Keşfet'te ara"); clicked => { DetailState.content-discover(); } }
         Rectangle { }
     }
     HorizontalLayout {

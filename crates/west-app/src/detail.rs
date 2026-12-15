@@ -17,6 +17,7 @@ const SHOW_MAX: usize = 2000;
 thread_local! {
     static FILES: RefCell<Vec<ContentFile>> = const { RefCell::new(Vec::new()) };
     static DPS: RefCell<Vec<DataPack>> = const { RefCell::new(Vec::new()) };
+    static HITS: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
     static LOGS: RefCell<Vec<LogFile>> = const { RefCell::new(Vec::new()) };
     static LOG_RAW: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     static LIVE: RefCell<HashMap<String, VecDeque<String>>> = RefCell::new(HashMap::new());
@@ -836,6 +837,44 @@ pub fn wire(app: &App, svc: Option<Services>) {
         DPS.with(|d| d.borrow_mut().clear());
         render_content(&a);
         sv.datapacks(cur_id(&a), w.to_string());
+    });
+    on!(app, svc, on_dp_add, |a, sv| {
+        let (id, world, sv) = (cur_id(&a), st(&a).get_dp_world().to_string(), sv.clone());
+        crate::ui_util::pick_file(&tr("Veri paketi"), &["zip"], move |p| {
+            if let Some(p) = p {
+                sv.datapack_add(id, world, p.display().to_string());
+            }
+        });
+    });
+    on!(app, svc, on_dp_search, |a, sv| {
+        let (id, world, sv2, weak) = (cur_id(&a), st(&a).get_dp_world().to_string(), sv.clone(), a.as_weak());
+        crate::instance_ops::ask_text(&a, &tr("Modrinth'te veri paketi ara…"), &tr("Boş bırakırsan en çok indirilenler gelir."), &tr("Ara"), "", move |a, q| {
+            let (sv3, id, world, weak) = (sv2.clone(), id.clone(), world.clone(), weak.clone());
+            crate::instance_ops::open_pick_loading(a, &trf("Veri paketleri · {0}", &[&world]), {
+                let (sv3, id, world, weak) = (sv3.clone(), id.clone(), world.clone(), weak.clone());
+                move |_a, key| {
+                    let Some(a) = weak.upgrade() else { return };
+                    let title = HITS.with(|h| h.borrow().iter().find(|(k, _)| *k == key).map(|(_, t)| t.clone())).unwrap_or_default();
+                    crate::ui_util::toast(&a, "info", &trf("\"{0}\" kuruluyor…", &[&title]));
+                    sv3.datapack_install(id.clone(), world.clone(), key, title);
+                }
+            });
+            sv3.datapack_search(id, q, |a, r| match r {
+                Err(e) => {
+                    crate::instance_ops::close_pick(a);
+                    crate::ui_util::toast(a, "error", &e);
+                }
+                Ok(hits) => {
+                    if hits.is_empty() {
+                        crate::instance_ops::close_pick(a);
+                        crate::ui_util::toast(a, "info", &tr("Bu Minecraft sürümüne uyan veri paketi bulunamadı."));
+                        return;
+                    }
+                    HITS.with(|h| *h.borrow_mut() = hits.iter().map(|x| (x.id.clone(), x.title.clone())).collect());
+                    crate::instance_ops::fill_pick(a, hits.into_iter().map(|x| crate::instance_ops::Pick { key: x.id, label: x.title, sub: x.description }).collect());
+                }
+            });
+        });
     });
     on!(app, svc, on_content_refresh, |a, sv| {
         st(&a).set_checking(true);

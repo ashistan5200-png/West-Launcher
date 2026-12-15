@@ -1,6 +1,7 @@
 {
  "\"{0}\" eklendi, {1} içerik kuruldu": "\"{0}\" added, {1} items installed",
  "\"{0}\" kaydedildi": "\"{0}\" saved",
+ "\"{0}\" kuruluyor…": "Installing \"{0}\"…",
  "\"{0}\" oluşturuldu": "\"{0}\" created",
  "\"{0}\" şu anki açık/kapalı içeriklerle güncellenir.": "\"{0}\" is updated with the content that is currently on/off.",
  "AD": "NAME",
@@ -15,6 +16,7 @@
  "BELLEK (MB)": "MEMORY (MB)",
  "BULUT YEDEĞİ": "CLOUD BACKUP",
  "Bağlantıyı kopyala": "Copy link",
+ "Boş bırakırsan en çok indirilenler gelir.": "Leave empty to see the most downloaded.",
  "Bu Minecraft sürümü için yükleyici sürümü yok": "No loader version for this Minecraft version",
  "Bu klasör boş.": "This folder is empty.",
  "Bu paket \"{0}\" koduyla bir arkadaşının paketine bağlı. Güncel.": "This instance is linked to a friend's instance with code \"{0}\". Up to date.",
@@ -79,6 +81,7 @@
  "Mod silindi": "Mode deleted",
  "Mod silinsin mi?": "Delete this mode?",
  "Modların ve dosyaların silinmez; yalnızca bu kayıt kaldırılır.": "Your mods and files are not deleted; only this entry is removed.",
+ "Modrinth'te veri paketi ara": "Search data packs on Modrinth",
  "Modu yeniden adlandır": "Rename mode",
  "MİNECRAFT SÜRÜMÜ": "MINECRAFT VERSION",
  "ORTAK OYUN AYARLARI": "SHARED GAME SETTINGS",

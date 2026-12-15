@@ -1,6 +1,7 @@
 {
  "\"{0}\" eklendi, {1} içerik kuruldu": "\"{0}\" hinzugefügt, {1} Inhalte installiert",
  "\"{0}\" kaydedildi": "\"{0}\" gespeichert",
+ "\"{0}\" kuruluyor…": "\"{0}\" wird installiert…",
  "\"{0}\" oluşturuldu": "\"{0}\" erstellt",
  "\"{0}\" şu anki açık/kapalı içeriklerle güncellenir.": "\"{0}\" wird mit den aktuell aktiven/inaktiven Inhalten aktualisiert.",
  "AD": "NAME",
@@ -15,6 +16,7 @@
  "BELLEK (MB)": "SPEICHER (MB)",
  "BULUT YEDEĞİ": "CLOUD-BACKUP",
  "Bağlantıyı kopyala": "Link kopieren",
+ "Boş bırakırsan en çok indirilenler gelir.": "Leer lassen für die meistgeladenen.",
  "Bu Minecraft sürümü için yükleyici sürümü yok": "Keine Loader-Version für diese Minecraft-Version",
  "Bu klasör boş.": "Dieser Ordner ist leer.",
  "Bu paket \"{0}\" koduyla bir arkadaşının paketine bağlı. Güncel.": "Diese Instanz ist mit Code \"{0}\" mit der Instanz eines Freundes verknüpft. Aktuell.",
@@ -79,6 +81,7 @@
  "Mod silindi": "Modus gelöscht",
  "Mod silinsin mi?": "Diesen Modus löschen?",
  "Modların ve dosyaların silinmez; yalnızca bu kayıt kaldırılır.": "Deine Mods und Dateien werden nicht gelöscht; nur dieser Eintrag wird entfernt.",
+ "Modrinth'te veri paketi ara": "Datapacks auf Modrinth suchen",
  "Modu yeniden adlandır": "Modus umbenennen",
  "MİNECRAFT SÜRÜMÜ": "MINECRAFT-VERSION",
  "ORTAK OYUN AYARLARI": "GEMEINSAME SPIELEINSTELLUNGEN",

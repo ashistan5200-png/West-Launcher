@@ -2,7 +2,7 @@
 //! Disk ve ağ işleri arka planda yürür; sonuç `upgrade_in_event_loop` ile arayüze döner.
 
 use super::Services;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::App;
 use west_core::content::datapacks::DataPack;
 use west_core::content::manage::{ContentFile, FileEntry, LogFile, World, WorldBackup};
@@ -246,6 +246,31 @@ impl Services {
                 move |state, _| async move { west_core::commands::content::remove_datapack(state, id2, world2, file).await.map_err(|e| e.to_string()) }
             },
             move |a, r| crate::detail::after_datapack(a, &id, &world, r, Some(tr("Silindi"))),
+        );
+    }
+
+    pub fn datapack_add(&self, id: String, world: String, path: String) {
+        self.arun(
+            {
+                let (id2, world2) = (id.clone(), world.clone());
+                move |state, _| async move { west_core::commands::content::add_datapack(state, id2, world2, path).await.map(|_| ()).map_err(|e| e.to_string()) }
+            },
+            move |a, r| crate::detail::after_datapack(a, &id, &world, r, Some(tr("Veri paketi eklendi."))),
+        );
+    }
+
+    /// Modrinth'te, paketin Minecraft sürümüne uyan veri paketlerini arar
+    pub fn datapack_search(&self, id: String, query: String, done: impl FnOnce(&App, Result<Vec<west_core::content::ContentHit>, String>) + Send + 'static) {
+        self.arun(move |state, _| async move { west_core::commands::content::search_datapacks(state, id, query).await.map_err(|e| e.to_string()) }, done);
+    }
+
+    pub fn datapack_install(&self, id: String, world: String, project: String, title: String) {
+        self.arun(
+            {
+                let (id2, world2) = (id.clone(), world.clone());
+                move |state, _| async move { west_core::commands::content::install_datapack(state, id2, world2, project).await.map(|_| ()).map_err(|e| e.to_string()) }
+            },
+            move |a, r| crate::detail::after_datapack(a, &id, &world, r, Some(trf("\"{0}\" kuruldu.", &[&title]))),
         );
     }
 
