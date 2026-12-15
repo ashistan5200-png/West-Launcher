@@ -206,6 +206,7 @@ pub fn push(app: &App) {
     app.set_gal_all(in_inst);
     let g: Vec<ShotGroup> = groups.into_iter().map(|(d, v)| ShotGroup { day: d.into(), count: v.len() as i32, items: ModelRc::new(VecModel::from(v)) }).collect();
     app.set_gal_groups(ModelRc::new(VecModel::from(g)));
+    crate::home::refresh_shots(app);
 }
 
 /// Art arda gelen küçük resim olaylarında sayfayı tek seferde yeniler

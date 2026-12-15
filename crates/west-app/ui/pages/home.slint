@@ -1,42 +1,187 @@
 import { Ufuk } from "../theme.slint";
+import { Icon } from "../widgets/icon.slint";
 import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Cover, PageHead, SegBar, SmallBtn, Field } from "../widgets.slint";
 import { HomeRow, InstanceItem } from "../structs.slint";
+import { ScrollView } from "std-widgets.slint";
 
-// Sahip paket: I. P0 iskeleti
+// Ana sayfa kartının yeri: Rust'ta hesaplanır (sütun ataması ve y kaydırmaları), Slint'te yalnızca çizilir
+export struct HomeCardSlot { id: string, title: string, x: length, y: length, w: length, h: length, can-prev: bool, can-next: bool }
+export struct HomeChip { id: string, title: string }
+
+// Sahip paket: I
 export global HomeState {
     in-out property <bool> open;
+    in-out property <bool> editing;
+    in property <[HomeCardSlot]> slots;
+    in property <[HomeChip]> hidden;
+    in property <length> grid-h: 0px;
+    in property <[HomeRow]> news;
+    in property <[HomeRow]> packs;
+    in property <bool> packs-loaded;
+    in property <[image]> shots;
+    in property <[string]> week-days;
+    in property <bool> perf-has;
+    in property <string> perf-fps;
+    in property <string> perf-low;
+    in property <string> perf-stutter;
+    in property <string> perf-issue;
+    in property <bool> perf-issue-bad;
+    // 0: eylem yok, 1: FPS paketi, 2: instance sayfası
+    in property <int> perf-action;
+    callback resized(length);
+    callback move(string, int);
+    callback hide(string);
+    callback show(string);
+    callback reset();
+    callback enter(string);
+    callback open-pack(string);
+    callback fix-perf();
+    callback open-hero();
 }
 
-component HomeCard inherits Glass {
-    in property <string> title;
+// Kart çerçevesi: cam yüzey, düzenleme kipinde yukarı/aşağı/gizle düğmeleri ve tıklamaları yutan örtü
+component CardFrame inherits Rectangle {
+    in property <HomeCardSlot> slot;
+    property <bool> editing: HomeState.editing;
+    Glass { x: 0; y: 0; width: parent.width; height: parent.height; border-color: root.editing ? #ff8a4c80 : Ufuk.glass-line; }
+    @children
+    if root.editing : Rectangle {
+        x: 0; y: 0; width: parent.width; height: parent.height; border-radius: Ufuk.radius; background: #0a09244d;
+        TouchArea { }
+        for k[i] in [0, 1, 2] : Rectangle {
+            property <bool> usable: k == 0 ? root.slot.can-prev : k == 1 ? root.slot.can-next : true;
+            x: parent.width - 3 * 30px - 2 * 6px - 12px + i * 36px; y: 10px; width: 30px; height: 30px; border-radius: 15px;
+            background: !usable ? #ffffff0c : ba.has-hover ? Ufuk.accent : #ffffff24;
+            opacity: usable ? 1.0 : 0.4;
+            Icon { x: 7px; y: 7px; width: 16px; height: 16px; name: k == 0 ? "chevron-left" : k == 1 ? "chevron-right" : "eye-off"; tint: ba.has-hover && usable ? Ufuk.on-accent : Ufuk.text; }
+            ba := TouchArea {
+                mouse-cursor: usable ? pointer : default;
+                clicked => {
+                    if !usable { return; }
+                    if k == 0 { HomeState.move(root.slot.id, -1); }
+                    else if k == 1 { HomeState.move(root.slot.id, 1); }
+                    else { HomeState.hide(root.slot.id); }
+                }
+            }
+        }
+    }
+}
+
+component CardTitle inherits Text {
+    x: 20px; y: 16px; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; overflow: elide;
+}
+
+component CardAction inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    y: 14px; height: 24px; width: l.preferred-width + 4px;
+    l := Text { x: 0; text: root.text + " →"; color: aa.has-hover ? Ufuk.accent : Ufuk.muted; font-size: 12.5px; font-weight: 700; vertical-alignment: center; }
+    aa := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Liste kartı: dünyalar, sunucular, modpack'ler, haberler. go-label boşsa satırın tamamı tıklanır
+component ListCard inherits CardFrame {
     in property <string> action;
     in property <string> empty;
     in property <[HomeRow]> rows;
-    in property <string> go-label: "Gir";
+    in property <string> go-label;
+    in property <string> go-icon: "play";
     in property <bool> loaded: true;
     callback act();
     callback pick(string);
-    Text { x: 20px; y: 16px; text: root.title; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
-    if root.action != "" : Text {
-        x: parent.width - self.width - 20px; y: 18px; text: root.action + " →"; color: aa.has-hover ? Ufuk.accent : Ufuk.muted; font-size: 12.5px; font-weight: 700;
-        aa := TouchArea { mouse-cursor: pointer; clicked => { root.act(); } }
-    }
+    CardTitle { width: parent.width - 40px - (root.action != "" ? 90px : 0px); text: root.slot.title; }
+    if root.action != "" && !HomeState.editing : CardAction { x: parent.width - self.width - 20px; text: root.action; clicked => { root.act(); } }
     if root.rows.length == 0 : Text {
-        x: 20px; y: 56px; width: parent.width - 40px; text: root.empty; color: Ufuk.muted; font-size: 13px; wrap: word-wrap;
+        x: 20px; y: 54px; width: parent.width - 40px; text: root.loaded ? root.empty : @tr("Yükleniyor…"); color: Ufuk.muted; font-size: 13px; wrap: word-wrap;
     }
     for r[i] in root.rows : Rectangle {
         x: 12px; y: 50px + i * 58px; width: parent.width - 24px; height: 52px; border-radius: 14px;
         background: ra.has-hover ? #ffffff12 : transparent;
         Rectangle { x: 8px; y: 6px; width: 40px; height: 40px; border-radius: 12px; background: r.color; Text { text: r.letter; color: white; font-family: Ufuk.display; font-size: 18px; font-weight: 800; } }
-        Text { x: 60px; y: 8px; width: parent.width - 60px - 90px; text: r.title; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
-        Text { x: 60px; y: 28px; width: parent.width - 60px - 90px; text: r.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
-        Rectangle {
-            x: parent.width - 76px; y: 11px; width: 66px; height: 30px; border-radius: 15px; background: ga.has-hover ? Ufuk.accent-hover : Ufuk.accent;
-            Text { text: "▶ " + root.go-label; color: Ufuk.on-accent; font-size: 12px; font-weight: 800; }
+        Text { x: 60px; y: 8px; width: parent.width - 60px - (root.go-label != "" ? 100px : 12px); text: r.title; color: Ufuk.text; font-size: 14px; font-weight: 700; overflow: elide; }
+        Text { x: 60px; y: 28px; width: parent.width - 60px - (root.go-label != "" ? 100px : 12px); text: r.sub; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+        if root.go-label != "" : Rectangle {
+            x: parent.width - 90px; y: 11px; width: 80px; height: 30px; border-radius: 15px; background: ga.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+            HorizontalLayout {
+                alignment: center; spacing: 5px;
+                Icon { y: 8px; width: 13px; height: 13px; name: root.go-icon; tint: Ufuk.on-accent; }
+                Text { text: root.go-label; color: Ufuk.on-accent; font-size: 12px; font-weight: 800; vertical-alignment: center; }
+            }
             ga := TouchArea { mouse-cursor: pointer; clicked => { root.pick(r.key); } }
         }
-        ra := TouchArea { z: -1; }
+        ra := TouchArea { z: -1; mouse-cursor: root.go-label == "" ? pointer : default; clicked => { if root.go-label == "" { root.act(); } } }
     }
+}
+
+component WeekCard inherits CardFrame {
+    in property <[float]> week;
+    in property <string> total;
+    in property <string> top;
+    CardTitle { width: parent.width - 40px; text: root.slot.title; }
+    Text { x: 20px; y: 46px; width: parent.width - 40px; text: root.total; color: Ufuk.muted; font-size: 13px; overflow: elide; }
+    property <length> step: (root.width - 40px) / 7;
+    property <length> bw: min(30px, step - 8px);
+    for b[i] in root.week : Rectangle {
+        x: 20px + i * step + (step - bw) / 2; y: 206px - max(6px, b * 110px); width: bw; height: max(6px, b * 110px); border-radius: 8px;
+        background: i == 6 ? Ufuk.accent : #ffffff30;
+    }
+    for d[i] in HomeState.week-days : Text { x: 20px + i * step; y: 214px; width: step; text: d; color: i == 6 ? Ufuk.muted : Ufuk.faint; font-size: 10px; horizontal-alignment: center; overflow: elide; }
+    if root.top != "" : Text { x: 20px; y: 240px; width: parent.width - 40px; text: root.top; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+}
+
+component PerfCard inherits CardFrame {
+    CardTitle { width: parent.width - 40px - 90px; text: root.slot.title; }
+    if !HomeState.editing : CardAction { x: parent.width - self.width - 20px; text: @tr("Ayrıntı"); clicked => { HomeState.open-hero(); } }
+    if !HomeState.perf-has : Text {
+        x: 20px; y: 54px; width: parent.width - 40px; text: @tr("Bir oyun oturumundan sonra FPS ve takılmalar burada görünür."); color: Ufuk.muted; font-size: 13px; wrap: word-wrap;
+    }
+    if HomeState.perf-has : Rectangle {
+        for st[i] in [{ v: HomeState.perf-fps, l: @tr("ort. FPS") }, { v: HomeState.perf-low, l: @tr("en kötü %1") }, { v: HomeState.perf-stutter, l: @tr("takılma") }] : Rectangle {
+            x: 20px + i * (parent.width - 40px) / 3; y: 50px; width: (parent.width - 40px) / 3; height: 52px;
+            Text { x: 0; y: 0; width: parent.width - 4px; text: st.v; color: Ufuk.text; font-family: Ufuk.display; font-size: 26px; font-weight: 800; overflow: elide; }
+            Text { x: 0; y: 32px; width: parent.width - 4px; text: st.l; color: Ufuk.faint; font-size: 11.5px; overflow: elide; }
+        }
+        if HomeState.perf-issue == "" : Text { x: 20px; y: 122px; width: parent.width - 40px; text: @tr("Sorun görünmüyor"); color: Ufuk.muted; font-size: 13px; }
+        if HomeState.perf-issue != "" : Rectangle {
+            x: 14px; y: 114px; width: parent.width - 28px; height: 56px; border-radius: 14px;
+            background: HomeState.perf-issue-bad ? #ff5a5a24 : #ffb84d24; border-width: 1px; border-color: HomeState.perf-issue-bad ? #ff5a5a55 : #ffb84d55;
+            Text { x: 12px; y: 0; width: parent.width - 24px - (HomeState.perf-action != 0 ? 76px : 0px); height: parent.height; text: HomeState.perf-issue; color: Ufuk.text; font-size: 12.5px; font-weight: 700; wrap: word-wrap; vertical-alignment: center; overflow: elide; }
+            if HomeState.perf-action != 0 : Rectangle {
+                x: parent.width - 76px; y: 13px; width: 64px; height: 30px; border-radius: 15px; background: fa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                Text { text: @tr("Düzelt"); color: Ufuk.on-accent; font-size: 12px; font-weight: 800; }
+                fa := TouchArea { mouse-cursor: pointer; clicked => { if HomeState.perf-action == 1 { HomeState.fix-perf(); } else { HomeState.open-hero(); } } }
+            }
+        }
+    }
+}
+
+component ShotsCard inherits CardFrame {
+    in property <string> empty;
+    callback act();
+    property <length> tw: (root.width - 40px - 8px) / 2;
+    property <length> th: tw * 9 / 16;
+    CardTitle { width: parent.width - 40px - 90px; text: root.slot.title; }
+    if !HomeState.editing : CardAction { x: parent.width - self.width - 20px; text: @tr("Galeri"); clicked => { root.act(); } }
+    if HomeState.shots.length == 0 : Text { x: 20px; y: 54px; width: parent.width - 40px; text: root.empty; color: Ufuk.muted; font-size: 13px; wrap: word-wrap; }
+    for s[i] in HomeState.shots : Rectangle {
+        x: 20px + mod(i, 2) * (root.tw + 8px); y: 52px + floor(i / 2) * (root.th + 8px); width: root.tw; height: root.th; border-radius: 10px; clip: true;
+        background: #ffffff10; border-width: 1px; border-color: sa.has-hover ? #ff8a4c80 : Ufuk.line;
+        if s.width > 0 : Image { x: 0; y: 0; width: parent.width; height: parent.height; source: s; image-fit: cover; }
+        sa := TouchArea { mouse-cursor: pointer; clicked => { root.act(); } }
+    }
+}
+
+component QuickAction inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    callback clicked();
+    width: row.preferred-width + 32px; border-radius: 20px; background: ta.has-hover ? #ffffff26 : #ffffff12; border-width: 1px; border-color: Ufuk.line;
+    row := HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; spacing: 8px; alignment: center;
+        Icon { y: (parent.height - 16px) / 2; width: 16px; height: 16px; name: root.icon; tint: Ufuk.text; }
+        Text { text: root.text; color: Ufuk.text; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component HomePage inherits VerticalLayout {
@@ -49,69 +194,122 @@ export component HomePage inherits VerticalLayout {
     in property <[float]> week;
     in property <string> week-total;
     in property <string> week-top;
+    in property <bool> loaded: true;
     callback play(string);
     callback go(int);
     horizontal-stretch: 1;
-    spacing: 16px;
-    PageHead { eyebrow: root.eyebrow; title: root.greeting; }
-    if root.instances.length == 0 : Glass {
-        height: 200px;
+    changed width => { HomeState.resized(root.width); }
+    init => { HomeState.resized(root.width); }
+    ScrollView {
+        vertical-stretch: 1;
+        content-width: self.width - 12px;
         VerticalLayout {
-            alignment: center; spacing: 10px;
-            Text { text: "West Client'a hoş geldin"; color: Ufuk.text; font-family: Ufuk.display; font-size: 26px; font-weight: 800; horizontal-alignment: center; }
-            Text { text: "Bir instance oluştur ya da başka bir launcher'daki paketlerini taşı."; color: Ufuk.muted; font-size: 14px; horizontal-alignment: center; }
-        }
-    }
-    if root.instances.length > 0 : Rectangle {
-        height: 190px; border-radius: 22px; clip: true; border-width: 1px; border-color: Ufuk.line;
-        Cover {
-            x: 0; y: 0; width: parent.width; height: parent.height;
-            sky-a: root.instances[0].sky-a; sky-b: root.instances[0].sky-b; sun: 0.82;
-            Rectangle { background: @linear-gradient(90deg, #0a0924f2 0%, #0a092499 55%, #0a092400 100%); }
-        }
-        Rectangle {
-            x: 28px; y: 34px; width: 112px; height: 112px; border-radius: 28px; background: @linear-gradient(135deg, root.instances[0].sky-a, root.instances[0].sky-b);
-            border-width: 1px; border-color: #ffffff2e;
-            Text { text: root.instances[0].initial; color: white; font-family: Ufuk.display; font-size: 52px; font-weight: 800; }
-        }
-        Text { x: 164px; y: 36px; text: root.instances[0].running ? "● ŞU AN OYNANIYOR" : "● KALDIĞIN YERDEN DEVAM ET"; color: Ufuk.accent; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
-        Text { x: 164px; y: 56px; width: parent.width - 164px - 40px; text: root.instances[0].name; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; overflow: elide; }
-        Text { x: 164px; y: 100px; width: parent.width - 164px - 40px; text: root.instances[0].detail + "  ·  " + root.instances[0].played; color: #ffffffcc; font-size: 14px; overflow: elide; }
-        Rectangle {
-            x: 164px; y: 132px; width: 118px; height: 42px; border-radius: 21px; background: pa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
-            Text { text: root.instances[0].running ? "■  Durdur" : "▶  Oyna"; color: Ufuk.on-accent; font-size: 14px; font-weight: 800; }
-            pa := TouchArea { mouse-cursor: pointer; clicked => { root.play(root.instances[0].id); } }
-        }
-        Rectangle {
-            x: 294px; y: 132px; width: 104px; height: 42px; border-radius: 21px; background: da.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
-            Text { text: "Kütüphane"; color: white; font-size: 13.5px; font-weight: 700; }
-            da := TouchArea { mouse-cursor: pointer; clicked => { root.go(1); } }
-        }
-    }
-    // hızlı eylemler
-    HorizontalLayout {
-        spacing: 10px; height: 40px; alignment: start;
-        for t[i] in [{ l: "＋  Yeni instance", p: 1 }, { l: "◎  Mod keşfet", p: 2 }, { l: "▦  Sunucu keşfet", p: 3 }, { l: "▣  Ekran görüntüleri", p: 5 }] : Rectangle {
-            width: tl.preferred-width + 32px; border-radius: 20px; background: ta.has-hover ? #ffffff26 : #ffffff12; border-width: 1px; border-color: Ufuk.line;
-            tl := Text { text: t.l; color: Ufuk.text; font-size: 13px; font-weight: 700; }
-            ta := TouchArea { mouse-cursor: pointer; clicked => { if t.p == 1 { root.modal(1); } else { root.go(t.p); } } }
-        }
-    }
-    HorizontalLayout {
-        spacing: 16px; height: 300px;
-        HomeCard { title: "Kaldığın dünyalar"; action: "Tümü"; empty: "Henüz dünya yok. Oyna'ya bas ve bir dünya oluştur; burada görünür."; rows: root.worlds; horizontal-stretch: 1; act => { root.go(1); } pick(k) => { root.play(k); } }
-        HomeCard { title: "Sunucuların"; action: "Keşfet"; empty: "Kayıtlı sunucun yok. Sunucular sayfasından birini hazırla."; rows: root.servers; go-label: "Katıl"; horizontal-stretch: 1; act => { root.go(3); } pick(k) => { root.go(3); } }
-        Glass {
-            width: 290px;
-            Text { x: 20px; y: 16px; text: "Bu hafta"; color: Ufuk.text; font-family: Ufuk.display; font-size: 16px; font-weight: 800; }
-            Text { x: 20px; y: 44px; text: root.week-total; color: Ufuk.muted; font-size: 13px; }
-            for b[i] in root.week : Rectangle {
-                x: 20px + i * 36px; y: 228px - max(6px, b * 140px); width: 26px; height: max(6px, b * 140px); border-radius: 8px;
-                background: i == 6 ? Ufuk.accent : #ffffff30;
+            x: 0; y: 0; width: parent.content-width;
+            spacing: 16px;
+            PageHead {
+                eyebrow: root.eyebrow; title: root.greeting;
+                VerticalLayout {
+                    alignment: end;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        if !HomeState.editing : SmallBtn { text: @tr("Düzenle"); clicked => { HomeState.editing = true; } }
+                        if HomeState.editing : SmallBtn { text: @tr("Varsayılana dön"); clicked => { HomeState.reset(); } }
+                        if HomeState.editing : SmallBtn { text: @tr("Bitti"); primary: true; clicked => { HomeState.editing = false; } }
+                    }
+                }
             }
-            for d[i] in ["", "", "", "", "", "", "bugün"] : Text { x: 20px + i * 36px - 4px; y: 238px; width: 34px; text: d; color: Ufuk.faint; font-size: 10px; horizontal-alignment: center; }
-            if root.week-top != "" : Text { x: 20px; y: 266px; width: parent.width - 40px; text: "En çok: " + root.week-top; color: Ufuk.faint; font-size: 12px; overflow: elide; }
+            if root.instances.length == 0 : Glass {
+                height: 200px;
+                VerticalLayout {
+                    alignment: center; spacing: 10px;
+                    Text { text: @tr("West Client'a hoş geldin"); color: Ufuk.text; font-family: Ufuk.display; font-size: 26px; font-weight: 800; horizontal-alignment: center; }
+                    Text { text: @tr("Bir instance oluştur ya da başka bir launcher'daki paketlerini taşı."); color: Ufuk.muted; font-size: 14px; horizontal-alignment: center; }
+                }
+            }
+            if root.instances.length > 0 : Rectangle {
+                height: 190px; border-radius: 22px; clip: true; border-width: 1px; border-color: Ufuk.line;
+                Cover {
+                    x: 0; y: 0; width: parent.width; height: parent.height;
+                    sky-a: root.instances[0].sky-a; sky-b: root.instances[0].sky-b; sun: 0.82;
+                    Rectangle { background: @linear-gradient(90deg, #0a0924f2 0%, #0a092499 55%, #0a092400 100%); }
+                }
+                Rectangle {
+                    x: 28px; y: 34px; width: 112px; height: 112px; border-radius: 28px; background: @linear-gradient(135deg, root.instances[0].sky-a, root.instances[0].sky-b);
+                    border-width: 1px; border-color: #ffffff2e;
+                    Text { text: root.instances[0].initial; color: white; font-family: Ufuk.display; font-size: 52px; font-weight: 800; }
+                }
+                Rectangle { x: 164px; y: 39px; width: 8px; height: 8px; border-radius: 4px; background: Ufuk.accent; }
+                Text { x: 180px; y: 36px; text: root.instances[0].running ? @tr("ŞU AN OYNANIYOR") : @tr("KALDIĞIN YERDEN DEVAM ET"); color: Ufuk.accent; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                Text { x: 164px; y: 56px; width: parent.width - 164px - 40px; text: root.instances[0].name; color: white; font-family: Ufuk.display; font-size: 32px; font-weight: 800; overflow: elide; }
+                Text { x: 164px; y: 100px; width: parent.width - 164px - 40px; text: root.instances[0].detail + "  ·  " + root.instances[0].played; color: #ffffffcc; font-size: 14px; overflow: elide; }
+                Rectangle {
+                    x: 164px; y: 132px; width: 124px; height: 42px; border-radius: 21px; background: pa.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                    HorizontalLayout {
+                        alignment: center; spacing: 8px;
+                        Icon { y: (parent.height - 15px) / 2; width: 15px; height: 15px; name: root.instances[0].running ? "square" : "play"; tint: Ufuk.on-accent; }
+                        Text { text: root.instances[0].running ? @tr("Durdur") : @tr("Oyna"); color: Ufuk.on-accent; font-size: 14px; font-weight: 800; vertical-alignment: center; }
+                    }
+                    pa := TouchArea { mouse-cursor: pointer; clicked => { root.play(root.instances[0].id); } }
+                }
+                Rectangle {
+                    x: 300px; y: 132px; width: 110px; height: 42px; border-radius: 21px; background: da.has-hover ? #ffffff30 : #ffffff1c; border-width: 1px; border-color: #ffffff30;
+                    Text { text: @tr("Kütüphane"); color: white; font-size: 13.5px; font-weight: 700; }
+                    da := TouchArea { mouse-cursor: pointer; clicked => { root.go(1); } }
+                }
+            }
+            // hızlı eylemler
+            HorizontalLayout {
+                spacing: 10px; height: 40px; alignment: start;
+                QuickAction { icon: "plus"; text: @tr("Yeni instance"); clicked => { root.modal(1); } }
+                QuickAction { icon: "compass"; text: @tr("Mod keşfet"); clicked => { root.go(2); } }
+                QuickAction { icon: "server"; text: @tr("Sunucu keşfet"); clicked => { root.go(3); } }
+                if root.width > 780px : QuickAction { icon: "image"; text: @tr("Ekran görüntüleri"); clicked => { root.go(5); } }
+            }
+            // kartlar: yerleri Rust hesaplar (masonry)
+            Rectangle {
+                height: HomeState.grid-h;
+                for s[i] in HomeState.slots : Rectangle {
+                    x: s.x; y: s.y; width: s.w; height: s.h;
+                    if s.id == "worlds" : ListCard {
+                        x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
+                        action: @tr("Tümü"); empty: @tr("Henüz dünya yok. Oyna'ya bas ve bir dünya oluştur; burada görünür.");
+                        rows: root.worlds; go-label: @tr("Gir"); loaded: root.loaded;
+                        act => { root.go(1); } pick(k) => { HomeState.enter(k); }
+                    }
+                    if s.id == "servers" : ListCard {
+                        x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
+                        action: @tr("Keşfet"); empty: @tr("Kayıtlı sunucun yok. Sunucular sayfasından birini hazırla.");
+                        rows: root.servers; go-label: @tr("Katıl"); loaded: root.loaded;
+                        act => { root.go(3); } pick(k) => { HomeState.enter(k); }
+                    }
+                    if s.id == "week" : WeekCard {
+                        x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
+                        week: root.week; total: root.week-total; top: root.week-top;
+                    }
+                    if s.id == "perf" : PerfCard { x: 0; y: 0; width: parent.width; height: parent.height; slot: s; }
+                    if s.id == "news" : ListCard {
+                        x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
+                        action: @tr("Tümü"); empty: @tr("Haberler şu an alınamadı."); rows: HomeState.news; go-label: "";
+                        act => { root.go(6); }
+                    }
+                    if s.id == "shots" : ShotsCard {
+                        x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
+                        empty: @tr("Oyunda F2'ye bas; çektiğin görüntüler burada belirir.");
+                        act => { root.go(5); }
+                    }
+                    if s.id == "packs" : ListCard {
+                        x: 0; y: 0; width: parent.width; height: parent.height; slot: s;
+                        empty: @tr("Modpack'ler şu an alınamadı."); rows: HomeState.packs; go-label: @tr("Aç"); go-icon: "arrow-up-right"; loaded: HomeState.packs-loaded;
+                        pick(k) => { HomeState.open-pack(k); }
+                    }
+                }
+            }
+            if HomeState.editing && HomeState.hidden.length > 0 : HorizontalLayout {
+                height: 36px; spacing: 10px; alignment: start;
+                Text { text: @tr("Gizli kartlar"); color: Ufuk.faint; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                for c in HomeState.hidden : SmallBtn { text: c.title; clicked => { HomeState.show(c.id); } }
+            }
+            Rectangle { height: 12px; }
         }
     }
-    Rectangle { vertical-stretch: 1; }
 }

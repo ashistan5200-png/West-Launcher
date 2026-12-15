@@ -14,7 +14,7 @@ import { SkinsPage } from "pages/skins.slint";
 import { GalleryPage, GalleryState } from "pages/gallery.slint";
 import { SettingsPage, SettingsState } from "pages/settings.slint";
 import { BrowsePage, BrowseState } from "pages/browse.slint";
-import { HomePage, HomeState } from "pages/home.slint";
+import { HomePage, HomeState, HomeCardSlot, HomeChip } from "pages/home.slint";
 import { LibraryPage } from "pages/library.slint";
 import { DetailPage } from "pages/detail.slint";
 import { DetailState } from "pages/detail/state.slint";
@@ -34,7 +34,7 @@ import { TourState, TourOverlay } from "overlays/tour.slint";
 import { PaletteState, PaletteOverlay } from "overlays/palette.slint";
 import { ConfirmState, ConfirmOverlay } from "overlays/confirm.slint";
 import { ToastState, ToastLayer } from "overlays/toast.slint";
-export { PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem }
+export { HomeCardSlot, HomeChip, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem }
 export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, SolverState, HintEdge, PhotoState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState }
 
 // Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
@@ -235,7 +235,7 @@ export component App inherits Window {
                     padding-top: 6px;
                     if root.page == 0 : HomePage {
                         greeting: root.greeting; eyebrow: root.home-eyebrow; instances: root.instances;
-                        worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top;
+                        worlds: root.home-worlds; servers: root.home-servers; week: root.home-week; week-total: root.home-week-total; week-top: root.home-week-top; loaded: root.home-loaded;
                         play(id) => { root.play(id); } go(p) => { root.page = p; } modal(m) => { root.modal-open(m); }
                     }
                     if root.page == 8 : Rectangle { DetailPage {

@@ -54,6 +54,7 @@ pub fn push(app: &App) {
         SegItem { key: "release".into(), label: "Tam sürümler".into(), count: n_rel },
         SegItem { key: "snapshot".into(), label: "Snapshot'lar".into(), count: notes.len() as i32 - n_rel },
     ])));
+    crate::home::refresh_news(app);
 }
 
 pub fn mod_items(list: Vec<west_core::news::ModUpdate>) -> Vec<ModItem> {
