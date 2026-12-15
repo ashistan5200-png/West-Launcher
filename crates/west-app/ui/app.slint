@@ -151,6 +151,7 @@ export component App inherits Window {
     in property <bool> busy;
     callback play(string);
     callback switch-classic();
+    callback check-update();
 
     Sky { width: 100%; height: 100%; }
     Rectangle { background: @radial-gradient(circle, transparent 55%, #06051659 100%); }
@@ -206,7 +207,7 @@ export component App inherits Window {
                 }
                 if root.page == 3 : ServersPage {
                     servers: root.servers; regions: root.srv-regions; query <=> root.srv-query; region <=> root.srv-region;
-                    changed => { root.srv-changed(); } refresh => { root.srv-refresh(); } join(a) => { root.srv-join(a); } copy(a) => { root.srv-copy(a); }
+                    changed => { root.srv-changed(); } refresh => { root.srv-refresh(); } join(a) => { root.srv-join(a); } modal(m) => { root.modal-open(m); } copy(a) => { root.srv-copy(a); }
                 }
                 if root.page == 6 : NewsPage { news: root.news; mods: root.mods; filters: root.news-filters; tab <=> root.news-tab; filter <=> root.news-filter; changed => { root.news-changed(); } }
                 if root.page == 2 : Rectangle { BrowsePage {
@@ -232,7 +233,7 @@ export component App inherits Window {
                     groups: root.set-groups; tabs: root.set-tabs; tab <=> root.set-tab;
                     accounts: root.acc-items; acc-code: root.acc-code; acc-url: root.acc-url; acc-msg: root.acc-msg; acc-name <=> root.acc-name;
                     acc-add(n) => { root.acc-add(n); } acc-select(u) => { root.acc-select(u); } acc-remove(u) => { root.acc-remove(u); } acc-ms => { root.acc-ms(); } acc-open-url(u) => { root.open-url(u); }
-                    tab-changed => { root.set-tab-changed(); } toggle(k) => { if k == "switch_classic" { root.switch-classic(); } else { root.set-toggle(k); } }
+                    tab-changed => { root.set-tab-changed(); } toggle(k) => { if k == "switch_classic" { root.switch-classic(); } else if k == "check_update" { root.check-update(); } else { root.set-toggle(k); } }
                     choose(k, v) => { root.set-choose(k, v); } step(k, d) => { root.set-step(k, d); }
                 } }
             }

@@ -1,0 +1,40 @@
+# Rust sürümünün (west-client) deneme derlemesi. Yalnızca elle çalıştırılır ve
+# hiçbir şey yayınlamaz: derlemeyi "Artifacts" olarak bırakır, yayın akışına (release.yml) dokunmaz.
+name: Rust beta (elle)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            file: west-client.exe
+            name: West-Client-Rust-Windows
+          - os: macos-latest
+            file: west-client
+            name: West-Client-Rust-macOS
+          - os: ubuntu-22.04
+            file: west-client
+            name: West-Client-Rust-Linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux bağımlılıkları
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev libgl1-mesa-dev libssl-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - run: cargo build --release -p west-app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: target/release/${{ matrix.file }}

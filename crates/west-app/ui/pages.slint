@@ -50,6 +50,7 @@ component Row inherits Glass {
 }
 
 export component ServersPage inherits VerticalLayout {
+    callback modal(int);
     in property <[ServerItem]> servers;
     in property <[SegItem]> regions;
     in-out property <string> query;
@@ -64,7 +65,7 @@ export component ServersPage inherits VerticalLayout {
         title: "Sunucular";
         sub: "Popüler sunucular; oyuncu sayısı, sürüm ve gecikme canlı. \"Hazırla ve oyna\" doğru sürümü ve gereken modları kurar.";
         SmallBtn { text: "⟳  Yenile"; clicked => { root.refresh(); } }
-        SmallBtn { text: "＋  Adresle bağlan"; primary: true; }
+        SmallBtn { text: "＋  Adresle bağlan"; primary: true; clicked => { root.modal(4); } }
     }
     HorizontalLayout {
         spacing: 12px;
@@ -1036,10 +1037,10 @@ export component ModalHost inherits Rectangle {
         TouchArea { clicked => { root.close(); } }
         Glass {
             x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-            width: min(560px, parent.width - 60px); height: root.modal == 1 ? 380px : 460px;
+            width: min(560px, parent.width - 60px); height: root.modal == 1 ? 380px : (root.modal == 4 ? 230px : 460px);
             Rectangle { background: #121030; border-radius: 22px; }
             TouchArea { }
-            Text { x: 24px; y: 20px; text: root.modal == 1 ? "Yeni instance" : (root.modal == 2 ? "Çöp Kutusu" : "Başka launcher'dan aktar"); color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; }
+            Text { x: 24px; y: 20px; text: root.modal == 1 ? "Yeni instance" : (root.modal == 2 ? "Çöp Kutusu" : (root.modal == 4 ? "Adresle bağlan" : "Başka launcher'dan aktar")); color: Ufuk.text; font-family: Ufuk.display; font-size: 22px; font-weight: 800; }
             Rectangle {
                 x: parent.width - 58px; y: 16px; width: 34px; height: 34px; border-radius: 17px; background: xa.has-hover ? #ffffff26 : #ffffff14;
                 Text { text: "✕"; color: Ufuk.text; font-size: 14px; }
@@ -1062,6 +1063,17 @@ export component ModalHost inherits Rectangle {
                     x: parent.width - 150px; y: parent.height - 52px; width: 150px; height: 44px; border-radius: 22px; background: root.busy ? #ffffff1f : (ca.has-hover ? Ufuk.accent-hover : Ufuk.accent);
                     Text { text: root.busy ? "Oluşturuluyor…" : "Oluştur"; color: root.busy ? Ufuk.muted : Ufuk.on-accent; font-size: 14px; font-weight: 800; }
                     ca := TouchArea { enabled: !root.busy; mouse-cursor: pointer; clicked => { root.create(); } }
+                }
+            }
+            if root.modal == 4 : Rectangle {
+                x: 24px; y: 70px; width: parent.width - 48px; height: parent.height - 90px;
+                Text { x: 0; y: 0; text: "SUNUCU ADRESİ"; color: Ufuk.faint; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; }
+                Field { x: 0; y: 20px; width: parent.width; placeholder: "ör. mc.hypixel.net"; text <=> root.new-name; }
+                Text { x: 0; y: 76px; width: parent.width - 160px; text: "En son oynadığın pakette açılır ve sunucuya doğrudan katılır."; color: Ufuk.muted; font-size: 12.5px; wrap: word-wrap; }
+                Rectangle {
+                    x: parent.width - 140px; y: parent.height - 48px; width: 140px; height: 44px; border-radius: 22px; background: ja.has-hover ? Ufuk.accent-hover : Ufuk.accent;
+                    Text { text: "▶  Katıl"; color: Ufuk.on-accent; font-size: 14px; font-weight: 800; }
+                    ja := TouchArea { mouse-cursor: pointer; clicked => { root.create(); } }
                 }
             }
             if root.modal == 2 || root.modal == 3 : Rectangle {

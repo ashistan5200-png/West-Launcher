@@ -44,6 +44,14 @@ pub fn wire(app: &App, svc: Option<Services>) {
     app.on_modal_create(move || {
         let (Some(a), Some(h)) = (weak.upgrade(), s.as_ref()) else { return };
         let name = a.get_new_name().trim().to_string();
+        if a.get_modal() == 4 {
+            if !name.is_empty() {
+                h.join_server(name);
+                a.set_new_name("".into());
+                a.set_modal(0);
+            }
+            return;
+        }
         if name.is_empty() {
             a.set_modal_msg("Bir ad yaz.".into());
             return;

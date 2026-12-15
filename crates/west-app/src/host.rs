@@ -28,6 +28,9 @@ impl Host for SlintHost {
                 });
             }
             "game-exit" => {
+                if let Some(id) = payload["instanceId"].as_str() {
+                    RUNNING.lock().unwrap().retain(|r| r != id);
+                }
                 let _ = self.ui.upgrade_in_event_loop(|app| {
                     app.set_busy(false);
                     app.set_status("".into());
@@ -69,6 +72,17 @@ impl Host for SlintHost {
             }
         });
     }
+    fn copy_png(&self, png: &[u8]) -> Result<(), String> {
+        let img = image::load_from_memory(png).map_err(|e| e.to_string())?.to_rgba8();
+        let data = arboard::ImageData { width: img.width() as usize, height: img.height() as usize, bytes: std::borrow::Cow::Owned(img.into_raw()) };
+        arboard::Clipboard::new().and_then(|mut c| c.set_image(data)).map_err(|e| e.to_string())
+    }
+    fn notify(&self, title: &str, body: &str) {
+        let (t, b) = (title.to_string(), body.to_string());
+        std::thread::spawn(move || {
+            let _ = notify_rust::Notification::new().summary(&t).body(&b).show();
+        });
+    }
     fn resource_dir(&self) -> std::path::PathBuf {
         std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default()
     }
@@ -88,6 +102,13 @@ fn stage_label(stage: &str) -> String {
         _ => "Hazırlanıyor…",
     }
     .to_string()
+}
+
+/// Çalışan oyunların paket kimlikleri
+pub static RUNNING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+pub fn running_ids() -> Vec<String> {
+    RUNNING.lock().unwrap().clone()
 }
 
 #[derive(Clone)]
@@ -331,6 +352,34 @@ impl Services {
         });
     }
 
+    /// Sunucuya en son oynanan pakette katıl
+    pub fn join_server(&self, addr: String) {
+        let paths = &self.state.paths;
+        let mut list = west_core::instance::InstanceManager::new(paths).list().unwrap_or_default();
+        list.retain(|i| !i.is_template);
+        list.sort_by(|a, b| b.last_played.cmp(&a.last_played));
+        match list.first() {
+            Some(i) => self.launch(i.id.clone(), Some(addr)),
+            None => {
+                let _ = self.ui.upgrade_in_event_loop(|a| a.set_status("Önce bir instance oluştur.".into()));
+            }
+        }
+    }
+
+    pub fn check_update(&self, ui: Weak<App>) {
+        let app = self.app.clone();
+        self.rt.spawn(async move {
+            let msg = match west_core::commands::updater::check_update(app).await {
+                Ok(s) => match s.info {
+                    Some(i) => format!("Yeni sürüm var: {} ({}). İndirme sayfası: {}", i.version, i.title, i.page_url),
+                    None => format!("Güncelsin (sürüm {}).", s.current),
+                },
+                Err(e) => e.to_string(),
+            };
+            let _ = ui.upgrade_in_event_loop(move |a| a.set_status(msg.into()));
+        });
+    }
+
     pub fn settings(&self) -> west_core::settings::Settings {
         west_core::commands::settings::get_settings(self.state)
     }
@@ -422,7 +471,16 @@ impl Services {
 
     /// "Oyna": hesap yoksa offline adla oyunu başlat; ilerleme ve hata arayüzde görünür
     pub fn play(&self, id: String) {
+        self.launch(id, None);
+    }
+
+    /// Paketi (isteğe bağlı sunucuya katılarak) başlatır; zaten çalışıyorsa durdurur
+    pub fn launch(&self, id: String, join: Option<String>) {
         let (state, app, ui) = (self.state, self.app.clone(), self.ui.clone());
+        if RUNNING.lock().unwrap().contains(&id) {
+            let _ = west_core::commands::launch::kill_instance(state, id);
+            return;
+        }
         let name = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_else(|_| "Oyuncu".into());
         let name: String = name.chars().take(16).collect();
         let _ = ui.upgrade_in_event_loop(|a| {
@@ -431,9 +489,14 @@ impl Services {
             a.set_status("Başlatılıyor…".into());
         });
         self.rt.spawn(async move {
-            let res = west_core::commands::launch::launch_instance(app, state, id, None, Some(name), None).await;
+            let rid = id.clone();
+            let res = west_core::commands::launch::launch_instance(app, state, id, None, Some(name), join).await;
+            if res.is_ok() {
+                RUNNING.lock().unwrap().push(rid);
+            }
             let _ = ui.upgrade_in_event_loop(move |a| match res {
                 Ok(_) => {
+                    crate::reload(&a);
                     a.set_busy(false);
                     a.set_status("Oyun çalışıyor".into());
                 }

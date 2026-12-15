@@ -26,7 +26,7 @@ thread_local! {
 
 fn refresh_library(app: &App) {
     ALL.with(|all| {
-        let lib = data::library(&all.borrow(), &[], app.get_lib_query().as_str(), app.get_lib_filter().as_str(), app.get_lib_sort());
+        let lib = data::library(&all.borrow(), &host::running_ids(), app.get_lib_query().as_str(), app.get_lib_filter().as_str(), app.get_lib_sort());
         app.set_lib_items(ModelRc::new(VecModel::from(lib.items)));
         app.set_lib_filters(ModelRc::new(VecModel::from(lib.filters)));
         app.set_lib_eyebrow(lib.eyebrow.into());
@@ -38,7 +38,7 @@ pub fn reload(app: &App) {
     let paths = Paths::new(Paths::default_root());
     let entries = data::from_instances(&InstanceManager::new(&paths).list().unwrap_or_default());
     ALL.with(|a| *a.borrow_mut() = entries.clone());
-    let home = data::library(&entries, &[], "", "all", 0);
+    let home = data::library(&entries, &host::running_ids(), "", "all", 0);
     app.set_instances(ModelRc::new(VecModel::from(home.items)));
     refresh_library(app);
 }
@@ -51,7 +51,7 @@ fn setup(app: &App, host: Option<host::Services>) {
     }
     ALL.with(|a| *a.borrow_mut() = entries.clone());
     // Ana sayfa: en son oynanan
-    let home = data::library(&entries, &[], "", "all", 0);
+    let home = data::library(&entries, &host::running_ids(), "", "all", 0);
     app.set_instances(ModelRc::new(VecModel::from(home.items)));
     refresh_library(app);
     let weak = app.as_weak();
@@ -143,6 +143,15 @@ fn setup(app: &App, host: Option<host::Services>) {
         });
     }
     modals::wire(app, host.clone());
+    {
+        let (weak, svc) = (app.as_weak(), host.clone());
+        app.on_check_update(move || {
+            if let (Some(a), Some(h)) = (weak.upgrade(), svc.as_ref()) {
+                a.set_status("Denetleniyor…".into());
+                h.check_update(a.as_weak());
+            }
+        });
+    }
     app.on_open_url(|u| open_url(&u));
     let svc = host.clone();
     let cur = move || svc.as_ref().map(|h| h.settings()).unwrap_or_default();
@@ -247,8 +256,17 @@ fn setup(app: &App, host: Option<host::Services>) {
             skins::push(&a);
         }
     });
-    app.on_srv_copy(|addr| println!("kopyalandı: {addr}"));
-    app.on_srv_join(|addr| println!("katıl: {addr}"));
+    app.on_srv_copy(|addr| {
+        let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(addr.to_string()));
+    });
+    {
+        let svc = host.clone();
+        app.on_srv_join(move |addr| {
+            if let Some(h) = &svc {
+                h.join_server(addr.to_string());
+            }
+        });
+    }
     let (g, e) = home::greeting();
     app.set_greeting(SharedString::from(g));
     app.set_home_eyebrow(SharedString::from(e));

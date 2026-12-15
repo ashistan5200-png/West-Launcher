@@ -8,6 +8,8 @@ name = "west-client"
 path = "src/main.rs"
 
 [dependencies]
+arboard = { version = "3", default-features = false, features = ["image-data"] }
+notify-rust = { version = "4", default-features = false, features = ["d"] }
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 west-core = { path = "../west-core" }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software"] }

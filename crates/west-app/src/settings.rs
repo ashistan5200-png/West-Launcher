@@ -75,6 +75,7 @@ pub fn build(tab: &str, s: &Settings) -> Vec<SetGroup> {
         "about" => vec![
             group("West Client (Rust sürümü)", vec![
                 info(concat!("Sürüm ", env!("CARGO_PKG_VERSION")), "Slint ile Rust'ta baştan yazıldı. Veriler klasik sürümle ortak."),
+                button("check_update", "Güncellemeleri denetle", "Yeni sürüm var mı bakar; sonuç sağ alttaki durum kutusunda görünür.", "Denetle"),
                 toggle("auto_update", "Otomatik indir", "Yeni sürümü arka planda indirir; kurmadan önce yine sorar.", s.auto_update),
             ]),
             group("Launcher sürümü", vec![button("switch_classic", "Klasik sürüme geç", "Eski (Tauri) West Client'ı açar. Paketlerin, hesapların ve ayarların aynı kalır.", "Klasik sürüme geç")]),
