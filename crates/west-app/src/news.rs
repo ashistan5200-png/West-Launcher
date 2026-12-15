@@ -90,6 +90,7 @@ pub fn wire(app: &App, svc: Option<Services>) {
             push(&a);
         }
     });
+    crate::news_assets::wire(app, svc.clone());
     if let Some(h) = svc {
         h.load_remote();
     }
@@ -100,4 +101,10 @@ pub fn demo(app: &App) {
     push(app);
 }
 
-pub fn shot(_app: &App, _overlay: &str) {}
+/// `WEST_OVERLAY=newsassets`: Yeni bloklar ve sesler sekmesi örnek verisiyle
+pub fn shot(app: &App, overlay: &str) {
+    if overlay == "newsassets" {
+        app.set_news_tab("assets".into());
+        crate::news_assets::demo(app);
+    }
+}

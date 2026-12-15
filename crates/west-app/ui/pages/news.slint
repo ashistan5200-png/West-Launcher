@@ -3,6 +3,28 @@ import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Co
 import { NewsItem, ModItem, SegItem } from "../structs.slint";
 import { ScrollView } from "std-widgets.slint";
 
+export struct TexTile { name: string, category: string, path: string, img: image, loaded: bool }
+export struct SoundItem { name: string, group: string, hash: string, size: string }
+
+// Yeni dokular ve sesler sekmesi (Rust: news_assets.rs)
+export global NewsAssetsState {
+    in-out property <string> version;
+    in-out property <string> base;
+    in-out property <string> query;
+    in property <bool> busy;
+    in property <string> msg;
+    in property <string> summary;
+    in property <[TexTile]> textures;
+    in property <[SoundItem]> sounds;
+    callback pick-version();
+    callback pick-base();
+    callback run();
+    callback filter-edited();
+    callback save-texture(string);
+    callback save-sound(string);
+    callback opened();
+}
+
 export component NewsPage inherits VerticalLayout {
     in property <[NewsItem]> news;
     in property <[ModItem]> mods;
@@ -15,20 +37,58 @@ export component NewsPage inherits VerticalLayout {
     PageHead { title: @tr("Haberler"); sub: @tr("Minecraft sürüm notları, kurduğun modların güncellemeleri ve yeni içerikler"); }
     HorizontalLayout {
         spacing: 6px; alignment: start; height: 38px;
-        for t in [{ k: "minecraft", l: "Minecraft" }, { k: "mods", l: @tr("Mod güncellemeleri") }] : Rectangle {
+        for t in [{ k: "minecraft", l: "Minecraft" }, { k: "mods", l: @tr("Mod güncellemeleri") }, { k: "assets", l: @tr("Yeni bloklar ve sesler") }] : Rectangle {
             width: tl.preferred-width + 32px; border-radius: 19px;
             background: root.tab == t.k ? #ff8a4c2e : (ta.has-hover ? #ffffff12 : transparent);
             border-width: root.tab == t.k ? 1px : 0px; border-color: #ff8a4c66;
             tl := Text { text: t.l; color: root.tab == t.k ? Ufuk.text : Ufuk.muted; font-size: 13.5px; font-weight: 700; }
-            ta := TouchArea { mouse-cursor: pointer; clicked => { root.tab = t.k; } }
+            ta := TouchArea { mouse-cursor: pointer; clicked => { root.tab = t.k; if t.k == "assets" { NewsAssetsState.opened(); } } }
         }
     }
     if root.tab == "minecraft" : HorizontalLayout {
         height: 36px; alignment: start;
         SegBar { items: root.filters; value <=> root.filter; changed => { root.changed(); } }
     }
+    if root.tab == "assets" : HorizontalLayout {
+        height: 40px; spacing: 10px; alignment: start;
+        Text { text: @tr("Sürüm"); color: Ufuk.faint; font-size: 12px; vertical-alignment: center; }
+        SmallBtn { text: NewsAssetsState.version == "" ? "…" : NewsAssetsState.version; clicked => { NewsAssetsState.pick-version(); } }
+        Text { text: @tr("şununla karşılaştır"); color: Ufuk.faint; font-size: 12px; vertical-alignment: center; }
+        SmallBtn { text: NewsAssetsState.base == "" ? @tr("Önceki sürüm (otomatik)") : NewsAssetsState.base; clicked => { NewsAssetsState.pick-base(); } }
+        SmallBtn { text: NewsAssetsState.busy ? @tr("Sürüm dosyaları hazırlanıyor…") : @tr("Yenileri bul"); primary: true; opacity: NewsAssetsState.busy || NewsAssetsState.version == "" ? 0.5 : 1.0; clicked => { if !NewsAssetsState.busy && NewsAssetsState.version != "" { NewsAssetsState.run(); } } }
+        if NewsAssetsState.summary != "" : SearchBox { min-width: 240px; max-width: 240px; placeholder: @tr("Ad veya kategoriye göre filtrele…"); text <=> NewsAssetsState.query; edited => { NewsAssetsState.filter-edited(); } }
+    }
+    if root.tab == "assets" : Text { text: NewsAssetsState.msg != "" ? NewsAssetsState.msg : @tr("İki sürümün resmi oyun dosyaları karşılaştırılır; ilk seferde her sürüm için yaklaşık 25 MB indirilir."); color: NewsAssetsState.msg != "" ? Ufuk.danger : Ufuk.faint; font-size: 12px; wrap: word-wrap; }
     ScrollView {
         vertical-stretch: 1;
+        content-width: self.width - 12px;
+        if root.tab == "assets" : Rectangle {
+            x: 0; y: 0;
+            property <length> gap: 12px;
+            property <int> cols: max(1, floor((self.width + gap) / (132px + gap)));
+            property <length> cw: (self.width - (cols - 1) * gap) / cols;
+            property <length> tex-h: ceil(NewsAssetsState.textures.length / cols) * (138px + gap);
+            height: 34px + (NewsAssetsState.textures.length == 0 ? 30px : tex-h) + 40px + max(1, NewsAssetsState.sounds.length) * 54px + 20px;
+            Text { x: 2px; y: 0; text: @tr("Yeni dokular") + (NewsAssetsState.summary != "" ? "  " + NewsAssetsState.summary : ""); color: Ufuk.text; font-size: 15px; font-weight: 800; }
+            if NewsAssetsState.textures.length == 0 : Text { x: 2px; y: 34px; text: NewsAssetsState.summary == "" ? "" : @tr("Bu iki sürüm arasında yeni doku yok."); color: Ufuk.muted; font-size: 13px; }
+            for t[i] in NewsAssetsState.textures : Rectangle {
+                x: mod(i, parent.cols) * (parent.cw + parent.gap); y: 34px + floor(i / parent.cols) * (138px + parent.gap);
+                width: parent.cw; height: 138px; border-radius: 16px; background: ta2.has-hover ? #19163aeb : #19163aa8; border-width: 1px; border-color: ta2.has-hover ? #ff8a4c66 : Ufuk.line;
+                Rectangle { x: (parent.width - 88px) / 2; y: 12px; width: 88px; height: 88px; border-radius: 10px; background: #ffffff0a;
+                    if t.loaded : Image { x: 4px; y: 4px; width: 80px; height: 80px; source: t.img; image-rendering: pixelated; image-fit: contain; }
+                }
+                Text { x: 8px; y: 104px; width: parent.width - 16px; height: 16px; text: t.name; color: Ufuk.text; font-size: 12px; font-weight: 700; horizontal-alignment: center; overflow: elide; }
+                Text { x: 8px; y: 120px; width: parent.width - 16px; height: 14px; text: t.category; color: Ufuk.faint; font-size: 10.5px; horizontal-alignment: center; overflow: elide; }
+                ta2 := TouchArea { mouse-cursor: pointer; clicked => { NewsAssetsState.save-texture(t.path); } }
+            }
+            Text { x: 2px; y: 34px + (NewsAssetsState.textures.length == 0 ? 30px : tex-h) + 6px; text: @tr("Yeni sesler") + "  " + NewsAssetsState.sounds.length; color: Ufuk.text; font-size: 15px; font-weight: 800; }
+            for sd[i] in NewsAssetsState.sounds : Rectangle {
+                x: 0; y: 34px + (NewsAssetsState.textures.length == 0 ? 30px : tex-h) + 40px + i * 54px; width: parent.width; height: 46px; border-radius: 14px; background: #19163aa8; border-width: 1px; border-color: Ufuk.line;
+                Text { x: 16px; y: 6px; width: parent.width - 32px - 120px; text: sd.name; color: Ufuk.text; font-size: 13.5px; font-weight: 700; overflow: elide; }
+                Text { x: 16px; y: 25px; width: parent.width - 32px - 120px; text: sd.group + " · " + sd.size; color: Ufuk.faint; font-size: 11.5px; overflow: elide; }
+                SmallBtn { x: parent.width - self.width - 10px; y: 8px; text: @tr("Kaydet"); clicked => { NewsAssetsState.save-sound(sd.hash); } }
+            }
+        }
         if root.tab == "minecraft" : Rectangle {
             x: 0; y: 0;
             property <length> gap: 16px;

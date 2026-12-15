@@ -213,6 +213,13 @@ pub mod fuzzy {
         }
 
         #[test]
+        fn segments_cover_every_range() {
+            assert_eq!(crate::palette::segments("Yeni instance", &[(0, 2), (5, 6)]), vec![("Ye".to_string(), true), ("ni ".to_string(), false), ("i".to_string(), true), ("nstance".to_string(), false)]);
+            assert_eq!(crate::palette::segments("abc", &[]), vec![("abc".to_string(), false)]);
+            assert_eq!(crate::palette::segments("abc", &[(0, 3)]), vec![("abc".to_string(), true)]);
+        }
+
+        #[test]
         fn ranges_point_at_original_letters() {
             let (_, r) = matches("sod", "Mod Sodium", "").unwrap();
             assert_eq!(r, vec![(4, 7)]);
@@ -477,12 +484,25 @@ const HEAD_H: f32 = 26.0;
 const PAD: f32 = 6.0;
 const VIEW_MAX: f32 = 400.0;
 
-fn split(title: &str, ranges: &[(usize, usize)]) -> (String, String, String) {
+/// Başlığı eşleşen ve eşleşmeyen parçalara böler (birden çok aralık olabilir)
+pub(crate) fn segments(title: &str, ranges: &[(usize, usize)]) -> Vec<(String, bool)> {
     let ch: Vec<char> = title.chars().collect();
-    match ranges.first() {
-        Some(&(a, b)) if a < b && b <= ch.len() => (ch[..a].iter().collect(), ch[a..b].iter().collect(), ch[b..].iter().collect()),
-        _ => (title.to_string(), String::new(), String::new()),
+    let mut out: Vec<(String, bool)> = Vec::new();
+    let mut at = 0;
+    for &(a, b) in ranges {
+        if a < at || a >= b || b > ch.len() {
+            continue;
+        }
+        if a > at {
+            out.push((ch[at..a].iter().collect(), false));
+        }
+        out.push((ch[a..b].iter().collect(), true));
+        at = b;
     }
+    if at < ch.len() {
+        out.push((ch[at..].iter().collect(), false));
+    }
+    out
 }
 
 fn refresh(app: &App) {
@@ -492,8 +512,8 @@ fn refresh(app: &App) {
     let rows: Vec<PalRow> = ranked
         .iter()
         .map(|(c, r, head)| {
-            let (pre, mid, post) = split(&c.title, r);
-            PalRow { head: if *head { c.group.label().into() } else { "".into() }, pre: pre.into(), mid: mid.into(), post: post.into(), hint: c.hint.clone().into(), icon: c.icon.into(), verb: c.verb.clone().into() }
+            let segs: Vec<crate::PalSeg> = segments(&c.title, r).into_iter().map(|(t, hit)| crate::PalSeg { text: t.into(), hit }).collect();
+            PalRow { head: if *head { c.group.label().into() } else { "".into() }, segs: ModelRc::new(VecModel::from(segs)), hint: c.hint.clone().into(), icon: c.icon.into(), verb: c.verb.clone().into() }
         })
         .collect();
     PAL.with(|p| p.borrow_mut().rows = ranked.into_iter().map(|(c, _, _)| c).collect());
@@ -692,6 +712,25 @@ pub fn key(app: &App, text: &str, ctrl: bool, shift: bool) -> bool {
     }
     if app.global::<TourState>().get_open() {
         return crate::onboarding::tour_key(app, text);
+    }
+    if app.global::<crate::SolverState>().get_open() {
+        // çözücü penceresi: Esc kapatır (meşgulken kapanmaz)
+        let sv = app.global::<crate::SolverState>();
+        if text == "\u{1b}" && !sv.get_busy() && !sv.get_conf_busy() {
+            sv.invoke_act("close".into());
+        }
+        return text == "\u{1b}";
+    }
+    if app.global::<crate::AshiState>().get_guide_open() {
+        // Ashi rehberi: Esc geç, sağ/Enter ileri, sol geri
+        let st = app.global::<crate::AshiState>();
+        match text {
+            "\u{1b}" => st.invoke_guide_act("close".into()),
+            "\u{f703}" | "\n" | "\r" => st.invoke_guide_act("next".into()),
+            "\u{f702}" => st.invoke_guide_act("back".into()),
+            _ => return false,
+        }
+        return true;
     }
     if app.global::<WizardState>().get_open() {
         return false;
