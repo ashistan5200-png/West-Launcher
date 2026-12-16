@@ -2402,5 +2402,12 @@
  "Bu sürümde kilitle": "Bei dieser Version sperren",
  "Sürüm kilidini aç": "Versionssperre aufheben",
  "Seçtiğim sürümde kilitle (güncelleme önerilmesin)": "Bei der gewählten Version sperren (keine Update-Vorschläge)",
- "{0} → {1}. Eski dosya yedeklendi; sürüm kilitli.": "{0} → {1}. Alte Datei gesichert; Version gesperrt."
+ "{0} → {1}. Eski dosya yedeklendi; sürüm kilitli.": "{0} → {1}. Alte Datei gesichert; Version gesperrt.",
+ "Takılma Bulucu": "Ruckel-Finder",
+ "Nedenini bul": "Ursache finden",
+ "Ölçümler inceleniyor…": "Messdaten werden analysiert …",
+ "güçlü kanıt": "starke Hinweise",
+ "kesin değil": "nicht sicher",
+ "Uygulandı": "Angewendet",
+ "Değişiklik kaydedildi. Oyunu yeniden başlatınca etkili olur.": "Änderung gespeichert. Sie wirkt nach einem Neustart des Spiels."
 }

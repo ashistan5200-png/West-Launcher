@@ -2397,5 +2397,12 @@
  "Bu sürümde kilitle": "Lock at this version",
  "Sürüm kilidini aç": "Unlock version",
  "Seçtiğim sürümde kilitle (güncelleme önerilmesin)": "Lock at the version I pick (no update suggestions)",
- "{0} → {1}. Eski dosya yedeklendi; sürüm kilitli.": "{0} → {1}. Old file backed up; version locked."
+ "{0} → {1}. Eski dosya yedeklendi; sürüm kilitli.": "{0} → {1}. Old file backed up; version locked.",
+ "Takılma Bulucu": "Stutter Finder",
+ "Nedenini bul": "Find the cause",
+ "Ölçümler inceleniyor…": "Analyzing measurements…",
+ "güçlü kanıt": "strong evidence",
+ "kesin değil": "not certain",
+ "Uygulandı": "Applied",
+ "Değişiklik kaydedildi. Oyunu yeniden başlatınca etkili olur.": "Change saved. It takes effect when you restart the game."
 }

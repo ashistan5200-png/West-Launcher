@@ -66,6 +66,17 @@ pub fn perf_report(state: State<'_, AppState>, instance_id: String) -> Result<Pe
     Ok(features::perf_report(&state, &inst))
 }
 
+#[tauri::command]
+pub fn diagnose_stutter(state: State<'_, AppState>, instance_id: String) -> Result<crate::stutter::StutterReport> {
+    let inst = InstanceManager::new(&state.paths).get(&instance_id)?;
+    Ok(crate::stutter::diagnose(&state, &inst))
+}
+
+#[tauri::command]
+pub fn apply_stutter_fix(state: State<'_, AppState>, instance_id: String, kind: String) -> Result<()> {
+    crate::stutter::apply_fix(&state, &instance_id, &kind)
+}
+
 /// Ana sayfa: kaldığın dünyalar, kayıtlı sunucular, bu hafta
 #[tauri::command]
 pub async fn home_summary(state: State<'_, AppState>) -> Result<crate::home::HomeSummary> {

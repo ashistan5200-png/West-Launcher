@@ -577,7 +577,7 @@ export interface PerfFinding {
   tone: "bad" | "warn" | "ok";
   title: string;
   text: string;
-  action: "fps-pack" | "memory" | "render-distance" | null;
+  action: "fps-pack" | "memory" | "render-distance" | "diagnose" | null;
 }
 export interface PerfReport {
   sessions: PerfSession[];
@@ -640,3 +640,7 @@ export interface PackUpdate { current: string; latest: string; available: boolea
 export interface TrashItem { key: string; name: string; mcVersion: string; loader: string; deletedAt: number; daysLeft: number; size: number }
 export interface StorageReport { total: number; packs: { id: string; name: string; size: number }[]; areas: { key: string; size: number; path: string }[] }
 export interface DataPack { file: string; name: string; enabled: boolean; dir: boolean; size: number; description: string | null }
+
+export interface StutterFix { kind: "memory" | "jvm" | "render" | "fps-pack"; label: string }
+export interface StutterCause { kind: string; title: string; detail: string; evidence: string[]; confidence: "high" | "medium"; fix: StutterFix | null }
+export interface StutterReport { causes: StutterCause[]; summary: string; hasData: boolean }

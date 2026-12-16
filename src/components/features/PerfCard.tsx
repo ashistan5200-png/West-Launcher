@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, ChevronDown, Gauge } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, ChevronDown, Gauge, Search } from "lucide-react";
 import clsx from "clsx";
 import { api, isTauri } from "@/lib/ipc";
 import type { Instance, PerfReport } from "@/lib/types";
 import { FpsPackModal } from "./FpsPackModal";
+import { StutterFinder } from "./StutterFinder";
 import { tx } from "@/lib/i18n";
 
 /**
@@ -14,6 +15,7 @@ export function PerfCard({ instance, onOpenSettings, refreshKey }: { instance: I
   const [rep, setRep] = useState<PerfReport | null>(null);
   const [open, setOpen] = useState(false);
   const [fps, setFps] = useState(false);
+  const [stutter, setStutter] = useState(false);
   useEffect(() => {
     if (isTauri()) api.perfReport(instance.id).then(setRep).catch(() => setRep(null));
   }, [instance.id, refreshKey]);
@@ -45,6 +47,7 @@ export function PerfCard({ instance, onOpenSettings, refreshKey }: { instance: I
                 <strong>{f.title}</strong>
                 <span>{f.text}</span>
               </div>
+              {f.action === "diagnose" && <button className="btn btn-primary btn-sm" onClick={() => setStutter(true)}><Search size={14} /> {tx("Nedenini bul")}</button>}
               {f.action === "fps-pack" && <button className="btn btn-ghost btn-sm" onClick={() => setFps(true)}><Gauge size={14} /> {tx("FPS paketi")}</button>}
               {f.action === "memory" && <button className="btn btn-ghost btn-sm" onClick={onOpenSettings}>{tx("Belleği ayarla")}</button>}
             </li>
@@ -52,6 +55,7 @@ export function PerfCard({ instance, onOpenSettings, refreshKey }: { instance: I
           <li className="perf-meta">{tx("Bellek tepe noktası %{0} ({1} MB ayrılmış) · görüş mesafesi {2} · {3} mod", Math.round(last.memPeakPct), last.memMaxMb, last.renderDistance || "?", last.mods)}</li>
         </ul>
       )}
+      {stutter && <StutterFinder instance={instance} onClose={() => setStutter(false)} />}
       {fps && <FpsPackModal instance={instance} onClose={() => setFps(false)} />}
     </section>
   );

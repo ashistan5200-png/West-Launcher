@@ -420,7 +420,7 @@ fn loader_label(k: LoaderKind) -> &'static str {
 // ───────────────────────── Kurmadan önce uyumluluk ─────────────────────────
 
 /// Birbiriyle aynı anda çalışmayan bilinen mod çiftleri (görünen adlarıyla)
-const CONFLICTS: &[(&str, &[&str])] = &[
+pub(crate) const CONFLICTS: &[(&str, &[&str])] = &[
     ("sodium", &["embeddium", "rubidium", "optifine", "magnesium"]),
     ("embeddium", &["sodium", "rubidium", "optifine"]),
     ("iris", &["oculus", "optifine"]),
@@ -440,7 +440,7 @@ pub struct Precheck {
     pub version: Option<String>,
 }
 
-fn norm(s: &str) -> String {
+pub(crate) fn norm(s: &str) -> String {
     s.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect()
 }
 
@@ -594,7 +594,7 @@ pub fn perf_report(state: &AppState, inst: &Instance) -> PerfReport {
         f.push(mk("warn", crate::i18n::t("Performans modu yok"), crate::i18n::t("Sodium ve benzeri modlar çoğu bilgisayarda FPS'i iki katına çıkarır. FPS paketi tek tıkla kurar."), Some("fps-pack")));
     }
     if last.stutters >= 20 && last.fps_low1 < last.fps_avg * 0.35 {
-        f.push(mk("bad", crate::i18n::t("Sık takılma"), crate::i18n::tf("Oturumda {0} kez 100 ms'den uzun donma oldu; en kötü anlarda FPS {1}'e düştü.", &[&last.stutters, &(last.fps_low1.round() as u32)]), if last.mem_peak_pct >= 80.0 { Some("memory") } else { None }));
+        f.push(mk("bad", crate::i18n::t("Sık takılma"), crate::i18n::tf("Oturumda {0} kez 100 ms'den uzun donma oldu; en kötü anlarda FPS {1}'e düştü.", &[&last.stutters, &(last.fps_low1.round() as u32)]), Some("diagnose")));
     }
     if last.render_distance > 16 && last.fps_avg < 60.0 {
         f.push(mk("warn", crate::i18n::t("Görüş mesafesi yüksek"), crate::i18n::tf("Görüş mesafesi {0} parça. 12'ye indirmek FPS'i belirgin artırır.", &[&last.render_distance]), Some("render-distance")));

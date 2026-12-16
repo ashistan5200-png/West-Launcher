@@ -10,7 +10,7 @@ import type { CrashAnalysis, FixReport, PackUpdate,
   AccountView, Cape, DeviceCode, MsLoginEvent, Skin, PortItem, PortResult, GameMode, GameModes, ModeApplyReport,
   ContentHit, ContentKind, ContentSource, InstallReport, InstalledContent, SearchQuery, SearchResult, SecretStatus, ServerProbe, ServerPrepResult, FpsItem, Precheck, PerfReport, SyncStatus, SetImportReport, InviteInfo, CloudList, ListedServer,
   GameExit, GameLog, Hardware, Instance, JavaInstall, JvmProfile, LoaderKind,
-  LoaderVersion, ManifestEntry, NewInstance, Progress, RunningInfo, Settings,
+  StutterReport, LoaderVersion, ManifestEntry, NewInstance, Progress, RunningInfo, Settings,
 } from "./types";
 
 /** Rust komutlarının tek, tipli giriş noktası. */
@@ -134,6 +134,8 @@ export const api = {
   serverProbe: (address: string) => invoke<ServerProbe>("server_probe", { address }),
   serverList: () => invoke<ListedServer[]>("server_list"),
   serverPrep: (address: string, name?: string) => invoke<ServerPrepResult>("server_prep", { address, name: name ?? null }),
+  diagnoseStutter: (instanceId: string) => invoke<StutterReport>("diagnose_stutter", { instanceId }),
+  applyStutterFix: (instanceId: string, kind: string) => invoke<void>("apply_stutter_fix", { instanceId, kind }),
   fpsPlan: (instanceId: string) => invoke<FpsItem[]>("fps_plan", { instanceId }),
   fpsInstall: (instanceId: string, slugs: string[]) => invoke<InstallReport>("fps_install", { instanceId, slugs }),
   installPrecheck: (instanceId: string, projectId: string, title: string) => invoke<Precheck>("install_precheck", { instanceId, projectId, title }),

@@ -9,6 +9,7 @@ pub mod discord;
 pub mod crash;
 pub mod error;
 pub mod features;
+pub mod stutter;
 pub mod packsync;
 pub mod importer;
 pub mod instance;
@@ -175,6 +176,8 @@ pub fn run() {
             commands::features::fps_install,
             commands::features::install_precheck,
             commands::features::perf_report,
+            commands::features::diagnose_stutter,
+            commands::features::apply_stutter_fix,
             commands::features::home_summary,
             commands::features::pack_sync_publish,
             commands::features::pack_sync_join,
