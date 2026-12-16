@@ -201,7 +201,7 @@ function GeneralTab() {
       </Group>
 
       <Group title={tx("Launcher sürümü")}>
-        <Row title={tx("Rust sürümüne geç")} desc={tx("Rust'la baştan yazılan yeni West Client (beta). Paketlerin, hesapların ve ayarların aynı kalır; istediğin zaman buraya dönebilirsin.")}>
+        <Row title={tx("Rust sürümüne geç")} desc={tx("Rust'la baştan yazılan yeni West Client. Paketlerin, hesapların ve ayarların aynı kalır; istediğin zaman buraya dönebilirsin.")}>
           <button className="btn btn-ghost btn-sm" onClick={() => api.switchLauncher().catch((e) => alert(errorText(e)))}>{tx("Geç")}</button>
         </Row>
       </Group>
