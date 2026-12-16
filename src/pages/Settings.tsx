@@ -154,6 +154,8 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 // ───────── Sekmeler ─────────
 
 function GeneralTab() {
+  const [rustOk, setRustOk] = useState(false);
+  useEffect(() => { api.rustAvailable().then(setRustOk).catch(() => {}); }, []);
   const { settings, update, offlineName, setOfflineName } = useSettings();
   return (
     <>
@@ -200,11 +202,11 @@ function GeneralTab() {
         </Row>
       </Group>
 
-      <Group title={tx("Launcher sürümü")}>
+      {rustOk && <Group title={tx("Launcher sürümü")}>
         <Row title={tx("Rust sürümüne geç")} desc={tx("Rust'la baştan yazılan yeni West Client. Paketlerin, hesapların ve ayarların aynı kalır; istediğin zaman buraya dönebilirsin.")}>
           <button className="btn btn-ghost btn-sm" onClick={() => api.switchLauncher().catch((e) => alert(errorText(e)))}>{tx("Geç")}</button>
         </Row>
-      </Group>
+      </Group>}
 
       <Group title={tx("Yardım")}>
         <Row title={tx("Tanıtım turu")} desc={tx("Ashi uygulamayı baştan gezdirsin.")}>

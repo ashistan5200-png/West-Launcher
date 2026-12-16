@@ -19,7 +19,7 @@ import { InstanceIcon } from "@/components/InstanceIcon";
 import { Logo } from "@/components/Logo";
 import { ServerPrepModal } from "@/components/features/ServerPrepModal";
 import { FpsPackModal } from "@/components/features/FpsPackModal";
-import { api, isTauri } from "@/lib/ipc";
+import { api, events, isTauri } from "@/lib/ipc";
 import type { ContentHit, HomeSummary, Instance, PatchNote, PerfReport, Screenshot, ServerProbe } from "@/lib/types";
 import { LOADER_LABEL, errorText, formatCount, formatDuration, formatRelative } from "@/lib/format";
 import { getLang, tx } from "@/lib/i18n";
@@ -555,7 +555,18 @@ function NewsMini({ onOpen, onHide }: { onOpen: () => void; onHide: () => void }
 function ShotsCard({ onOpen, onHide }: { onOpen: () => void; onHide: () => void }) {
   const [shots, setShots] = useState<Screenshot[] | null>(null);
   useEffect(() => {
-    if (isTauri()) void api.listScreenshots(null).then((s) => setShots(s.slice(0, 8))).catch(() => setShots([]));
+    if (!isTauri()) return;
+    let off: (() => void) | undefined;
+    let dead = false;
+    void api.listScreenshots(null).then((s) => {
+      const top = s.slice(0, 8);
+      setShots(top);
+      // Küçük resmi olmayanları üret; hazır oldukça karolara yansıt (Galeri de böyle yapar)
+      const missing = top.filter((x) => !x.thumb).map((x) => x.path);
+      if (missing.length) void api.generateThumbs(missing);
+    }).catch(() => setShots([]));
+    void events.onThumb(({ path, thumb }) => setShots((cur) => cur && cur.map((x) => (x.path === path ? { ...x, thumb } : x)))).then((u) => { if (dead) u(); else off = u; });
+    return () => { dead = true; off?.(); };
   }, []);
   return (
     <Card title={tx("Son ekran görüntüleri")} onHide={onHide} className="hx-shots-card" action={<button className="btn-link" onClick={onOpen}>{tx("Galeri")} <ArrowRight size={13} /></button>}>

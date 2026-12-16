@@ -200,6 +200,16 @@ fn main() {
         screenshot(&path, w, h, page);
         return;
     }
+    // Varsayılan arayüz klasik uygulamadır: kurulum/güncelleme Rust ikilisini açsa bile klasik sürüm açılır.
+    // Klasikteki "Rust sürümüne geç" `--stay` verir; westclient:// bağlantıları Rust'ta işlenir.
+    if !args.iter().any(|a| a == "--stay" || a.starts_with("westclient://")) {
+        if let Ok(me) = std::env::current_exe() {
+            let classic = me.with_file_name(if cfg!(windows) { "west-launcher.exe" } else { "west-launcher" });
+            if classic.exists() && std::process::Command::new(classic).spawn().is_ok() {
+                return;
+            }
+        }
+    }
     let launch = lifecycle::LaunchArgs {
         minimized: args.iter().any(|a| a == "--minimized"),
         urls: args.iter().filter(|a| a.starts_with("westclient://")).cloned().collect(),

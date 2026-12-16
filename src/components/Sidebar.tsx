@@ -1,11 +1,9 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { Home, Library, Settings, Plus, Compass, Shirt, Images, Newspaper, Server, Rocket } from "lucide-react";
+import { Home, Library, Settings, Plus, Compass, Shirt, Images, Newspaper, Server } from "lucide-react";
 import clsx from "clsx";
 import { useInstances } from "@/stores/instances";
 import { InstanceIcon } from "./InstanceIcon";
 import { tx } from "@/lib/i18n";
-import { api } from "@/lib/ipc";
 
 const NAV = [
   { to: "/", icon: Home, label: tx("Ana sayfa") },
@@ -20,8 +18,6 @@ const NAV = [
 /** Sol gezinme: yüzen cam sütun. Sayfalar, son instance'lar, en altta Ayarlar; dar pencerede yalnızca simgeler. */
 export function Sidebar() {
   const navigate = useNavigate();
-  const [rust, setRust] = useState(false);
-  useEffect(() => { api.rustAvailable().then(setRust).catch(() => {}); }, []);
   const instances = useInstances((s) => s.instances);
   const running = useInstances((s) => s.running);
   const recent = instances
@@ -55,12 +51,6 @@ export function Sidebar() {
       </div>
 
       <div className="ux-side-group ux-side-bottom">
-        {rust && (
-          <button className="ux-nav" title={tx("Rust sürümüne geç")} onClick={() => api.switchLauncher().catch(() => {})}>
-            <Rocket size={18} strokeWidth={1.9} />
-            <span className="ux-nav-label">{tx("Rust sürümüne geç")}</span>
-          </button>
-        )}
         <NavLink to="/settings" className={({ isActive }) => clsx("ux-nav", isActive && "active")} title={tx("Ayarlar")}>
           <Settings size={18} strokeWidth={1.9} />
           <span className="ux-nav-label">{tx("Ayarlar")}</span>

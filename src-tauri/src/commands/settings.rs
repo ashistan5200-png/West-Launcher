@@ -142,7 +142,8 @@ pub fn switch_launcher(app: tauri::AppHandle) -> Result<()> {
     if !other.exists() {
         return Err(AppError::msg(crate::i18n::t("Rust sürümü bu uygulamanın yanında kurulu değil.")));
     }
-    std::process::Command::new(other).spawn()?;
+    // --stay: Rust sürümü bu kez klasiğe dönmeden açık kalsın
+    std::process::Command::new(other).arg("--stay").spawn()?;
     app.exit(0);
     Ok(())
 }
