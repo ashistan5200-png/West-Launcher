@@ -12,6 +12,7 @@
    - Görünüşü değişen ekranların görüntülerini yeniden çek ve `site/assets/shots/*.webp` dosyalarını değiştir (launcher sayfaları 1600×1000; oyun içi 960×540).
    - Kaldırılan özellikleri siteden de kaldır.
    - Siteyi tarayıcıda açıp değişen bölümleri kontrol et.
+6. **Artifact önizlemesini güncelle (atlanmaz):** https://claude.ai/artifact/HcBZVXf4d4pQbcsQ3TXUem — `target/debug/west-client --shot dosya.png 1600 1000 --page N` ile sayfaları (0 Ana sayfa … 7 Ayarlar, 8 sürüm sayfası; `WEST_OVERLAY=palette|photo|ashi`) yeniden çek, webp yapıp aynı URL'ye yayınla; başlık ve metindeki sürüm numarasını yükselt.
 
 ## Kurallar
 
