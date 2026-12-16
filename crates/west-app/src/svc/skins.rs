@@ -3,7 +3,7 @@
 use crate::i18n::{tr, trf};
 use super::Services;
 use crate::App;
-use slint::Weak;
+use slint::{ComponentHandle, Weak};
 
 impl Services {
     pub fn load_skins(&self, ui: Weak<App>) {
@@ -53,6 +53,21 @@ impl Services {
                 },
             };
             let _ = ui.upgrade_in_event_loop(move |a| a.set_skin_apply_msg(msg.into()));
+        });
+    }
+
+    pub fn import_player_skin(&self, ui: Weak<App>, name: String) {
+        let (state, me) = (self.state, self.clone());
+        self.rt.spawn(async move {
+            let res = west_core::commands::skins::import_skin_player(state, name.clone()).await;
+            let _ = ui.upgrade_in_event_loop(move |a| match res {
+                Ok(s) => {
+                    a.set_skin_selected(s.entry.id.into());
+                    me.load_skins(a.as_weak());
+                    crate::ui_util::toast(&a, "ok", &crate::i18n::trf("{0} skini arşive eklendi", &[&name]));
+                }
+                Err(e) => crate::ui_util::toast(&a, "error", &e.to_string()),
+            });
         });
     }
 }

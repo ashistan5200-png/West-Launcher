@@ -3,8 +3,6 @@ import { Glass, Pill, NavItem, Eyebrow, H1, Chip, SearchBox, Seg2, RoundPlay, Co
 import { SkinItem, SegItem } from "../structs.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Icon } from "../widgets/icon.slint";
-import { Viewer3D, Viewer3DState } from "../widgets/viewer3d.slint";
-import { SkinEditState } from "../overlays/skin_editor.slint";
 
 export component SkinsPage inherits VerticalLayout {
     in property <[SkinItem]> items;
@@ -26,6 +24,7 @@ export component SkinsPage inherits VerticalLayout {
     callback delete();
     callback upload();
     callback apply();
+    callback import-player(string);
     in property <string> account;
     in property <string> apply-msg;
     in-out property <string> player-name;
@@ -33,7 +32,6 @@ export component SkinsPage inherits VerticalLayout {
     PageHead {
         title: @tr("Skinler"); sub: root.sub;
         SmallBtn { text: @tr("Dosyadan yükle"); clicked => { root.upload(); } }
-        SmallBtn { text: @tr("Skin oluştur"); primary: true; clicked => { SkinEditState.open-new(); } }
     }
     HorizontalLayout {
         spacing: 18px; height: 400px;
@@ -42,35 +40,11 @@ export component SkinsPage inherits VerticalLayout {
             width: 340px;
             Rectangle {
                 x: 0; y: 0; width: parent.width; height: parent.height - 56px;
-                if root.has && Viewer3DState.frame.width > 0 : Viewer3D {
-                    x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 1px;
-                    frame: Viewer3DState.frame;
-                    drag(dx, dy) => { Viewer3DState.drag(dx, dy); }
-                    wheel(d) => { Viewer3DState.wheel(d); }
-                    reset => { Viewer3DState.reset(); }
-                    resized(w, h) => { Viewer3DState.resized(w, h); }
-                }
-                if root.has && Viewer3DState.frame.width <= 0 : Image {
+                if root.has : Image {
                     source: root.preview; image-rendering: pixelated;
-                    width: 160px; height: 320px; x: (parent.width - self.width) / 2; y: 24px;
+                    width: 160px; height: 320px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
                 }
                 if !root.has : Text { text: @tr("Henüz skin yok"); color: Ufuk.muted; font-size: 14px; }
-                Rectangle {
-                    x: parent.width - 14px - 34px; y: 14px; width: 34px; height: 34px; border-radius: 17px;
-                    background: Viewer3DState.auto-rotate ? #ff8a4c40 : #ffffff14;
-                    Icon { x: 9px; y: 9px; width: 16px; height: 16px; name: "rotate"; tint: Viewer3DState.auto-rotate ? Ufuk.accent : Ufuk.text; }
-                    TouchArea { mouse-cursor: pointer; clicked => { Viewer3DState.auto-rotate = !Viewer3DState.auto-rotate; Viewer3DState.rotate-changed(); } }
-                }
-            }
-            HorizontalLayout {
-                y: parent.height - 48px; height: 36px; padding-left: 6px; padding-right: 6px; spacing: 3px; alignment: center;
-                for a in [{ key: "idle", label: @tr("Durağan") }, { key: "pose", label: @tr("Kahraman") }, { key: "walk", label: @tr("Yürü") }, { key: "run", label: @tr("Koş") }, { key: "wave", label: @tr("Selam") }, { key: "crouch", label: @tr("Eğil") }] : Rectangle {
-                    width: al.preferred-width + 14px; height: 30px; border-radius: 15px;
-                    background: Viewer3DState.anim == a.key ? Ufuk.accent : (ach.has-hover ? #ffffff1f : #ffffff0d);
-                    animate background { duration: Ufuk.quick; }
-                    al := Text { text: a.label; color: Viewer3DState.anim == a.key ? Ufuk.on-accent : Ufuk.muted; font-size: 11.5px; font-weight: 700; }
-                    ach := TouchArea { mouse-cursor: pointer; clicked => { Viewer3DState.anim = a.key; Viewer3DState.anim-changed(); } }
-                }
             }
         }
         // yan panel
@@ -90,11 +64,6 @@ export component SkinsPage inherits VerticalLayout {
                         Rectangle { horizontal-stretch: 1; }
                         if root.has : HorizontalLayout {
                             spacing: 8px; alignment: end;
-                            Rectangle {
-                                width: 38px; height: 38px; border-radius: 19px; background: ea.has-hover ? #ffffff26 : #ffffff12;
-                                Icon { x: 11px; y: 11px; width: 16px; height: 16px; name: "edit"; tint: Ufuk.text; }
-                                ea := TouchArea { mouse-cursor: pointer; clicked => { SkinEditState.open-edit(); } }
-                            }
                             Rectangle {
                                 width: 38px; height: 38px; border-radius: 19px; background: fa.has-hover ? #ffffff26 : #ffffff12;
                                 Icon { x: 11px; y: 11px; width: 16px; height: 16px; name: root.fav ? "star-fill" : "star"; tint: root.fav ? Ufuk.warn : Ufuk.text; }
@@ -134,7 +103,7 @@ export component SkinsPage inherits VerticalLayout {
                     HorizontalLayout {
                         spacing: 8px; height: 42px;
                         Field { placeholder: @tr("Oyuncu adı"); text <=> root.player-name; horizontal-stretch: 1; }
-                        SmallBtn { y: 3px; text: @tr("Skini al"); clicked => { SkinEditState.import-player(root.player-name); } }
+                        SmallBtn { y: 3px; text: @tr("Skini al"); clicked => { root.import-player(root.player-name); } }
                     }
                 }
             }

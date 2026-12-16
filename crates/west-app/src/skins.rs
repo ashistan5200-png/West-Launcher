@@ -124,11 +124,9 @@ pub fn push(app: &App) {
             app.set_skin_has(true);
             let back = app.get_skin_back();
             app.set_skin_preview(mannequin(&s.png, s.slim, back, 10));
-            crate::skin3d::set_skin(app, &s.png, s.slim);
         }
         None => {
             app.set_skin_has(false);
-            crate::skin3d::clear(app);
         }
     }
 }
@@ -184,6 +182,22 @@ pub fn wire(app: &App, svc: Option<Services>) {
         if let Some(h) = &svc {
             h.load_skins(app.as_weak());
         }
+    }
+    {
+        let (weak, svc) = (app.as_weak(), svc.clone());
+        app.on_skin_import_player(move |name| {
+            let (Some(a), name) = (weak.upgrade(), name.trim().to_string()) else { return };
+            if name.is_empty() {
+                return;
+            }
+            match &svc {
+                Some(s) => {
+                    crate::ui_util::toast(&a, "info", &trf("{0} için skin alınıyor…", &[&name]));
+                    s.import_player_skin(a.as_weak(), name);
+                }
+                None => crate::ui_util::toast(&a, "info", &tr("Bu önizlemede kullanılamaz")),
+            }
+        });
     }
     {
         let (weak, svc) = (app.as_weak(), svc.clone());

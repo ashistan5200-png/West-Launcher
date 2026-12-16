@@ -10,7 +10,6 @@ use west_core::paths::Paths;
 use west_core::state::AppState;
 
 mod accounts;
-mod ashi;
 mod browse;
 mod content;
 mod core;
@@ -23,11 +22,9 @@ mod home;
 mod instance;
 mod news;
 mod onboarding;
-mod photo;
 mod servers;
 mod share;
 mod settings;
-mod skinedit;
 mod skins;
 mod update;
 

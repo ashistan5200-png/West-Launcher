@@ -9,7 +9,6 @@ use std::rc::Rc;
 slint::include_modules!();
 
 mod accounts;
-mod ashi;
 mod browse;
 mod data;
 mod deeplink;
@@ -27,15 +26,11 @@ mod news;
 mod news_assets;
 mod onboarding;
 mod palette;
-mod photo;
 mod platform;
 mod prefs;
-mod render3d;
 mod servers;
 mod settings;
 mod single;
-mod skin3d;
-mod skinedit;
 mod skins;
 mod svc;
 mod trail;
@@ -80,10 +75,6 @@ fn setup(app: &App, host: Option<Services>) {
     onboarding::wire(app, host.clone());
     palette::wire(app, host.clone());
     lock::wire(app, host.clone());
-    ashi::wire(app, host.clone());
-    photo::wire(app, host.clone());
-    skinedit::wire(app, host.clone());
-    skin3d::wire(app);
     app.on_open_url(|u| platform::open_url(&u));
     let weak = app.as_weak();
     app.global::<MainState>().on_refocus(move || {
@@ -113,10 +104,6 @@ fn demo(app: &App) {
     instance_ops::demo(app);
     onboarding::demo(app);
     palette::demo(app);
-    ashi::demo(app);
-    photo::demo(app);
-    skinedit::demo(app);
-    skin3d::demo(app);
 }
 
 /// `WEST_OVERLAY=<ad>`: ilgili katmanı örnek verisiyle açar
@@ -125,9 +112,6 @@ fn overlay_shot(app: &App, name: &str) {
         "invite" => deeplink::shot(app, name),
         "update" => update::shot(app, name),
         "lightbox" => gallery::shot(app, name),
-        "photo" => photo::shot(app, name),
-        "skinedit" => skinedit::shot(app, name),
-        n if n.starts_with("ashi") || n.starts_with("solver") => ashi::shot(app, name),
         "wizard" | "tour" => onboarding::shot(app, name),
         "palette" => palette::shot(app, name),
         "project" | "picker" => browse::shot(app, name),
@@ -175,11 +159,6 @@ fn screenshot(path: &str, w: u32, h: u32, page: i32) {
     }
     if let Ok(o) = std::env::var("WEST_OVERLAY") {
         overlay_shot(&app, &o);
-    }
-    let anim = std::env::var("WEST_ANIM").ok();
-    let t = std::env::var("WEST_T").ok().and_then(|v| v.parse::<f32>().ok());
-    if anim.is_some() || t.is_some() {
-        skin3d::shot(&app, anim.as_deref().unwrap_or("idle"), t.unwrap_or(0.0));
     }
     app.show().unwrap();
     win.set_size(slint::PhysicalSize::new(w, h));

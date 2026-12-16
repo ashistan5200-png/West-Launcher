@@ -1,8 +1,8 @@
-//! Kurulum sihirbazı ve tanıtım turu (SetupWizard.tsx ve AshiTour.tsx portu).
+//! Kurulum sihirbazı ve tanıtım turu.
 //!
 //! - Sihirbaz: hoş geldin (dil) → giriş (Microsoft cihaz kodu / offline ad) → aktarım (diğer launcher'lar) → hazır.
 //!   Açılışta `onboarding_done` yoksa ve hesap da yoksa kendiliğinden açılır.
-//! - Tur: kenar çubuğundaki öğeleri çerçeveler ve Ashi anlatır. Hedef geometrisi `ui/overlays/tour.slint` içindedir.
+//! - Tur: kenar çubuğundaki öğeleri çerçeveler ve anlatır. Hedef geometrisi `ui/overlays/tour.slint` içindedir.
 //! - Arayüz: `ui/overlays/{wizard,tour}.slint`; iş katmanı: `svc/onboarding.rs`.
 
 use crate::i18n::{tr, trf};
@@ -102,7 +102,6 @@ pub fn start_wizard(app: &App) {
     app.set_acc_code("".into());
     refresh_account(app);
     st.set_open(true);
-    crate::ashi::set_mood(app, "sit-wave");
 }
 
 fn refresh_account(app: &App) {
@@ -133,8 +132,7 @@ fn start_poll(app: &App) {
             st.set_code("".into());
             st.set_ms_busy(false);
             st.set_error("".into());
-            crate::ashi::set_mood(&a, "happy");
-        } else if !st.get_has_account() {
+                } else if !st.get_has_account() {
             let code = a.get_acc_code();
             if !code.is_empty() {
                 st.set_code(code);
@@ -232,7 +230,6 @@ fn go(app: &App, to: i32) {
     let st = app.global::<WizardState>();
     st.set_error("".into());
     st.set_step(to);
-    crate::ashi::set_mood(app, if to == 3 { "sit-wave" } else { "sit" });
     if to == 1 && !st.get_has_account() {
         start_poll(app);
     }
@@ -340,7 +337,6 @@ fn finish(app: &App) {
     }
     st.set_open(false);
     POLL.with(|p| *p.borrow_mut() = None);
-    crate::ashi::set_mood(app, "happy");
     if st.get_tour() {
         start_tour(app);
     }
@@ -356,21 +352,20 @@ struct Step {
     text: String,
     /// "Bu ne işe yarıyor?" ile açılan ek açıklama (boşsa bağlantı görünmez)
     more: String,
-    mood: &'static str,
 }
 
 fn steps() -> Vec<Step> {
-    let s = |page, target, title: &str, text: &str, more: &str, mood| Step { page, target, title: tr(title), text: tr(text), more: if more.is_empty() { String::new() } else { tr(more) }, mood };
+    let s = |page, target, title: &str, text: &str, more: &str| Step { page, target, title: tr(title), text: tr(text), more: if more.is_empty() { String::new() } else { tr(more) } };
     // tr-keys-begin 0,1,2
     vec![
-        s(0, -1, "Selam, ben Ashi!", "West Client'a hoş geldin. Sana birkaç dakikada her şeyi gezdireyim; istediğin an geçebilirsin.", "Ben bu launcher'ın rehberi ve iz sürücüsüyüm: mod bulurum, çöken paketlerde suçlu modu yakalarım, sorularını cevaplarım.", "wave"),
-        s(0, 100, "Ana sayfa", "Son oynadığın paketler, dünyaların ve sunucuların burada. Oyna düğmesiyle tek tıkta oyuna girersin.", "", "idle"),
-        s(1, 1, "Kütüphane", "Tüm instance'ların burada. Her biri kendi modları, ayarları ve dünyalarıyla tamamen ayrı.", "Vanilla, Fabric, Quilt, Forge ve NeoForge destekliyorum. Bir instance'ı klonlayabilir ya da şablon yapıp yeni paketlere temel olarak kullanabilirsin.", "idle"),
-        s(2, 2, "Keşfet", "Modrinth'teki on binlerce içeriği sürüme, yükleyiciye ve kategoriye göre süzerim. Mod, modpack, shader ve resource pack tek tıkla kurulur.", "Bir modun ihtiyaç duyduğu kütüphaneleri (Fabric API, Architectury…) kendim bulup kurarım; zaten kuruluysa atlarım.", "search"),
-        s(4, 4, "Skinler", "Skin arşivin, 3D önizleme ve hesapların burada.", "Bilgisayarından .png yükleyebilir, bir oyuncunun skinini alabilir, favorilerini saklayıp tek tıkla hesabına uygulayabilirsin.", "think"),
-        s(5, 5, "Ekran görüntüleri", "Oyunda F2'ye bastığın an fotoğraf burada belirir. Kırp, filtre uygula, üzerine yaz.", "Düzenlemeler her zaman kopya olarak kaydedilir; orijinal dosyan hiç değişmez. Panoya kopyalayıp Discord'a yapıştırabilirsin.", "celebrate"),
-        s(7, 7, "Ayarlar", "Dil, görünüm, bellek, Java ve hesaplar burada. Sihirbazı ve bu turu da buradan yeniden açabilirsin.", "", "idle"),
-        s(0, -1, "Hızlı arama", "Ctrl+K ile komut paletini aç: paket, sayfa ve ayar ara, hemen git. Hepsi bu kadar; iyi oyunlar!", "", "wave"),
+        s(0, -1, "Hoş geldin!", "West Client'a hoş geldin. Sana birkaç dakikada her şeyi gezdireyim; istediğin an geçebilirsin.", ""),
+        s(0, 100, "Ana sayfa", "Son oynadığın paketler, dünyaların ve sunucuların burada. Oyna düğmesiyle tek tıkta oyuna girersin.", ""),
+        s(1, 1, "Kütüphane", "Tüm instance'ların burada. Her biri kendi modları, ayarları ve dünyalarıyla tamamen ayrı.", "Vanilla, Fabric, Quilt, Forge ve NeoForge destekliyorum. Bir instance'ı klonlayabilir ya da şablon yapıp yeni paketlere temel olarak kullanabilirsin."),
+        s(2, 2, "Keşfet", "Modrinth'teki on binlerce içeriği sürüme, yükleyiciye ve kategoriye göre süzerim. Mod, modpack, shader ve resource pack tek tıkla kurulur.", "Bir modun ihtiyaç duyduğu kütüphaneleri (Fabric API, Architectury…) kendim bulup kurarım; zaten kuruluysa atlarım."),
+        s(4, 4, "Skinler", "Skin arşivin ve hesapların burada.", "Bilgisayarından .png yükleyebilir, bir oyuncunun skinini alabilir, favorilerini saklayıp tek tıkla hesabına uygulayabilirsin."),
+        s(5, 5, "Ekran görüntüleri", "Oyunda F2'ye bastığın an fotoğraf burada belirir. Kopyala, paylaş ya da dışa aktar.", "Panoya kopyalayıp Discord'a yapıştırabilirsin."),
+        s(7, 7, "Ayarlar", "Dil, görünüm, bellek, Java ve hesaplar burada. Sihirbazı ve bu turu da buradan yeniden açabilirsin.", ""),
+        s(0, -1, "Hızlı arama", "Ctrl+K ile komut paletini aç: paket, sayfa ve ayar ara, hemen git. Hepsi bu kadar; iyi oyunlar!", ""),
     ]
     // tr-keys-end
 }
@@ -397,7 +392,6 @@ fn set_tour_step(app: &App, i: usize) {
     st.set_more(s.more.clone().into());
     st.set_show_more(false);
     st.set_last(i + 1 == list.len());
-    crate::ashi::set_mood(app, s.mood);
     st.set_open(true);
 }
 
@@ -405,7 +399,6 @@ fn end_tour(app: &App) {
     app.global::<TourState>().set_open(false);
     crate::prefs::set("tour.done", &true);
     app.set_page(0);
-    crate::ashi::set_mood(app, "happy");
     app.global::<crate::MainState>().invoke_refocus();
 }
 

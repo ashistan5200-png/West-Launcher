@@ -349,10 +349,6 @@ fn act(app: &App, kind: &str, path: &str) {
     let Some(svc) = svc() else { return };
     let Some(shot) = find(path) else { return };
     match kind {
-        "edit" => {
-            close_view(app);
-            crate::photo::open(app, path);
-        }
         "copy" => svc.gallery_copy(path.to_string()),
         "share" => {
             if app.global::<GalleryState>().get_sharing().is_empty() {

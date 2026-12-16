@@ -30,7 +30,6 @@ Her satırda: yaptığın şey → beklenen sonuç. Bozuk olanı sürümüyle bi
 - [ ] Microsoft girişi (cihaz kodu) → hesap eklenir, skin görünür.
 - [ ] Offline hesap → ad Ayarlar'dan değişince oyunda yansır.
 - [ ] Vanilla ve Fabric instance oluştur → oyun açılır, Companion jar'ı yüklü (oyun içi menü).
-- [ ] Oyun çökünce Ashi çözücü açılır; "Modu düzelt" ve "Geri al" çalışır.
 - [ ] Oyun çalışırken Durdur → oyun kapanır; sunucuya katıl oyunu kapatmaz.
 - [ ] Bildirimler: oyun açıldı, ekran görüntüsü alındı, güncelleme.
 
@@ -39,8 +38,7 @@ Her satırda: yaptığın şey → beklenen sonuç. Bozuk olanı sürümüyle bi
 - [ ] Kütüphane: sağ tık menüsü, klonla, yeniden adlandır, sil (çöp), geri al.
 - [ ] Ayrıntı: içerik güncelle, dünya yedekle/geri yükle, log canlı akışı, dosya düzenle.
 - [ ] Galeri: lightbox okları, kopyala, paylaş, dışa aktar, sil, çoklu seçim.
-- [ ] WestPhoto: katman, fırça, metin, kırp, kaydet (kopya), dışa aktar, panoya kopyala.
-- [ ] Skinler: 3B önizleme, düzenleyici, kaydet, oyuncudan al, uygula.
+- [ ] Skinler: yükle, oyuncudan al, favori, kol modeli, sil, uygula.
 - [ ] Ayarlar: her sekme; dil değişince tüm metinler anında değişir; kilit parolası koy/kaldır.
 - [ ] Komut paleti (Ctrl/Cmd+K) ve tanıtım turu.
 

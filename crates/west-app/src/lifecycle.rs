@@ -45,7 +45,7 @@ fn discord_key(index: i32) -> &'static str {
 /// Arayüz kurulduktan sonra bir kez çağrılır
 pub fn startup(svc: &Services, args: &LaunchArgs) {
     let state = svc.state;
-    // Paket klasörleri paketin adını taşısın; Ashi av sırasında kapandıysa kapattığı modları geri aç
+    // Paket klasörleri paketin adını taşısın; önceki sürümde bir mod avı yarıda kaldıysa kapatılan modları geri aç
     west_core::paths::migrate_layout(&state.paths);
     west_core::crash::bisect::restore_all(&state.paths.instances());
 

@@ -1,5 +1,5 @@
 //! Yalnızca Rust arayüzünün kullandığı küçük durum deposu: `<veri klasörü>/west-app.json` (atomik yazım).
-//! Kullanılan anahtarlar: home.layout, tour.done, palette.recent, ashi.perch, photo.firstRun, skinedit.firstRun
+//! Kullanılan anahtarlar: home.layout, tour.done, palette.recent
 
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{Map, Value};

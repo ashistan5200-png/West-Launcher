@@ -333,9 +333,6 @@ pub fn tabs() -> Vec<SegItem> {
 /// Satırların durumunu belirleyen her şey
 pub struct Ctx {
     pub s: Settings,
-    pub pet: bool,
-    pub sfx: bool,
-    pub pro: bool,
     pub offline: String,
     pub sky: String,
     pub cache: Cache,
@@ -421,8 +418,6 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
                 toggle("reduce_motion", &tr("Animasyonları azalt"), &tr("Geçişleri sadeleştirir; eski bilgisayarlarda daha akıcı."), s.theme.reduce_motion),
                 toggle("cursor_trail", &tr("İmleç parçacıkları"), &tr("Fare geçtiği yerde sönen küçük, parlak pikseller bırakır."), s.theme.cursor_trail),
                 choice("opacity", &tr("Yüzey opaklığı"), &tr("Kartların ve panellerin arkasının ne kadar dolu görüneceği."), &opacity_key(s.theme.opacity), &[("60", "%60".into()), ("75", "%75".into()), ("94", "%94".into()), ("100", "%100".into())]),
-                toggle("ashi_pet", &tr("Ashi köşede otursun"), &tr("Ashi sol altta oturur; fareyle tutup kartların ve düğmelerin üstüne bırakabilirsin. Etrafa bakar, elma yer, uzun süre dokunmazsan uyur (tıklayınca uyanır)."), c.pet),
-                // "Ashi sesleri" anahtarı yok: ses çıkışı için ek sistem kitaplığı gerekir, Rust sürümünde sesler yok
             ],
         )],
         "game" => {
@@ -614,15 +609,11 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
                     toggle("music_in_game", &tr("Oyun içinde de çal"), &tr("Dünyadayken Minecraft'ın kendi müziğinin yerine West müziği çalar. Ses düzeyi: Minecraft → Müzik."), s.music_in_game),
                 ],
             ),
-            (
-                tr("Galeri"),
-                vec![toggle("photo_pro", &tr("Photoshop modu (WestPhoto)"), &tr("Ekran görüntüsü düzenleyicisi katmanlar, maskeler, seçimler, fırçalar, eğriler, filtreler ve serbest dönüştürmeyle tam bir görüntü düzenleyici olarak açılır."), c.pro)],
-            ),
             (tr("Launcher sürümü"), vec![button("switch_classic", &tr("Klasik sürüme geç"), &tr("Eski (Tauri) West Client'ı açar. Paketlerin, hesapların ve ayarların aynı kalır."), &tr("Klasik sürüme geç"))]),
             (
                 tr("Yardım"),
                 vec![
-                    button("tour", &tr("Tanıtım turu"), &tr("Ashi uygulamayı baştan gezdirsin."), &tr("Turu başlat")),
+                    button("tour", &tr("Tanıtım turu"), &tr("Launcher'ı baştan gezdirir."), &tr("Turu başlat")),
                     button("wizard", &tr("Kurulum sihirbazı"), &tr("İlk açılıştaki hesap ve aktarım adımlarını yeniden gösterir."), &tr("Sihirbazı aç")),
                 ],
             ),
@@ -632,7 +623,7 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
 
 // ---------------------------------------------------------------- değişiklikleri uygulama
 
-/// Ayar anahtarına göre `Settings`'i değiştirir. Settings dışı anahtarlar (Ashi, WestPhoto, çevrimdışı ad…) çağıranda işlenir.
+/// Ayar anahtarına göre `Settings`'i değiştirir. Settings dışı anahtarlar (çevrimdışı ad…) çağıranda işlenir.
 pub fn apply(s: &mut Settings, key: &str, val: Option<&str>, delta: i32) {
     let flip = |b: &mut bool| *b = !*b;
     match key {
@@ -728,9 +719,8 @@ fn load_settings(svc: &Option<Services>) -> Settings {
     svc.as_ref().map(|h| h.settings()).unwrap_or_default()
 }
 
-fn ctx(app: &App, s: &Settings) -> Ctx {
-    let ashi = app.global::<crate::AshiState>();
-    Ctx { s: s.clone(), pet: ashi.get_pet_enabled(), sfx: ashi.get_sfx(), pro: crate::photo::pro_enabled(), offline: offline_name(), sky: sky_mode(), cache: cache() }
+fn ctx(s: &Settings) -> Ctx {
+    Ctx { s: s.clone(), offline: offline_name(), sky: sky_mode(), cache: cache() }
 }
 
 pub fn offline_name() -> String {
@@ -749,7 +739,7 @@ pub fn push(app: &App, s: &Settings) {
     st.set_tabs(ModelRc::new(VecModel::from(tabs())));
     let width = st.get_width().max(300.0);
     let mut y = 0.0;
-    let groups: Vec<SetGroup> = build(&tab, &ctx(app, s))
+    let groups: Vec<SetGroup> = build(&tab, &ctx(s))
         .into_iter()
         .map(|(title, rows)| {
             let g = to_group(&title, rows, width, y);
@@ -835,15 +825,6 @@ pub fn wire(app: &App, svc: Option<Services>) {
             let Some(a) = weak.upgrade() else { return };
             let mut s = load_settings(&svc);
             match key.as_str() {
-                "ashi_pet" => {
-                    let g = a.global::<crate::AshiState>();
-                    g.set_pet_enabled(!g.get_pet_enabled());
-                }
-                "ashi_sfx" => {
-                    let g = a.global::<crate::AshiState>();
-                    g.set_sfx(!g.get_sfx());
-                }
-                "photo_pro" => crate::photo::set_pro_enabled(!crate::photo::pro_enabled()),
                 "sky" => {
                     if let Some(v) = &val {
                         crate::prefs::set("ui.sky", v);
@@ -1287,7 +1268,7 @@ mod tests {
 
     #[test]
     fn every_tab_builds_without_empty_titles() {
-        let c = Ctx { s: Settings::default(), pet: true, sfx: true, pro: false, offline: "Player".into(), sky: "auto".into(), cache: Cache::default() };
+        let c = Ctx { s: Settings::default(), offline: "Player".into(), sky: "auto".into(), cache: Cache::default() };
         for t in tabs() {
             let groups = build(&t.key, &c);
             assert!(!groups.is_empty(), "{}", t.key);

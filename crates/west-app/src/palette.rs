@@ -1,10 +1,10 @@
 //! Komut paleti ve genel kısayollar (CommandPalette.tsx portu).
-//! Tuş yönlendirme sırası: palet açıksa palet → WestPhoto açıksa `photo::key` → ışık kutusu açıksa `gallery::key`
-//! → skin editörü açıksa `skinedit::key` → tur açıksa tur → genel kısayollar (Ctrl+K, Ctrl+N, Ctrl+, F5).
+//! Tuş yönlendirme sırası: palet açıksa palet → ışık kutusu açıksa `gallery::key`
+//! → tur açıksa tur → genel kısayollar (Ctrl+K, Ctrl+N, Ctrl+, F5).
 //! Arama: kendi puanlayıcımız (`fuzzy`): harf sadeleştirme, baştan > sözcük başı > içinde > harf sırası.
 
 use crate::i18n::{tr, trf};
-use crate::{App, ConfirmState, LightboxState, MainState, PalRow, PaletteState, PhotoState, Services, SettingsState, SkinEditState, TourState, WizardState};
+use crate::{App, ConfirmState, LightboxState, MainState, PalRow, PaletteState, Services, SettingsState, TourState, WizardState};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::cell::RefCell;
 
@@ -391,7 +391,7 @@ fn build_cmds(app: &App) -> Vec<Cmd> {
         ("update", "Güncellemeleri denetle", "refresh", Act::Update, "update surum aktualisieren"),
         ("data", "Veri klasörünü aç", "folder", Act::DataFolder, "klasor folder ordner"),
         ("classic", "Klasik sürüme geç", "external-link", Act::Classic, "eski tauri classic"),
-        ("tour", "Tanıtım turunu başlat", "sparkles", Act::Tour, "ashi gezdir tour rundgang"),
+        ("tour", "Tanıtım turunu başlat", "sparkles", Act::Tour, "gezdir tour rundgang"),
         ("wizard", "Kurulum sihirbazını aç", "wand", Act::Wizard, "setup sihirbaz assistent"),
     ];
     // tr-keys-end
@@ -642,14 +642,6 @@ pub fn wire(app: &App, svc: Option<Services>) {
         key(&a, text.as_str(), ctrl, shift)
     });
     let weak = app.as_weak();
-    st.on_key_up(move |text| {
-        if let Some(a) = weak.upgrade() {
-            if text.as_str() == " " && a.global::<PhotoState>().get_open() {
-                crate::photo::key_up(&a, text.as_str());
-            }
-        }
-    });
-    let weak = app.as_weak();
     st.on_query_changed(move || {
         if let Some(a) = weak.upgrade() {
             refresh(&a);
@@ -701,36 +693,11 @@ pub fn key(app: &App, text: &str, ctrl: bool, shift: bool) -> bool {
     if app.global::<PaletteState>().get_open() {
         return palette_key(app, text, ctrl, shift);
     }
-    if app.global::<PhotoState>().get_open() {
-        return crate::photo::key(app, text, ctrl, shift);
-    }
     if app.global::<LightboxState>().get_open() {
         return crate::gallery::key(app, text, ctrl, shift);
     }
-    if app.global::<SkinEditState>().get_open() {
-        return crate::skinedit::key(app, text, ctrl, shift);
-    }
     if app.global::<TourState>().get_open() {
         return crate::onboarding::tour_key(app, text);
-    }
-    if app.global::<crate::SolverState>().get_open() {
-        // çözücü penceresi: Esc kapatır (meşgulken kapanmaz)
-        let sv = app.global::<crate::SolverState>();
-        if text == "\u{1b}" && !sv.get_busy() && !sv.get_conf_busy() {
-            sv.invoke_act("close".into());
-        }
-        return text == "\u{1b}";
-    }
-    if app.global::<crate::AshiState>().get_guide_open() {
-        // Ashi rehberi: Esc geç, sağ/Enter ileri, sol geri
-        let st = app.global::<crate::AshiState>();
-        match text {
-            "\u{1b}" => st.invoke_guide_act("close".into()),
-            "\u{f703}" | "\n" | "\r" => st.invoke_guide_act("next".into()),
-            "\u{f702}" => st.invoke_guide_act("back".into()),
-            _ => return false,
-        }
-        return true;
     }
     if app.global::<WizardState>().get_open() {
         return false;

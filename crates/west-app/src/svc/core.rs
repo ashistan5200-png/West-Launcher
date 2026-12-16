@@ -23,10 +23,6 @@ impl Services {
     /// Paketi (isteğe bağlı sunucuya katılarak) başlatır. Zaten çalışıyorsa ya da başlatılıyorsa dokunmaz, bildirim gösterir.
     pub fn launch(&self, id: String, join: Option<String>) {
         let (state, app, ui) = (self.state, self.app.clone(), self.ui.clone());
-        if crate::ashi::hunt::hunting(&id) {
-            let _ = ui.upgrade_in_event_loop(|a| crate::ui_util::toast(&a, "info", &tr("Ashi suçlu avında; bitince oynayabilirsin")));
-            return;
-        }
         if crate::host::is_running(&id) || !crate::host::begin_launch(&id) {
             let _ = ui.upgrade_in_event_loop(|a| crate::ui_util::toast(&a, "info", &tr("Oyun zaten çalışıyor")));
             return;

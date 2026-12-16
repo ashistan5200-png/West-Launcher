@@ -22,10 +22,6 @@ import { DetailState } from "pages/detail/state.slint";
 import { ModalHost } from "pages/modals.slint";
 import { InviteState, InviteOverlay } from "overlays/invite.slint";
 import { UpdateState, UpdateOverlay } from "overlays/update.slint";
-import { Viewer3DState, Viewer3D } from "widgets/viewer3d.slint";
-import { SkinEditState, SkinEditorOverlay } from "overlays/skin_editor.slint";
-import { AshiState, SolverState, HintEdge, AshiLayer, AshiSolverOverlay } from "overlays/ashi.slint";
-import { PhotoState, PhotoOverlay, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow } from "overlays/photo.slint";
 import { LightboxState, LightboxOverlay } from "overlays/lightbox.slint";
 import { InstDlgState, InstanceDialogs } from "overlays/instance_dialogs.slint";
 import { ProjectState, ProjectOverlay } from "overlays/project.slint";
@@ -38,8 +34,8 @@ import { ToastState, ToastLayer } from "overlays/toast.slint";
 import { TrailState, TrailLayer, TrailDot } from "overlays/trail.slint";
 import { LockState, LockOverlay } from "overlays/lock.slint";
 export { TrailDot, TexTile, SoundItem }
-export { WizRow, PalRow, PalSeg, HomeCardSlot, HomeChip, RowExtra, PhotoToolRow, PhotoLayerRow, PhotoParam, PhotoOpRow, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem, ModeRow, CloudRow }
-export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, Viewer3DState, SkinEditState, AshiState, SolverState, HintEdge, PhotoState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState, LockState, TrailState, NewsAssetsState }
+export { WizRow, PalRow, PalSeg, HomeCardSlot, HomeChip, RowExtra, InstanceItem, ChipItem, ServerItem, NewsItem, ModItem, SkinItem, ShotItem, ShotGroup, SetRow, SetGroup, HitItem, CatItem, CatGroup, DescPara, VerRow, PickRow, HomeRow, DetailRow, AccountItem, ListRow, SegItem, Toast, ContentRow, WorldRow, BackupRow, LogRow, LogLine, FileRow, PickItem, ModeRow, CloudRow }
+export { Ufuk, SettingsState, HomeState, DetailState, InviteState, UpdateState, LightboxState, GalleryState, InstDlgState, BrowseState, ProjectState, PickerState, WizardState, TourState, PaletteState, ConfirmState, ToastState, LockState, TrailState, NewsAssetsState }
 
 // Pencere ve gezinme durumu. Gezinme geometrisi sabittir (tur ve ipuçları için): kenar çubuğu 14px dış boşluk + 16px iç boşluk,
 // logo satırı 30px + 14px boşluk, öğeler 38px yüksekliğinde ve 6px aralıklı. Ayarlar altta olduğundan pencere yüksekliğine bağlıdır.
@@ -171,6 +167,7 @@ export component App inherits Window {
     callback skin-changed();
     callback skin-upload();
     callback skin-apply();
+    callback skin-import-player(string);
     in-out property <string> skin-apply-msg;
     callback skin-select(string);
     callback skin-toggle-fav();
@@ -190,18 +187,13 @@ export component App inherits Window {
     callback check-update();
     public function refocus() { fs.focus(); }
     init => { fs.focus(); MainState.page = root.page; MainState.window-height = root.height; }
-    changed page => { MainState.page = root.page; AshiState.bump(); fs.focus(); }
+    changed page => { MainState.page = root.page; fs.focus(); }
     changed height => { MainState.window-height = root.height; }
 
     fs := FocusScope {
         x: 0; y: 0; width: parent.width; height: parent.height;
         key-pressed(e) => {
-            AshiState.bump();
             if PaletteState.key(e.text, e.modifiers.control || e.modifiers.meta, e.modifiers.shift) { return accept; }
-            return reject;
-        }
-        key-released(e) => {
-            PaletteState.key-up(e.text);
             return reject;
         }
         Sky { width: 100%; height: 100%; }
@@ -269,7 +261,7 @@ export component App inherits Window {
                         name: root.skin-name; slim: root.skin-slim; fav: root.skin-fav;
                         selected <=> root.skin-selected; query <=> root.skin-query; filter <=> root.skin-filter; back <=> root.skin-back;
                         changed => { root.skin-changed(); } select(id) => { root.skin-select(id); }
-                        toggle-fav => { root.skin-toggle-fav(); } upload => { root.skin-upload(); } apply => { root.skin-apply(); } account: root.acc-active; apply-msg: root.skin-apply-msg; set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); }
+                        toggle-fav => { root.skin-toggle-fav(); } upload => { root.skin-upload(); } apply => { root.skin-apply(); } account: root.acc-active; apply-msg: root.skin-apply-msg; set-slim(v) => { root.skin-set-slim(v); } delete => { root.skin-delete(); } import-player(n) => { root.skin-import-player(n); }
                     } }
                     if root.page == 5 : GalleryPage {
                         groups: root.gal-groups; total: root.gal-total; all: root.gal-all;
@@ -311,14 +303,10 @@ export component App inherits Window {
         InviteOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         UpdateOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         LightboxOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
-        SkinEditorOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
-        PhotoOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
-        AshiSolverOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         WizardOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         TourOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         PaletteOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         ConfirmOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
-        AshiLayer { x: 0; y: 0; width: parent.width; height: parent.height; visible: !(PhotoState.open || SkinEditState.open || LightboxState.open || ProjectState.open || PickerState.open || PaletteState.open || SolverState.open); }
         LockOverlay { x: 0; y: 0; width: parent.width; height: parent.height; }
         ToastLayer { x: 0; y: 0; width: parent.width; height: parent.height; }
         TrailLayer { x: 0; y: 0; width: parent.width; height: parent.height; }

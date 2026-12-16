@@ -108,7 +108,7 @@ export component WizardOverlay inherits Rectangle {
                 Text { x: 0; y: 0; width: parent.width; height: 32px; text: @tr("West Client'a hoş geldin"); color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
                 Text {
                     x: 0; y: 44px; width: parent.width; height: 100px;
-                    text: @tr("Ben Ashi. Seni birkaç adımda hazır edeyim: hesabını bağlayalım, eski paketlerini taşıyalım, sonra oyuna.");
+                    text: @tr("Seni birkaç adımda hazır edelim: hesabını bağlayalım, eski paketlerini taşıyalım, sonra oyuna.");
                     color: Ufuk.muted; font-size: 14px; wrap: word-wrap; overflow: elide;
                 }
                 Text { x: 0; y: 160px; width: parent.width; height: 18px; text: @tr("Dil"); color: Ufuk.faint; font-size: 12px; font-weight: 700; }
@@ -213,10 +213,10 @@ export component WizardOverlay inherits Rectangle {
                 Text { x: 0; y: 0; width: parent.width; height: 32px; text: @tr("Hazırsın!"); color: Ufuk.text; font-family: Ufuk.display; font-size: 24px; font-weight: 800; overflow: elide; }
                 Text {
                     x: 0; y: 44px; width: parent.width; height: 100px;
-                    text: @tr("Mod aramak, skin değiştirmek ya da çöken bir paketin suçlusunu bulmak için sol menüdeki simgeleri kullan. Takılırsan bana sor.");
+                    text: @tr("Mod aramak ya da skin değiştirmek için sol menüdeki simgeleri kullan.");
                     color: Ufuk.muted; font-size: 14px; wrap: word-wrap; overflow: elide;
                 }
-                Check { x: 0; y: 160px; width: parent.width; on: WizardState.tour; text: @tr("Ashi bana launcher'ı kısaca gezdirsin"); toggled => { WizardState.tour = !WizardState.tour; } }
+                Check { x: 0; y: 160px; width: parent.width; on: WizardState.tour; text: @tr("Launcher'ı kısaca gezelim"); toggled => { WizardState.tour = !WizardState.tour; } }
             }
 
             // alt satır

@@ -32,16 +32,15 @@ export component ActBtn inherits Rectangle {
     ta := TouchArea { mouse-cursor: pointer; clicked => { if !root.busy { root.clicked(); } } }
 }
 
-// Düzenle, kopyala, bağlantıyla paylaş, dışa aktar, sil
+// Kopyala, bağlantıyla paylaş, dışa aktar, sil
 export component ShotActions inherits Rectangle {
     in property <bool> sharing: false;
-    out property <bool> over: a1.over || a2.over || a3.over || a4.over || a5.over;
+    out property <bool> over: a2.over || a3.over || a4.over || a5.over;
     callback act(string);
-    width: 156px; height: 36px; border-radius: 18px;
+    width: 126px; height: 36px; border-radius: 18px;
     background: #08081acc; border-width: 1px; border-color: Ufuk.line;
     HorizontalLayout {
         padding: 4px; spacing: 2px; alignment: center;
-        a1 := ActBtn { icon: "edit"; clicked => { root.act("edit"); } }
         a2 := ActBtn { icon: "copy"; clicked => { root.act("copy"); } }
         a3 := ActBtn { icon: "link"; busy: root.sharing; clicked => { root.act("share"); } }
         a4 := ActBtn { icon: "download"; clicked => { root.act("export"); } }
@@ -87,7 +86,7 @@ export component LightboxOverlay inherits Rectangle {
                 x: 22px; y: 34px; width: parent.width - 22px - 226px - 22px;
                 text: LightboxState.meta; color: Ufuk.faint; font-size: 12px; overflow: elide;
             }
-            ShotActions { x: parent.width - 22px - 226px; y: 14px; sharing: LightboxState.sharing; act(k) => { LightboxState.act(k); } }
+            ShotActions { x: parent.width - 22px - 226px + 30px; y: 14px; sharing: LightboxState.sharing; act(k) => { LightboxState.act(k); } }
             ActBtn { x: parent.width - 22px - 226px + 164px; y: 18px; icon: "folder"; clicked => { LightboxState.act("reveal"); } }
             ActBtn { x: parent.width - 22px - 226px + 198px; y: 18px; icon: "x"; clicked => { LightboxState.close(); } }
         }

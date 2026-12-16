@@ -176,7 +176,7 @@ pub fn demo(app: &App) {
     });
 }
 
-const DEMO_NOTES: &str = "# Yenilikler\n\nWest Client artık tamamen yeni, daha hızlı açılan bir uygulama.\n\n- Skin düzenleyici ve 3B önizleme\n- Ashi yardımcısı ve çökme çözücü\n- WestPhoto ile ekran görüntüsü düzenleme\n- Davet bağlantıları ve tek pencere\n\n## Düzeltmeler\n\n- Uzun açıklamalar artık taşmıyor\n- Küçük kararlılık iyileştirmeleri";
+const DEMO_NOTES: &str = "# Yenilikler\n\nWest Client artık tamamen yeni, daha hızlı açılan bir uygulama.\n\n- Hızlı açılış ve sade arayüz\n- Skin arşivi ve ekran görüntüleri\n- Davet bağlantıları ve tek pencere\n\n## Düzeltmeler\n\n- Uzun açıklamalar artık taşmıyor\n- Küçük kararlılık iyileştirmeleri";
 
 /// `WEST_OVERLAY=update`: `WEST_T=0` yeni sürüm, `1` indiriliyor (%40), `2` indirildi, `3` güncelsin
 pub fn shot(app: &App, overlay: &str) {
@@ -318,9 +318,9 @@ mod tests {
 
     #[test]
     fn plain_commit_message_keeps_lines() {
-        let b = blocks("Skin düzenleyici geldi\nAshi yenilendi");
+        let b = blocks("Hızlı açılış geldi\nArayüz yenilendi");
         assert_eq!(b.len(), 1);
-        assert_eq!(b[0].1, "Skin düzenleyici geldi\nAshi yenilendi");
+        assert_eq!(b[0].1, "Hızlı açılış geldi\nArayüz yenilendi");
     }
 
     #[test]

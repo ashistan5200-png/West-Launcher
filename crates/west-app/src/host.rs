@@ -42,7 +42,6 @@ impl Host for SlintHost {
                     app.set_status("".into());
                     crate::reload(app);
                     crate::home::load(app.as_weak());
-                    crate::ashi::on_game_exit(app, payload.clone());
                     crate::detail::on_game_exit(app, payload);
                 });
             }
@@ -66,7 +65,6 @@ impl Host for SlintHost {
                 let ev = event.to_string();
                 dispatch(&self.ui, move |app| crate::deeplink::on_event(app, &ev, payload));
             }
-            "ashi" => dispatch(&self.ui, move |app| crate::ashi::on_event(app, payload)),
             "screenshot-thumb" | "screenshot-taken" => {
                 let ev = event.to_string();
                 dispatch(&self.ui, move |app| crate::gallery::on_event(app, &ev, payload));
@@ -132,7 +130,7 @@ fn stage_label(stage: &str) -> String {
     }
 }
 
-/// Çekirdeğin çalışan oyun kaydı (tek doğruluk kaynağı: Ashi avları ve canlı yeniden başlatmalar da burada görünür)
+/// Çekirdeğin çalışan oyun kaydı (tek doğruluk kaynağı: canlı yeniden başlatmalar da burada görünür)
 static STATE: std::sync::OnceLock<&'static AppState> = std::sync::OnceLock::new();
 
 pub fn set_state(s: &'static AppState) {
