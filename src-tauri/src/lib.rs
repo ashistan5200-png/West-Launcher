@@ -216,6 +216,8 @@ pub fn run() {
             commands::content::update_content,
             commands::content::add_content_files,
             commands::content::set_content_version,
+            commands::content::set_content_lock,
+            commands::settings::rust_available,
             commands::content::port_plan,
             commands::content::port_instance,
             commands::content::list_worlds,

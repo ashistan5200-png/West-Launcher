@@ -19,6 +19,10 @@ export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   /** Rust sürümünü aç ve bu launcher'ı kapat */
   switchLauncher: () => invoke<void>("switch_launcher"),
+  /** Rust sürümü bu kurulumun yanında var mı */
+  rustAvailable: () => invoke<boolean>("rust_available"),
+  /** Mod sürümünü kilitler ya da kilidi açar (kilitliyken güncelleme önerilmez) */
+  setContentLock: (instanceId: string, ids: string[], locked: boolean) => invoke<void>("set_content_lock", { instanceId, ids, locked }),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   getHardware: () => invoke<Hardware>("get_hardware"),
   getDataDir: () => invoke<string>("get_data_dir"),

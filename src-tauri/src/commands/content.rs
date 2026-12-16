@@ -225,6 +225,13 @@ pub async fn set_content_version(state: State<'_, AppState>, instance_id: String
     manage::set_version(&state.http, &state.paths.instance_dir(&instance_id), &state.paths.instance_game_dir(&instance_id), &backups_root(&state, &instance_id), &id, &version_id).await
 }
 
+/// Mod sürümünü olduğu gibi kilitler (güncelleme önerilmez) ya da kilidi açar.
+#[tauri::command]
+pub async fn set_content_lock(state: State<'_, AppState>, instance_id: String, ids: Vec<String>, locked: bool) -> Result<()> {
+    let (a, b) = (state.paths.instance_dir(&instance_id), state.paths.instance_game_dir(&instance_id));
+    blocking(move || manage::set_locks(&a, &b, &ids, locked)).await
+}
+
 #[tauri::command]
 pub fn add_content_files(state: State<'_, AppState>, instance_id: String, paths: Vec<String>) -> Result<Vec<String>> {
     not_running(&state, &instance_id)?;

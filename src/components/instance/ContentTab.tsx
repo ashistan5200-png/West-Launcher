@@ -5,7 +5,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { open as openUrl } from "@tauri-apps/plugin-shell";
 import {
   ArrowDownAZ, ArrowUpCircle, Box, Check, ChevronDown, Compass, Download, ExternalLink, Filter, FolderOpen, History, FolderUp, Loader2,
-  MoreVertical, Paintbrush, Plus, RefreshCw, Search, Sparkles, Trash2, X, SlidersHorizontal, Eye, Columns2,
+  Lock, LockOpen, MoreVertical, Paintbrush, Plus, RefreshCw, Search, Sparkles, Trash2, X, SlidersHorizontal, Eye, Columns2,
 } from "lucide-react";
 import clsx from "clsx";
 import { ContentIcon } from "@/components/ContentIcon";
@@ -134,6 +134,18 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
       await api.deleteContent(instanceId, ids);
       setItems((l) => l?.filter((i) => !ids.includes(i.id)) ?? null);
       setSelected(new Set());
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const lockVersion = async (list: ContentFile[], on: boolean) => {
+    const ids = list.filter((i) => i.projectId).map((i) => i.id);
+    if (!ids.length) return;
+    try {
+      await api.setContentLock(instanceId, ids, on);
+      setItems(await api.listContent(instanceId));
+      setNotice({ ok: true, text: on ? tx("Sürüm kilitlendi: {0}. Bu içerik için güncelleme önerilmeyecek.", list.length === 1 ? list[0].title : list.length) : tx("Kilit açıldı: {0}.", list.length === 1 ? list[0].title : list.length) });
     } catch (e) {
       fail(e);
     }
@@ -324,12 +336,17 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
                     )}
                     <span className="truncate">{c.version ?? fmtSize(c.size)}</span>
                     {c.update && <span className="upd-pill">→ {c.update.versionNumber}</span>}
+                    {c.locked && <span className="chip"><Lock size={11} /> {tx("Sürüm kilitli")}</span>}
                   </div>
                 </div>
                 <div className="crow-actions">
                   {c.update ? (
                     <button className="icon-btn accent" disabled={locked || working} title={tx("Güncelle: {0}", c.update.versionNumber)} onClick={() => void update([c])}>
                       {working ? <Loader2 size={18} className="spin" /> : <ArrowUpCircle size={19} />}
+                    </button>
+                  ) : c.projectId && c.kind === "mod" && !c.managed ? (
+                    <button className={clsx("icon-btn", c.locked && "accent")} title={c.locked ? tx("Kilidi aç: güncellemeler yeniden önerilsin") : tx("Bu sürümde kilitle")} aria-pressed={!!c.locked} onClick={() => void lockVersion([c], !c.locked)}>
+                      {c.locked ? <Lock size={17} /> : <LockOpen size={17} />}
                     </button>
                   ) : <span className="icon-btn ghost-slot" />}
                   {c.projectId && c.source === "modrinth" ? (
@@ -342,6 +359,7 @@ export function ContentTab({ instanceId, locked }: { instanceId: string; locked:
                     items={[
                       ...(c.url ? [{ label: tx("Modrinth sayfasını aç"), icon: <ExternalLink size={14} />, onClick: () => void openUrl(c.url!) }] : []),
                       ...(c.projectId && c.source === "modrinth" ? [{ label: tx("Sürümü değiştir"), icon: <History size={14} />, disabled: locked, onClick: () => setPicking(c) }] : []),
+                      ...(c.projectId && c.kind === "mod" && !c.managed ? [{ label: c.locked ? tx("Sürüm kilidini aç") : tx("Bu sürümde kilitle"), icon: c.locked ? <LockOpen size={14} /> : <Lock size={14} />, onClick: () => void lockVersion([c], !c.locked) }] : []),
                       ...(previewable(c) ? [{ label: tx("Önizle"), icon: <Eye size={14} />, onClick: () => setPreviewing([c]) }] : []),
                       ...(configOf(c) ? [{ label: tx("Ayarlarını düzenle"), icon: <SlidersHorizontal size={14} />, onClick: () => void openConfig(configOf(c)!) }] : []),
                       { label: tx("Klasörde göster"), icon: <FolderOpen size={14} />, onClick: () => void reveal(c) },

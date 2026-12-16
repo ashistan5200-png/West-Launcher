@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { tx } from "@/lib/i18n";
 
 /** Açık pencerelerin sırası: Esc yalnızca en üstteki pencereyi kapatır */
@@ -68,7 +69,8 @@ export function Modal({ open, title, onClose, children, footer, width = 460 }: P
     };
   }, [open]);
 
-  return (
+  // Sayfa geçişlerindeki dönüşümlü üst öğeler `fixed` konumu kendi kutularına bağlar; arka plan sayfanın yarısını kaplardı. Gövdeye taşı.
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
@@ -96,6 +98,7 @@ export function Modal({ open, title, onClose, children, footer, width = 460 }: P
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

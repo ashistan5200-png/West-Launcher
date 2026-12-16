@@ -2387,5 +2387,15 @@
  "Rust'la baştan yazılan yeni West Client (beta). Paketlerin, hesapların ve ayarların aynı kalır; istediğin zaman buraya dönebilirsin.": "The new West Client, rewritten in Rust (beta). Your instances, accounts and settings stay the same; you can come back any time.",
  "Rust sürümüne geç": "Switch to Rust version",
  "Geç": "Switch",
- "Rust sürümü bu uygulamanın yanında kurulu değil.": "The Rust version is not installed next to this app."
+ "Rust sürümü bu uygulamanın yanında kurulu değil.": "The Rust version is not installed next to this app.",
+ "Mn": "M",
+ "bin": "K",
+ "Sürüm kilitlendi: {0}. Bu içerik için güncelleme önerilmeyecek.": "Version locked: {0}. No updates will be suggested for it.",
+ "Kilit açıldı: {0}.": "Unlocked: {0}.",
+ "Sürüm kilitli": "Version locked",
+ "Kilidi aç: güncellemeler yeniden önerilsin": "Unlock: suggest updates again",
+ "Bu sürümde kilitle": "Lock at this version",
+ "Sürüm kilidini aç": "Unlock version",
+ "Seçtiğim sürümde kilitle (güncelleme önerilmesin)": "Lock at the version I pick (no update suggestions)",
+ "{0} → {1}. Eski dosya yedeklendi; sürüm kilitli.": "{0} → {1}. Old file backed up; version locked."
 }

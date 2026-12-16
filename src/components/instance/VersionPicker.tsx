@@ -22,10 +22,11 @@ export function VersionPicker({ instance, item, onClose, onChanged }: {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [lock, setLock] = useState(false);
 
   useEffect(() => {
     if (!item?.projectId) return;
-    setVersions(null); setError(null); setAll(false); setOpen(null);
+    setVersions(null); setError(null); setAll(false); setOpen(null); setLock(!!item.locked);
     api.contentVersions(item.projectId).then(setVersions).catch((e) => setError(errorText(e)));
   }, [item?.projectId]);
 
@@ -44,7 +45,9 @@ export function VersionPicker({ instance, item, onClose, onChanged }: {
     setBusy(v.id); setError(null);
     try {
       await api.setContentVersion(instance.id, item.id, v.id);
-      onChanged(tx("{0} → {1}. Eski dosya yedeklendi.", item.title, v.version_number));
+      // Kilit proje kimliğine bağlı: sürüm değişince de geçerli kalır
+      if (item.kind === "mod" && !!item.locked !== lock) await api.setContentLock(instance.id, [item.id], lock).catch(() => {});
+      onChanged(lock && item.kind === "mod" ? tx("{0} → {1}. Eski dosya yedeklendi; sürüm kilitli.", item.title, v.version_number) : tx("{0} → {1}. Eski dosya yedeklendi.", item.title, v.version_number));
       onClose();
     } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
   };
@@ -94,6 +97,9 @@ export function VersionPicker({ instance, item, onClose, onChanged }: {
             );
           })}
         </div>
+      )}
+      {item?.kind === "mod" && (
+        <label className="check small"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} /> {tx("Seçtiğim sürümde kilitle (güncelleme önerilmesin)")}</label>
       )}
       <p className="muted tiny"><History size={12} /> {tx("Değiştirmeden önce eski dosya instance'ın yedek klasörüne kopyalanır. Bağımlılıklar değişmez.")}</p>
     </Modal>

@@ -8,7 +8,7 @@ use crate::error::{AppError, Result};
 use crate::util::{sha1_file, write_json_atomic};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -89,6 +89,26 @@ pub struct ContentFile {
     pub dependency_of: Option<String>,
     /// West Companion gibi launcher'ın kendisinin yönettiği dosyalar
     pub managed: bool,
+    /// Kullanıcı bu sürümde kilitledi: güncelleme önerilmez, "Hepsini güncelle" dokunmaz
+    #[serde(default)]
+    pub locked: bool,
+}
+
+fn locks_path(instance_dir: &Path) -> PathBuf {
+    instance_dir.join("content-locks.json")
+}
+/// Sürümü kilitlenen projeler (proje kimliği)
+fn load_locks(instance_dir: &Path) -> HashSet<String> {
+    std::fs::read(locks_path(instance_dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+/// Seçili içerikleri kilitler ya da kilidini açar; kilit proje kimliğine bağlıdır, sürüm değişse de korunur.
+pub fn set_locks(instance_dir: &Path, game_dir: &Path, ids: &[String], locked: bool) -> Result<()> {
+    let mut locks = load_locks(instance_dir);
+    for c in list(instance_dir, game_dir).iter().filter(|c| ids.contains(&c.id)) {
+        let Some(p) = &c.project_id else { continue };
+        if locked { locks.insert(p.clone()); } else { locks.remove(p); }
+    }
+    write_json_atomic(&locks_path(instance_dir), &locks)
 }
 
 fn data_url(bytes: &[u8]) -> String {
@@ -181,6 +201,7 @@ fn mtime(meta: &std::fs::Metadata) -> i64 {
 pub fn list(instance_dir: &Path, game_dir: &Path) -> Vec<ContentFile> {
     let mut cache = load_cache(instance_dir);
     let index = load_index(instance_dir);
+    let locks = load_locks(instance_dir);
     let mut out = Vec::new();
     let mut dirty = false;
     for (folder, kind) in FOLDERS {
@@ -218,6 +239,8 @@ pub fn list(instance_dir: &Path, game_dir: &Path) -> Vec<ContentFile> {
             }
             let m = &cache.by_sha1[&sha1];
             let idx = index.iter().find(|i| i.file == base);
+            let project_id = m.project_id.clone().or_else(|| idx.map(|i| i.project_id.clone()));
+            let locked = project_id.as_ref().is_some_and(|p| locks.contains(p));
             out.push(ContentFile {
                 id,
                 file,
@@ -230,12 +253,13 @@ pub fn list(instance_dir: &Path, game_dir: &Path) -> Vec<ContentFile> {
                 author: m.author.clone(),
                 author_avatar: m.author_avatar.clone(),
                 icon: m.icon.clone(),
-                project_id: m.project_id.clone().or_else(|| idx.map(|i| i.project_id.clone())),
+                project_id,
                 source: if m.project_id.is_some() { Some(Source::Modrinth) } else { idx.map(|i| i.source) },
                 url: m.url.clone(),
-                update: cache.updates.get(&sha1).cloned(),
+                update: if locked { None } else { cache.updates.get(&sha1).cloned() },
                 dependency_of: idx.and_then(|i| i.dependency_of.clone()),
                 managed: base.starts_with(crate::companion::JAR_PREFIX),
+                locked,
             });
         }
     }

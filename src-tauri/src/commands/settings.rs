@@ -126,6 +126,13 @@ pub fn reset_settings(state: State<'_, AppState>) -> Result<Settings> {
     Ok(s)
 }
 
+/// Rust sürümü bu uygulamanın yanında kurulu mu (geçiş düğmesi yalnızca o zaman görünür)
+#[tauri::command]
+pub fn rust_available() -> bool {
+    let name = if cfg!(windows) { "west-client.exe" } else { "west-client" };
+    std::env::current_exe().map(|me| me.with_file_name(name).exists()).unwrap_or(false)
+}
+
 /// Yan yana kurulu Rust sürümünü açar ve bu launcher'ı kapatır (veriler ortak, kayıp olmaz)
 #[tauri::command]
 pub fn switch_launcher(app: tauri::AppHandle) -> Result<()> {

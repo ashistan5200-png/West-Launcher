@@ -2392,5 +2392,15 @@
  "Rust'la baştan yazılan yeni West Client (beta). Paketlerin, hesapların ve ayarların aynı kalır; istediğin zaman buraya dönebilirsin.": "Der neue West Client, komplett in Rust neu geschrieben (Beta). Pakete, Konten und Einstellungen bleiben gleich; du kannst jederzeit zurückwechseln.",
  "Rust sürümüne geç": "Zur Rust-Version wechseln",
  "Geç": "Wechseln",
- "Rust sürümü bu uygulamanın yanında kurulu değil.": "Die Rust-Version ist nicht neben dieser App installiert."
+ "Rust sürümü bu uygulamanın yanında kurulu değil.": "Die Rust-Version ist nicht neben dieser App installiert.",
+ "Mn": "Mio.",
+ "bin": "Tsd.",
+ "Sürüm kilitlendi: {0}. Bu içerik için güncelleme önerilmeyecek.": "Version gesperrt: {0}. Dafür werden keine Updates vorgeschlagen.",
+ "Kilit açıldı: {0}.": "Entsperrt: {0}.",
+ "Sürüm kilitli": "Version gesperrt",
+ "Kilidi aç: güncellemeler yeniden önerilsin": "Entsperren: Updates wieder vorschlagen",
+ "Bu sürümde kilitle": "Bei dieser Version sperren",
+ "Sürüm kilidini aç": "Versionssperre aufheben",
+ "Seçtiğim sürümde kilitle (güncelleme önerilmesin)": "Bei der gewählten Version sperren (keine Update-Vorschläge)",
+ "{0} → {1}. Eski dosya yedeklendi; sürüm kilitli.": "{0} → {1}. Alte Datei gesichert; Version gesperrt."
 }

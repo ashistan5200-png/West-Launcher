@@ -466,6 +466,8 @@ export interface ContentFile {
   update: ContentUpdate | null;
   dependencyOf: string | null;
   managed: boolean;
+  /** Kullanıcı sürümü kilitledi: güncelleme önerilmez */
+  locked?: boolean;
 }
 export interface UpdateReport { updated: string[]; failed: string[]; backupDir: string | null }
 export interface World { folder: string; size: number; lastPlayed: number | null; icon: string | null }

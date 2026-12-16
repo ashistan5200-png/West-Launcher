@@ -60,8 +60,11 @@ export const STAGE_LABEL: Record<string, string> = {
   done: tx("Hazır"),
 };
 
-export const formatCount = (n: number) =>
-  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(".0", "")} M` : n >= 1_000 ? `${(n / 1_000).toFixed(1).replace(".0", "")} ${tx("B")}` : String(n);
+/** İndirme sayısı: "8,5 bin", "1,2 Mn" — "B" bayt gibi okunuyordu */
+export const formatCount = (n: number) => {
+  const short = (v: number, unit: string) => `${v.toFixed(1).replace(/\.0$/, "").replace(".", getLang() === "en" ? "." : ",")} ${unit}`;
+  return n >= 1_000_000 ? short(n / 1_000_000, tx("Mn")) : n >= 1_000 ? short(n / 1_000, tx("bin")) : String(n);
+};
 
 /** Tarih biçimi: gün ("12 Aralık"), saat ("14:05") ya da ikisi; geçersizse boş metin */
 export const formatDate = (v: string | number | Date | null | undefined, kind: "day" | "time" | "datetime" = "datetime") => {
