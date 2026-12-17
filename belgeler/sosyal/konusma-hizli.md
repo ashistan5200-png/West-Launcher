@@ -1,47 +1,67 @@
-# Hızlı konuşma metinleri (ilk 5 video)
+# Akıcı konuşma metinleri (video 1–6)
 
-Hedef: 18–22 sn, saniyede ~3 kelime, ilk 2 sn kanca, cümleler kısa. Eski uzun metinlerin yerine geçer (senaryolar-1-5.md'deki konuşma sütunu). Teleprompter sayfası aynı metinleri kullanır.
-Sadece Windows ve Linux (macOS desteği kaldırıldı).
+Yöntem: popüler launcher videolarını inceledim (aşağıda). Kural: ilk 3 sn kanca (sorun ya da iddia), her 2–3 sn'de yeni cümle ve yeni görüntü, dolgu yok, kısa vuruşlar.
+Sadece Windows ve Linux.
 
 ## 1 · West Client 1.0 çıktı (18 sn)
 | Süre | Konuşma | Ekranda |
 |---|---|---|
-| 0–2.5 sn | Beta bitti. West Client 1.0 çıktı! | Başlık |
-| 2.5–6.5 sn | Hızlı, sade, tamamen Türkçe Minecraft launcher'ı. | Ana sayfa kartı |
-| 6.5–12 sn | Modları tek tıkla ekle, paketlerini tek yerden yönet. | Kütüphane + Keşfet |
-| 12–16 sn | Windows ve Linux için ücretsiz. | İşletim sistemleri |
-| 16–18 sn | Link biyografide! | westclient.app |
+| 0–3 sn | Modlu Minecraft hâlâ eziyet mi? Artık değil. | Kanca: büyük yazı |
+| 3–5.5 sn | West Client 1.0 çıktı! | Logo patlaması |
+| 5.5–8 sn | Tamamen Türkçe. | Ana sayfa |
+| 8–10.5 sn | Modları tek tıkla ekle. | Keşfet, Ekle dalgası |
+| 10.5–13 sn | Çöken modu kendisi bulsun. | Hata Bulucu |
+| 13–15.5 sn | Reklamsız. Ücretsiz. Açık kaynak. | Üç etiket sırayla |
+| 15.5–18 sn | Link biyografide. | westclient.app |
 
-## 2 · Nasıl kullanılır (22 sn)
+## 2 · 20 saniyede kurulum (20 sn)
 | Süre | Konuşma | Ekranda |
 |---|---|---|
-| 0–3 sn | West Client'ı yirmi saniyede öğren. | Başlık |
-| 3–7 sn | Microsoft hesabınla giriş yap. | 1 – giriş |
-| 7–12 sn | Yeni paket oluştur, sürümünü seç. | 2 – paket |
-| 12–18 sn | Keşfet'ten modu bul, Ekle'ye bas. | 3 – mod |
-| 18–22 sn | Hepsi bu. Link biyografide! | Final |
+| 0–3 sn | Modlu Minecraft kurmak yirmi saniye sürer. İzle. | Kanca + geri sayım |
+| 3–6 sn | Microsoft hesabınla giriş yap. | 1 – giriş |
+| 6–9 sn | Yeni paket oluştur. | 2 – paket |
+| 9–12 sn | Sürümünü seç. | Sürüm listesi |
+| 12–15 sn | Keşfet'ten modu bul. | 3 – Keşfet |
+| 15–17.5 sn | Ekle'ye bas. | Ekle dalgası |
+| 17.5–20 sn | Oyna'ya bas. Bitti! | Oyna düğmesi |
 
-## 3 · Mod sürümünü kilitle (18 sn)
+## 3 · Mod sürümünü kilitle (17 sn)
 | Süre | Konuşma | Ekranda |
 |---|---|---|
-| 0–3 sn | Mod güncellendi, oyun bozuldu mu? | Başlık |
-| 3–6.5 sn | Sürümünü kilitle. | Kilit simgesi |
-| 6.5–12 sn | Kilitli mod için güncelleme önermez. | Kilitli satır |
-| 12–18 sn | Paketin bozulmaz. Klasik sürümde, link biyografide! | Final |
+| 0–3 sn | Mod güncellendi, dünyan bozuldu. Yaşadın mı? | Kanca |
+| 3–5.5 sn | Çözüm: sürüm kilidi. | Kilit simgesi |
+| 5.5–8.5 sn | Modu seç, kilide bas. | Mod listesi (klasik) |
+| 8.5–11.5 sn | Artık güncelleme önermez. | Kilitli satır |
+| 11.5–14 sn | Paketin olduğu gibi kalır. | Tik animasyonu |
+| 14–17 sn | Klasik sürümde. Link biyografide. | Final |
 
-## 4 · Komut paleti (16 sn)
+## 4 · Komut paleti (15 sn)
 | Süre | Konuşma | Ekranda |
 |---|---|---|
-| 0–2.5 sn | Menülerde kaybolma! | Ctrl+K |
-| 2.5–5 sn | Kontrol K'ya bas. | Tuş animasyonu |
-| 5–11 sn | Paket aç, ayar bul, sayfaya git: hepsi tek kutuda. | Komut paleti |
-| 11–16 sn | Yaz, bulsun. Link biyografide! | Final |
+| 0–2.5 sn | Menü aramak bitti. | Kanca |
+| 2.5–5 sn | Kontrol K. | Ctrl + K tuşları |
+| 5–8 sn | Paket aç. | Palet: paket |
+| 8–10.5 sn | Ayar bul. | Palet: ayar |
+| 10.5–13 sn | Sayfaya git. | Palet: sayfa |
+| 13–15 sn | Hepsi tek kutuda. | Final |
 
-## 5 · Oyun içi West menüsü (18 sn)
+## 5 · Takılma Bulucu (17 sn)
 | Süre | Konuşma | Ekranda |
 |---|---|---|
-| 0–3.5 sn | Oyundayken bile West Client yanında. | Başlık |
-| 3.5–7 sn | F2'ye bas, menü açılsın. | F2 + menü |
-| 7–13 sn | Ayarların ve paketin elinin altında. | Sekmeler |
-| 13–18 sn | Launcher'a dönmene gerek yok. Link biyografide! | Final |
+| 0–2.5 sn | Oyunun neden kasıyor? | Kanca |
+| 2.5–5.5 sn | West Client takılmanın nedenini buluyor. | Uyarı kartı |
+| 5.5–8.5 sn | Bellek mi, çakışan mod mu, shader mı? | Üç neden sırayla |
+| 8.5–11.5 sn | Bulsun, tek tıkla düzeltsin. | Uygula düğmesi |
+| 11.5–14 sn | Instance sayfasında: Nedenini bul. | Düğme vurgusu |
+| 14–17 sn | Link biyografide. | Final |
+
+## 6 · Oyun içi menü, F2 (16 sn)
+| Süre | Konuşma | Ekranda |
+|---|---|---|
+| 0–2.5 sn | Oyundayken ayar mı lazım? | Kanca |
+| 2.5–5 sn | F2'ye bas. | F2 tuşu |
+| 5–8 sn | West menüsü açılır. | Oyun içi menü |
+| 8–11 sn | Ayarların elinin altında. | Sekmeler |
+| 11–13.5 sn | Launcher'a dönme. | Çarpı animasyonu |
+| 13.5–16 sn | Link biyografide. | Final |
 
