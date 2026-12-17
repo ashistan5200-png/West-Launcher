@@ -1,10 +1,9 @@
 # West Client
 
 [![Windows için indir](https://img.shields.io/badge/Windows%20i%C3%A7in%20indir-.exe-7fa7c9?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ashistan5200-png/West-Launcher/releases/latest/download/West-Client-Setup.exe)
-[![macOS](https://img.shields.io/badge/macOS-.dmg-26282c?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/ashistan5200-png/West-Launcher/releases/latest/download/West-Client-macOS.dmg)
 [![Linux](https://img.shields.io/badge/Linux-.deb-26282c?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/ashistan5200-png/West-Launcher/releases/latest/download/West-Client-Linux.deb)
 
-Windows "bilgisayarınızı korudu" uyarısı gösterirse **Ek bilgi → Yine de çalıştır**'a tıkla (uygulama henüz imzalı değil). macOS'ta ilk açılışta uygulamaya **sağ tıkla → Aç**.
+Windows "bilgisayarınızı korudu" uyarısı gösterirse **Ek bilgi → Yine de çalıştır**'a tıkla (uygulama henüz imzalı değil).
 
 
 Tauri 2 + React/TypeScript + Rust ile yazılmış, kompakt ve sade Minecraft launcher.

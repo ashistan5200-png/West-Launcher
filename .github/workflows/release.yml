@@ -1,4 +1,4 @@
-# main dalına gönderimde (veya elle) West Client'ı (Rust) Windows, macOS ve Linux için derler ve
+# main dalına gönderimde (veya elle) West Client'ı (Rust) Windows ve Linux için derler ve
 # package.json'daki sürümle (örn. v0.9.0) GitHub Releases'e yayınlar. Sürüm notu = son commit mesajı.
 # Dosya adları sabittir; 0.8.x güncelleyicisi West-Launcher-* adlarını arar, bu yüzden her dosya iki adla yüklenir.
 name: Sürüm yayınla
@@ -31,8 +31,6 @@ jobs:
         include:
           - os: windows-latest
             platform: windows
-          - os: macos-latest
-            platform: macos
           - os: ubuntu-22.04
             platform: linux
     runs-on: ${{ matrix.os }}
