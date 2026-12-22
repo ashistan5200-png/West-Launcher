@@ -1,5 +1,7 @@
 # Akıcı konuşma metinleri (video 1–6)
 
+> Hazır videolar `videolar/` klasöründe (yapay ses: Piper tr_TR-dfki, veri lisansı CC BY-NC-SA 4.0: https://github.com/marytts/dfki-ot-data/).
+
 Yöntem: popüler launcher videolarını inceledim (aşağıda). Kural: ilk 3 sn kanca (sorun ya da iddia), her 2–3 sn'de yeni cümle ve yeni görüntü, dolgu yok, kısa vuruşlar.
 Sadece Windows ve Linux.
 
@@ -10,14 +12,14 @@ Sadece Windows ve Linux.
 | 3–5.5 sn | West Client 1.0 çıktı! | Logo patlaması |
 | 5.5–8 sn | Tamamen Türkçe. | Ana sayfa |
 | 8–10.5 sn | Modları tek tıkla ekle. | Keşfet, Ekle dalgası |
-| 10.5–13 sn | Çöken modu kendisi bulsun. | Hata Bulucu |
+| 10.5–13 sn | Kasmanın nedenini kendisi bulsun. | Takılma Bulucu |
 | 13–15.5 sn | Reklamsız. Ücretsiz. Açık kaynak. | Üç etiket sırayla |
 | 15.5–18 sn | Link biyografide. | westclient.app |
 
-## 2 · 20 saniyede kurulum (20 sn)
+## 2 · Altı adımda kurulum (19 sn)
 | Süre | Konuşma | Ekranda |
 |---|---|---|
-| 0–3 sn | Modlu Minecraft kurmak yirmi saniye sürer. İzle. | Kanca + geri sayım |
+| 0–3 sn | Modlu Minecraft kurmak altı adım. İzle. | Kanca + geri sayım |
 | 3–6 sn | Microsoft hesabınla giriş yap. | 1 – giriş |
 | 6–9 sn | Yeni paket oluştur. | 2 – paket |
 | 9–12 sn | Sürümünü seç. | Sürüm listesi |

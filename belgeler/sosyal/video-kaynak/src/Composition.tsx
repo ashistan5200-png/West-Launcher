@@ -1,113 +1,229 @@
 import React from "react";
-import { AbsoluteFill, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, Easing } from "remotion";
+import { AbsoluteFill, Audio, Img, Sequence, Easing, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 
 const ORANGE = "#ff8a4c";
-const FONT = "Inter, 'Segoe UI', Arial, sans-serif";
+const HEAD = "WestHead", BODY = "WestBody";
 
-/** Yer tutucu arka plan: gerçek videoda senin oyun kaydın gelecek. */
-const Background: React.FC = () => {
+const fontHandle = delayRender("fonts");
+Promise.all(
+  [[HEAD, "bricolage-grotesque-800.ttf"], [BODY, "plus-jakarta-sans-700.ttf"]].map(async ([n, f]) => {
+    const face = new FontFace(n, `url(${staticFile(f)})`);
+    await face.load();
+    document.fonts.add(face);
+  }),
+).then(() => continueRender(fontHandle));
+
+export type Rect = [number, number, number, number];
+export type Scene = {
+  cap: string; vo: string; frames: number; img?: string | null; a: Rect; b: Rect;
+  click?: [number, number] | null; kind?: "hook" | "title" | "list" | "keys" | "outro";
+  title?: string; items?: string[]; keys?: string[]; step?: number;
+};
+export type Props = { scenes: Scene[]; iw: number; ih: number };
+
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+
+const Sky: React.FC = () => {
   const f = useCurrentFrame();
   return (
-    <AbsoluteFill style={{ background: "linear-gradient(180deg,#14123a 0%,#58296e 50%,#e2557a 85%,#ff9a52 100%)" }}>
-      {Array.from({ length: 14 }).map((_, i) => {
-        const x = (i * 197) % 1080;
-        const y = (((i * 331) % 1900) + f * (0.6 + (i % 3) * 0.4)) % 1920;
-        return <div key={i} style={{ position: "absolute", left: x, top: y, width: 14, height: 14, background: "#fff", opacity: 0.12 + (i % 4) * 0.05 }} />;
+    <AbsoluteFill style={{ background: "linear-gradient(180deg,#0f0d30 0%,#14123a 38%,#58296e 70%,#e2557a 90%,#ff9a52 100%)" }}>
+      {Array.from({ length: 46 }).map((_, i) => {
+        const x = (i * 197 + (i % 5) * 41) % 1080;
+        const y = (i * 331) % 1400;
+        const size = i % 7 === 0 ? 10 : 6;
+        const tw = 0.25 + 0.35 * Math.abs(Math.sin((f + i * 13) / 28));
+        return <div key={i} style={{ position: "absolute", left: x, top: (y - f * (0.15 + (i % 3) * 0.1) + 1400) % 1400, width: size, height: size, background: "#fff", opacity: tw }} />;
       })}
-      <div style={{ position: "absolute", bottom: 30, width: "100%", textAlign: "center", fontFamily: FONT, fontSize: 28, color: "#fff", opacity: 0.6 }}>(arkada senin oyun görüntün)</div>
+      {/* piksel dağ silueti */}
+      {Array.from({ length: 30 }).map((_, i) => {
+        const h = 60 + ((i * 53) % 7) * 22;
+        return <div key={i} style={{ position: "absolute", left: i * 36, bottom: 0, width: 36, height: h, background: "#14123a", opacity: 0.85 }} />;
+      })}
     </AbsoluteFill>
   );
 };
 
-/** Köşeden yay gibi girip çıkan, süzülen kart + tıklama dalgası. */
-const Card: React.FC<{ src: string; w: number; h: number; from: "left" | "right"; top: number; click: [number, number]; dur: number }> = ({ src, w, h, from, top, click, dur }) => {
+/** *yıldızlı* kelimeler turuncu; kelimeler sırayla zıplayarak girer. */
+const Words: React.FC<{ text: string; size: number }> = ({ text, size }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const inn = spring({ frame: f, fps, config: { damping: 13, stiffness: 110, mass: 0.8 } });
-  const out = interpolate(f, [dur - 18, dur], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) });
-  const dir = from === "right" ? 1 : -1;
-  const margin = 10;
-  const rest = from === "right" ? 1080 - w - margin : margin;
-  const x = rest + dir * (1 - inn) * (w + 80) + dir * out * (w + 80);
-  const y = top + Math.sin(f / 14) * 12;
-  const rot = (1 - inn) * dir * 6 + Math.sin(f / 22) * 0.8;
-  // tıklama dalgaları: kart yerleştikten sonra her 28 karede bir
-  const cf = f - 26;
-  const phase = cf > 0 ? (cf % 42) / 42 : -1;
+  let on = false;
+  const words = text.split(" ").map((w) => {
+    const starts = w.includes("*") && !on;
+    const hot = on || starts;
+    const stars = (w.match(/\*/g) || []).length;
+    if (stars % 2 === 1) on = !on;
+    return { w: w.replace(/\*/g, ""), hot };
+  });
   return (
-    <div style={{ position: "absolute", left: x, top: y, width: w, height: h, transform: `rotate(${rot}deg) scale(${0.9 + inn * 0.1})`, opacity: 1 - out * 0.3 }}>
-      <Img src={staticFile(src)} style={{ width: w, height: h, display: "block" }} />
-      {phase >= 0 && (
-        <div style={{ position: "absolute", left: click[0] - 10 - phase * 40, top: click[1] - 10 - phase * 40, width: 20 + phase * 80, height: 20 + phase * 80, borderRadius: "50%", border: `5px solid ${ORANGE}`, opacity: 1 - phase }} />
-      )}
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", columnGap: size * 0.26, rowGap: 0, padding: "0 70px", fontFamily: HEAD, fontSize: size, lineHeight: 1.08 }}>
+      {words.map((x, i) => {
+        const p = spring({ frame: f - i * 2.5, fps, config: { damping: 13, stiffness: 190, mass: 0.7 } });
+        return (
+          <span key={i} style={{ display: "inline-block", color: x.hot ? ORANGE : "#fff", opacity: Math.min(1, p * 1.4), transform: `translateY(${(1 - p) * 50}px) scale(${0.8 + p * 0.2})`, textShadow: "0 6px 0 #0b0924, 0 0 40px rgba(11,9,36,0.8)" }}>{x.w}</span>
+        );
+      })}
     </div>
   );
 };
 
-const Caption: React.FC<{ n: number; text: string; dur: number }> = ({ n, text, dur }) => {
+const Cursor: React.FC<{ x: number; y: number; press: number }> = ({ x, y, press }) => (
+  <svg width="72" height="86" viewBox="0 0 24 29" style={{ position: "absolute", left: x - 6, top: y - 4, transform: `scale(${1 - press * 0.18})`, filter: "drop-shadow(0 8px 10px rgba(0,0,0,.55))" }}>
+    <path d="M2 1.5 L2 23 L7.6 17.8 L11.4 26.6 L15.6 24.8 L11.8 16.2 L19.6 16 Z" fill="#fff" stroke="#14123a" strokeWidth="1.6" strokeLinejoin="round" />
+  </svg>
+);
+
+/** Ekran görüntüsü penceresi: a dikdörtgeninden b dikdörtgenine "kamera" yaklaşması. */
+const Shot: React.FC<{ s: Scene; iw: number; ih: number }> = ({ s, iw, ih }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const pop = spring({ frame: f, fps, config: { damping: 12 } });
-  const out = interpolate(f, [dur - 10, dur], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const chars = Math.floor(interpolate(f, [4, 4 + text.length * 1.4], [0, text.length], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
+  const t = interpolate(f, [6, Math.min(s.frames - 8, 40)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const r = s.a.map((v, i) => v + (s.b[i] - v) * t) as Rect;
+  const drift = 1 + interpolate(f, [0, s.frames], [0, 0.04]);
+  const W = 1000;
+  const H = 940;
+  const k = Math.max(Math.min(W / r[2], H / r[3]), H / ih) * drift;
+  const fit = (c: number, view: number, img: number) => {
+    const size = img * k;
+    const off = view / 2 - c * k;
+    return size <= view ? (view - size) / 2 : Math.min(0, Math.max(view - size, off));
+  };
+  const ox = fit(r[0] + r[2] / 2, W, iw);
+  const oy = fit(r[1] + r[3] / 2, H, ih);
+  const enter = spring({ frame: f, fps, config: { damping: 15, stiffness: 130 } });
+  const clickAt = Math.min(s.frames - 16, 40);
+  const glide = interpolate(f, [10, clickAt], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const press = interpolate(f, [clickAt - 2, clickAt, clickAt + 6], [0, 1, 0], clamp);
+  const ring = interpolate(f, [clickAt, clickAt + 16], [0, 1], clamp);
+  const cx = s.click ? ox + s.click[0] * k : 0;
+  const cy = s.click ? oy + s.click[1] * k : 0;
   return (
-    <div style={{ position: "absolute", top: 1450, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 22, opacity: out, transform: `translateY(${(1 - pop) * 60}px)` }}>
-      <div style={{ width: 84, height: 84, borderRadius: "50%", background: ORANGE, color: "#1b1030", fontFamily: FONT, fontWeight: 800, fontSize: 52, display: "grid", placeItems: "center", transform: `scale(${pop})` }}>{n}</div>
-      <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: 54, color: "#fff", textShadow: "0 4px 0 #14123a, 0 0 30px #14123a", WebkitTextStroke: "2px #14123a", paintOrder: "stroke fill" as any }}>{text.slice(0, chars)}<span style={{ opacity: f % 16 < 8 ? 1 : 0 }}>|</span></div>
+    <div style={{ position: "absolute", left: 40, top: 1080 - H / 2, width: W, height: H, perspective: 1600 }}>
+      <div style={{ width: W, height: H, borderRadius: 36, overflow: "hidden", position: "relative", background: "#14123a", border: "3px solid rgba(255,255,255,0.22)", boxShadow: "0 40px 90px rgba(8,6,28,0.65)", transform: `rotateX(${(1 - enter) * 18 + 3}deg) rotateY(${Math.sin(f / 30) * 3}deg) scale(${0.86 + enter * 0.14})` }}>
+        <Img src={staticFile(s.img!)} style={{ position: "absolute", left: ox, top: oy, width: iw * k, height: ih * k, maxWidth: "none" }} />
+        {s.click && f >= clickAt && (
+          <div style={{ position: "absolute", left: cx - 20 - ring * 70, top: cy - 20 - ring * 70, width: 40 + ring * 140, height: 40 + ring * 140, borderRadius: "50%", border: `8px solid ${ORANGE}`, opacity: 1 - ring }} />
+        )}
+        {s.click && <Cursor x={interpolate(glide, [0, 1], [W * 0.85, cx])} y={interpolate(glide, [0, 1], [H * 0.95, cy])} press={press} />}
+      </div>
+      {s.click && <Sequence from={clickAt}><Audio src={staticFile("click.wav")} /></Sequence>}
     </div>
   );
 };
 
-const Title: React.FC = () => {
+const Keys: React.FC<{ keys: string[]; top: number }> = ({ keys, top }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const a = spring({ frame: f, fps, config: { damping: 11 } });
-  const b = spring({ frame: f - 8, fps, config: { damping: 11 } });
-  const out = interpolate(f, [72, 90], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
-    <div style={{ position: "absolute", top: 240, width: "100%", textAlign: "center", fontFamily: FONT, color: "#fff", opacity: out, textShadow: "0 6px 0 #14123a" }}>
-      <div style={{ fontSize: 120, fontWeight: 800, transform: `scale(${a})`, letterSpacing: -3 }}>West Client</div>
-      <div style={{ fontSize: 66, fontWeight: 700, transform: `scale(${b})`, color: ORANGE }}>nasıl kullanılır?</div>
+    <div style={{ position: "absolute", top, width: "100%", display: "flex", justifyContent: "center", gap: 36 }}>
+      {keys.map((k, i) => {
+        const p = spring({ frame: f - i * 5, fps, config: { damping: 11 } });
+        const down = interpolate(f, [16 + i * 3, 19 + i * 3, 30, 34], [0, 14, 14, 0], clamp);
+        return (
+          <div key={k} style={{ minWidth: 210, padding: "0 40px", height: 210, borderRadius: 40, background: "#fff", color: "#14123a", fontFamily: HEAD, fontSize: 92, display: "grid", placeItems: "center", boxShadow: `0 ${22 - down}px 0 ${ORANGE}, 0 40px 60px rgba(8,6,28,.5)`, transform: `translateY(${down}px) scale(${p})` }}>{k}</div>
+        );
+      })}
     </div>
   );
 };
 
-const Outro: React.FC = () => {
+const Title: React.FC<{ title: string }> = ({ title }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const a = spring({ frame: f, fps, config: { damping: 9, stiffness: 140 } });
+  const b = spring({ frame: f - 8, fps, config: { damping: 12 } });
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 40 }}>
+      <Img src={staticFile("logo.svg")} style={{ width: 380, height: 380, transform: `scale(${a}) rotate(${(1 - a) * -30}deg)` }} />
+      <div style={{ fontFamily: HEAD, fontSize: 130, color: "#fff", transform: `translateY(${(1 - b) * 80}px)`, opacity: b, textShadow: "0 8px 0 #0b0924" }}>West Client</div>
+      <div style={{ fontFamily: BODY, fontSize: 60, color: "#1b1030", background: ORANGE, padding: "18px 52px", borderRadius: 999, transform: `scale(${b})` }}>{title}</div>
+    </AbsoluteFill>
+  );
+};
+
+const List: React.FC<{ items: string[] }> = ({ items }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 46 }}>
+      {items.map((it, i) => {
+        const p = spring({ frame: f - i * 17 + 4, fps, config: { damping: 11 } });
+        return (
+          <div key={it} style={{ width: 820, padding: "46px 0", textAlign: "center", borderRadius: 999, fontFamily: HEAD, fontSize: 78, color: "#fff", background: "rgba(255,255,255,0.12)", border: "3px solid rgba(255,255,255,0.25)", transform: `translateX(${(1 - p) * (i % 2 ? 1100 : -1100)}px)` }}>
+            <span style={{ color: ORANGE }}>✓ </span>{it}
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+const Outro: React.FC<{ cap: string }> = ({ cap }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const a = spring({ frame: f, fps, config: { damping: 10 } });
-  const b = spring({ frame: f - 14, fps, config: { damping: 9 } });
-  const pulse = 1 + Math.sin(f / 6) * 0.03;
+  const b = spring({ frame: f - 10, fps, config: { damping: 11 } });
   return (
-    <div style={{ position: "absolute", top: 520, width: "100%", textAlign: "center", fontFamily: FONT }}>
-      <Img src={staticFile("logo.svg")} style={{ width: 300, height: 300, transform: `scale(${a}) rotate(${(1 - a) * -20}deg)` }} />
-      <div style={{ marginTop: 30, fontSize: 84, fontWeight: 800, color: "#fff", textShadow: "0 6px 0 #14123a", transform: `scale(${b})` }}>Ücretsiz indir</div>
-      <div style={{ display: "inline-block", marginTop: 24, background: ORANGE, color: "#1b1030", fontSize: 64, fontWeight: 800, padding: "22px 64px", borderRadius: 999, transform: `scale(${b * pulse})` }}>westclient.app</div>
-    </div>
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 46 }}>
+      <Img src={staticFile("logo.svg")} style={{ width: 340, height: 340, transform: `scale(${a})` }} />
+      <div style={{ fontFamily: HEAD, fontSize: 134, color: "#fff", transform: `scale(${a})`, textShadow: "0 8px 0 #0b0924" }}>West Client</div>
+      <div style={{ fontFamily: BODY, fontSize: 56, color: "#1b1030", background: ORANGE, padding: "26px 66px", borderRadius: 999, transform: `scale(${b * (1 + Math.sin(f / 5) * 0.03)})` }}>westclient.app</div>
+      <div style={{ width: "100%", opacity: b }}><Words text={cap} size={62} /></div>
+    </AbsoluteFill>
   );
 };
 
-export const WestVideo: React.FC = () => {
+const SceneView: React.FC<{ s: Scene; iw: number; ih: number; first: boolean }> = ({ s, iw, ih, first }) => {
   const f = useCurrentFrame();
-  const bar = interpolate(f, [0, 840], [0, 1080]);
+  const punch = interpolate(f, [0, 7], [first ? 1 : 1.07, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const card = s.kind === "title" || s.kind === "list" || s.kind === "outro";
+  return (
+    <AbsoluteFill style={{ transform: `scale(${punch})` }}>
+      {s.kind === "title" && <Title title={s.title!} />}
+      {s.kind === "list" && <List items={s.items!} />}
+      {s.kind === "outro" && <Outro cap={s.cap} />}
+      {!card && (
+        <>
+          <div style={{ position: "absolute", top: 170, width: "100%", height: 380, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Words text={s.cap} size={s.kind === "hook" ? 100 : 88} />
+          </div>
+          {s.step && (
+            <div style={{ position: "absolute", top: 100, left: 0, width: "100%", display: "flex", justifyContent: "center", gap: 14 }}>
+              {[1, 2, 3, 4, 5, 6].map((n) => <div key={n} style={{ width: n === s.step ? 90 : 26, height: 26, borderRadius: 13, background: n <= s.step! ? ORANGE : "rgba(255,255,255,.25)" }} />)}
+            </div>
+          )}
+          {s.kind === "keys" ? <Keys keys={s.keys!} top={880} /> : <Shot s={s} iw={iw} ih={ih} />}
+          {s.kind !== "keys" && s.keys && <Keys keys={s.keys} top={1340} />}
+          <div style={{ position: "absolute", top: 1630, width: "100%", display: "flex", justifyContent: "center", alignItems: "center", gap: 18, fontFamily: HEAD, fontSize: 40, color: "#fff", opacity: 0.85 }}>
+            <Img src={staticFile("logo.svg")} style={{ width: 62, height: 62 }} />West Client
+          </div>
+        </>
+      )}
+      <Audio src={staticFile(s.vo)} />
+      {!first && <Audio src={staticFile("whoosh.wav")} volume={0.35} />}
+    </AbsoluteFill>
+  );
+};
+
+export const total = (p: Props) => p.scenes.reduce((n, s) => n + s.frames, 0);
+
+export const WestVideo: React.FC<Props> = ({ scenes, iw, ih }) => {
+  const { durationInFrames } = useVideoConfig();
+  let at = 0;
   return (
     <AbsoluteFill>
-      <Background />
-      <Sequence from={0} durationInFrames={90}><Title /></Sequence>
-      <Sequence from={90} durationInFrames={210}>
-        <Card src="c1.png" w={640} h={Math.round(640 * 166 / 700)} from="right" top={330} click={[307 * 640 / 700, 78 * 640 / 700]} dur={210} />
-        <Caption n={1} text="Microsoft hesabınla giriş yap" dur={210} />
-      </Sequence>
-      <Sequence from={300} durationInFrames={210}>
-        <Card src="c2.png" w={540} h={Math.round(540 * 402 / 700)} from="left" top={250} click={[397 * 540 / 700, 288 * 540 / 700]} dur={210} />
-        <Caption n={2} text="Yeni paket oluştur" dur={210} />
-      </Sequence>
-      <Sequence from={510} durationInFrames={210}>
-        <Card src="c3.png" w={620} h={Math.round(620 * 346 / 680)} from="right" top={200} click={[522 * 620 / 680, 176 * 620 / 680]} dur={210} />
-        <Caption n={3} text="Modları Keşfet’ten ekle" dur={210} />
-      </Sequence>
-      <Sequence from={720} durationInFrames={120}><Outro /></Sequence>
-      <div style={{ position: "absolute", bottom: 0, left: 0, width: bar, height: 10, background: ORANGE }} />
+      <Sky />
+      {scenes.map((s, i) => {
+        const from = at;
+        at += s.frames;
+        return (
+          <Sequence key={i} from={from} durationInFrames={s.frames}>
+            <SceneView s={s} iw={iw} ih={ih} first={i === 0} />
+          </Sequence>
+        );
+      })}
+      <Audio src={staticFile("music.mp3")} loop volume={(f) => interpolate(f, [0, 15, durationInFrames - 30, durationInFrames - 1], [0.05, 0.13, 0.13, 0], clamp)} />
+      <div style={{ position: "absolute", bottom: 0, left: 0, height: 10, background: ORANGE, width: `${(useCurrentFrame() / durationInFrames) * 100}%` }} />
     </AbsoluteFill>
   );
 };
