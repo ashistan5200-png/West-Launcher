@@ -12,7 +12,7 @@ import org.joml.Vector3f;
  */
 final class Astronaut {
     enum Act {
-        NONE(null), WAVE(Moves.WAVE), SALUTE(Moves.SALUTE), SOAR(Moves.SOAR), FLIP(Moves.FLIP), TWIRL(Moves.TWIRL), SCOUT(Moves.SCOUT), JUGGLE(Moves.JUGGLE);
+        NONE(null), WAVE(Moves.WAVE), SALUTE(Moves.SALUTE), SOAR(Moves.SOAR), FLIP(Moves.FLIP), TWIRL(Moves.TWIRL), SCOUT(Moves.SCOUT), JUGGLE(Moves.JUGGLE), CRANK(Moves.CRANK);
 
         final Clip clip;
 
@@ -43,7 +43,10 @@ final class Astronaut {
 
     // uçuş
     private final Vector3f p0 = new Vector3f(), v0 = new Vector3f(), coil = new Vector3f(), bulge = new Vector3f();
-    private float t = 1e9f, wind, length, roll;
+    private float t = 1e9f, wind, length, roll, peak, curve;
+    /** Doğrulma: yolun bu oranında başlar, durduktan sonra bu kadar saniye daha sürer */
+    private static final float RISE = .46f, SETTLE = .75f;
+    private final Quaternionf rel = new Quaternionf(), lastRel = new Quaternionf();
     private Act act = Act.NONE;
 
     Astronaut() {
@@ -108,17 +111,20 @@ final class Astronaut {
         if (gone < 0) pos.set(Motion.quintic(p0.x, v0.x, coil.x, wind, t), Motion.quintic(p0.y, v0.y, coil.y, wind, t), Motion.quintic(p0.z, v0.z, coil.z, wind, t));
         else if (gone < length) {
             Vector3f s = wind > 0 ? coil : p0;
-            float k = wind > 0 ? 0 : 1, b = Motion.bump(gone / length);
-            pos.set(Motion.quintic(s.x, v0.x * k, target.x, length, gone) + bulge.x * b,
-                    Motion.quintic(s.y, v0.y * k, target.y, length, gone) + bulge.y * b,
-                    Motion.quintic(s.z, v0.z * k, target.z, length, gone) + bulge.z * b);
+            // uzun yolda fren kalkıştan uzun sürer: durağa süzülerek girer
+            float skew = length > 1.5f ? 1.32f : 1, u = 1 - (float) Math.pow(1 - gone / length, skew), at = u * length;
+            float k = wind > 0 ? 0 : 1 / skew, b = Motion.bump(u);
+            pos.set(Motion.quintic(s.x, v0.x * k, target.x, length, at) + bulge.x * b,
+                    Motion.quintic(s.y, v0.y * k, target.y, length, at) + bulge.y * b,
+                    Motion.quintic(s.z, v0.z * k, target.z, length, at) + bulge.z * b);
         } else pos.set(target);
         if (known) vel.set(pos).sub(prev).div(h);
         known = true;
 
-        float speed = vel.length(), rel = speed / scale;
-        float wantFly = gone < 0 ? 0 : Motion.ease((rel - 1.1f) / 3.4f);
-        fly = Motion.follow(fly, Math.max(wantFly, lean), 11, h);
+        float speed = vel.length(), fast = speed / scale;
+        float rise = length * RISE;
+        if (gone < rise) fly = peak = Motion.follow(fly, Math.max(gone < 0 ? 0 : Motion.ease((fast - 1.1f) / 3.4f), lean), 9, h);
+        else fly = Math.max(peak * (1 - Motion.ease(Motion.span(gone, rise, length - rise + SETTLE))), lean);
         if (speed > .15f * scale) dir.lerp(local.set(vel).div(speed), 1 - (float) Math.exp(-12 * (1 - lean) * h)).normalize();
         orientation(h, gone);
         choose(gone);
@@ -138,10 +144,10 @@ final class Astronaut {
         Clip rest = musing ? Moves.MUSE : Moves.FLOAT;
         if (flying()) {
             if (gone < 0) return;
-            if (lean > .1f || gone < length * .70f) body.play(Moves.FLY, .11f);
-            else body.play(Moves.BRAKE, .24f);
+            if (lean > .1f || gone < length * .55f) body.play(Moves.FLY, .16f);
+            else body.play(Moves.BRAKE, .7f);
         } else if (lean > .1f) body.play(Moves.FLY, .3f);
-        else if (body.clip == Moves.FLY || body.clip == Moves.COIL) body.play(Moves.BRAKE, .3f);
+        else if (body.clip == Moves.FLY || body.clip == Moves.COIL) body.play(Moves.BRAKE, .6f);
         else if (body.over() || (body.clip == Moves.MUSE || body.clip == Moves.FLOAT) && body.clip != rest) {
             act = Act.NONE;
             body.begin(rest, 0, .5f);
@@ -159,10 +165,21 @@ final class Astronaut {
         if (z.lengthSquared() < 1e-4f) z.set(face);
         z.normalize();
         Vector3f x = y.cross(z, new Vector3f());
-        flight.setFromNormalized(new org.joml.Matrix3f(x, y, z)).rotateY(bank);
-        hover.slerp(flight, fly);
-        if (flying() && gone > 0) hover.rotateY(roll * 6.28319f * Motion.ease(Motion.span(gone, length * .10f, length * .62f)));
-        turn.step(hover, 1.75f + 1.1f * fly, .72f, h);
+        flight.setFromNormalized(new org.joml.Matrix3f(x, y, z)).rotateY(bank + curve * fly);
+        // iki duruş arasındaki dönüş hep aynı yandan: karşıt yönlerdeyken en kısa yol taraf değiştirip savurmasın
+        hover.conjugate(rel).mul(flight);
+        if (fly < .02f ? rel.w < 0 : rel.dot(lastRel) < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w);
+        lastRel.set(rel);
+        float half = (float) Math.acos(Motion.clamp(rel.w, -1, 1)), sin = (float) Math.sin(half);
+        if (sin > 1e-4f) {
+            float k = (float) Math.sin(half * fly) / sin;
+            hover.mul(rel.set(rel.x * k, rel.y * k, rel.z * k, (float) Math.cos(half * fly)));
+        }
+        if (flying() && gone > 0) hover.rotateY(roll * 6.28319f * Motion.ease(Motion.span(gone, length * .06f, length * .56f)));
+        // dönemeçte içeri yatar
+        inv.set(turn.q).conjugate().transform(local.set(vel).sub(slowVel)).div(scale);
+        curve = Motion.follow(curve, -.55f * soft(local.x * .22f), 5, h);
+        turn.step(hover, gone < 0 ? 1.5f : 1.45f + .9f * fly, .92f, h);
     }
 
     private void layers(float h) {

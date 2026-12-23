@@ -187,16 +187,26 @@ final class Moves {
             .key(7.05f, mirror(p(h(-.10f, -.16f, .06f, -.86f, .05f, 0), h(5.4f, 7.2f, 3.0f, .5f), h(6.8f, -4.0f, 4.6f, .4f), h(.8f, -10.8f, -2.8f, 0), h(.8f, -11.2f, .6f, 0), h(0, -.4f, 0, .02f, -.20f, 0))))
             .key(7.55f, fly(-.3f, 0, .3f)).loop(.55f).gaze(.5f).loose(.5f);
 
-    /** Fren: ayaklar öne savrulur, kollar açılır, hedefi geçip geri salınır */
+    /** Fren: kollar yavaşça yanlara açılır, bacaklar öne süzülür, sonra hepsi birlikte dinlenmeye iner */
     static final Clip BRAKE = new Clip().key(0, fly(0, 0, .5f))
-            .key(.26f, p(h(.10f, 0, 0, -.16f, 0, 0), h(6.0f, 3.6f, 6.6f, .6f), h(6.6f, 1.6f, 6.4f, .6f), h(1.8f, -8.4f, 7.4f, .1f), h(1.8f, -9.2f, 5.8f, .1f), h(0, 0, 1, -.16f, 0, 0)))
-            .key(.52f, p(h(-.24f, .06f, 0, .16f, 0, 0), h(9.2f, 2.8f, .6f, .5f), h(9.2f, 2.2f, 1.2f, .5f), h(2.2f, -8.2f, 7.8f, .1f), h(2.0f, -9.8f, 5.0f, .1f), h(0, .6f, -1.6f, -.26f, 0, .02f)))
-            .key(.94f, p(h(.14f, -.03f, .01f, -.08f, 0, 0), h(4.2f, -7.4f, 4.2f, .4f), h(4.4f, -7.2f, 4.0f, .4f), h(.6f, -11.0f, -1.6f, .1f), h(.8f, -10.0f, -4.2f, .1f), h(0, -1.6f, 1, .13f, 0, -.01f)))
-            .key(1.42f, sides(1.6f, 0)).key(2.1f, REST).gaze(.8f).loose(.5f);
+            .key(.55f, p(h(.02f, 0, 0, -.44f, .02f, 0), h(3.6f, 4.6f, 5.0f, .5f), h(5.2f, -3.4f, 3.4f, .4f), h(.8f, -11.0f, 2.0f, .1f), h(1.0f, -11.2f, .8f, .1f), h(0, 0, .4f, -.05f, 0, 0)))
+            .key(1.15f, p(h(-.08f, .03f, 0, -.02f, 0, 0), h(7.6f, -.4f, 3.6f, .5f), h(7.8f, -1.6f, 2.8f, .5f), h(1.4f, -10.4f, 4.0f, .1f), h(1.4f, -11.2f, 2.0f, .1f), h(0, .4f, -.4f, -.10f, 0, .01f)))
+            .key(1.85f, p(h(.03f, 0, .01f, -.05f, 0, 0), h(5.6f, -6.0f, 2.6f, .4f), h(5.8f, -6.2f, 2.4f, .4f), h(.8f, -11.2f, 1.0f, .1f), h(.9f, -11.0f, -.8f, .1f), h(0, -.6f, .2f, .03f, 0, 0)))
+            .key(2.6f, sides(1.4f, 0)).key(3.4f, REST).gaze(.8f).loose(.35f);
 
     /** Gezegenlerin karşısında: kollar kavuşuk, sonra eller belde */
     static final Clip MUSE = new Clip().key(0, REST).key(.7f, FOLD).key(1.3f, crossed(.9f, 0, .02f)).key(3.2f, crossed(.1f, .07f, -.02f)).key(5.4f, crossed(1.8f, -.05f, 0)).key(5.9f, crossed(1.5f, -.05f, .10f)).key(6.4f, crossed(1.1f, -.05f, -.02f)).key(8.4f, crossed(.2f, .02f, 0))
             .key(9.1f, FOLD).key(9.9f, hips(1.0f, 0)).key(11.8f, hips(1.8f, .07f)).key(14.0f, hips(.1f, -.04f)).key(14.8f, FOLD).key(15.5f, crossed(.9f, 0, .02f)).loop(1.3f).gaze(.7f).loose(.4f);
+
+    /** Dümenin çevresindeki eller: a açısı; iki el çarkın karşılıklı uçlarında */
+    private static float[] crank(float a, float up, float look) {
+        float c = 4.6f * (float) Math.cos(a), s = 4.6f * (float) Math.sin(a);
+        return p(h(-.04f, .10f * a, .05f * a, -.10f + look, -.08f * a, 0), h(-5.0f + c, -4.2f + s, 7.4f, .55f), h(-5.0f + c, -4.2f - s, 7.4f, .55f), h(.5f, -11.8f, .4f, .06f), h(.5f, -10.8f, -2.4f, .12f), h(0, up, 0, .05f, 0, 0));
+    }
+
+    /** Gök Saati'nin dümeni: ağır ağır çevirir, bekler, geri alır */
+    static final Clip CRANK = new Clip().key(0, REST).key(.8f, crank(0, .3f, 0)).key(1.5f, crank(-.55f, .8f, .06f)).key(2.7f, crank(.75f, 1.3f, 0)).key(3.4f, crank(.70f, 1.5f, -.16f)).key(4.8f, crank(-.65f, .6f, .04f))
+            .key(5.6f, crank(-.60f, .2f, -.12f)).key(6.9f, crank(.60f, .9f, 0)).key(8.6f, crank(.55f, 1.4f, -.20f)).key(9.9f, crank(-.50f, .6f, .05f)).key(10.8f, crank(0, .3f, 0)).loop(.8f).gaze(.6f).loose(.12f);
 
     // ───── yerde: ayaklar dünyaya sabit, kalça onlara göre konur ─────
     /** kalça (x, y, z), sağ ve sol ayak (dışa, ayak yüksekliği, öne) */
