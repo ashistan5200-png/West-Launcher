@@ -379,6 +379,131 @@ public final class Game121 implements Game {
         return mc().options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER);
     }
 
+    // ───── Uzay menüsü ─────
+    @Override
+    public boolean supportsSpaceMenu() { return true; }
+
+    private static final java.util.Map<String, int[]> ICON_COLORS = new java.util.HashMap<>();
+
+    @Override
+    public int[] iconColors(String iconPath) {
+        if (iconPath == null) return null;
+        if (ICON_COLORS.containsKey(iconPath)) return ICON_COLORS.get(iconPath);
+        int[] out = null;
+        try (var in = java.nio.file.Files.newInputStream(java.nio.file.Path.of(iconPath));
+             var img = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+            out = new int[256];
+            for (int y = 0; y < 16; y++)
+                for (int x = 0; x < 16; x++)
+                    out[y * 16 + x] = img.getPixel(x * img.getWidth() / 16 + img.getWidth() / 32, y * img.getHeight() / 16 + img.getHeight() / 32) & 0xFFFFFF;
+        } catch (Exception e) {
+            out = null;
+        }
+        ICON_COLORS.put(iconPath, out);
+        return out;
+    }
+
+    private net.minecraft.client.gui.screens.Screen menu() {
+        return new WestHost(WestHud.home());
+    }
+
+    @Override
+    public void editWorld(String id) {
+        Minecraft m = mc();
+        var parent = m.screen;
+        try {
+            var access = m.getLevelSource().validateAndCreateAccess(id);
+            m.setScreen(net.minecraft.client.gui.screens.worldselection.EditWorldScreen.create(m, access, changed -> {
+                access.safeClose();
+                refreshWorlds();
+                m.setScreen(parent);
+            }));
+        } catch (Exception e) {
+            WestHud.LOG.warn("Dünya düzenlenemedi: {}", e.toString());
+            open(Target.SINGLEPLAYER);
+        }
+    }
+
+    @Override
+    public void deleteWorld(String id, String name) {
+        Minecraft m = mc();
+        var parent = m.screen;
+        m.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+            if (yes) {
+                try (var access = m.getLevelSource().createAccess(id)) {
+                    access.deleteLevel();
+                } catch (Exception e) {
+                    WestHud.LOG.warn("Dünya silinemedi: {}", e.toString());
+                }
+                worldCache = null;
+                dev.west.hud.space.SpaceScene.get().go(dev.west.hud.space.SpaceScene.Mode.WORLDS);
+                m.setScreen(menu());
+            } else m.setScreen(parent);
+        }, net.minecraft.network.chat.Component.translatable("selectWorld.deleteQuestion"),
+                net.minecraft.network.chat.Component.translatable("selectWorld.deleteWarning", name),
+                net.minecraft.network.chat.Component.translatable("selectWorld.deleteButton"),
+                net.minecraft.network.chat.CommonComponents.GUI_CANCEL));
+    }
+
+    private ServerData newServer() {
+        return new ServerData(net.minecraft.client.resources.language.I18n.get("selectServer.defaultName"), "", ServerData.Type.OTHER);
+    }
+
+    @Override
+    public void addServer() {
+        Minecraft m = mc();
+        var parent = m.screen;
+        ServerData data = newServer();
+        m.setScreen(new net.minecraft.client.gui.screens.ManageServerScreen(parent, net.minecraft.network.chat.Component.translatable("manageServer.add.title"), ok -> {
+            if (ok) {
+                var list = serverList();
+                list.add(data, false);
+                list.save();
+            }
+            m.setScreen(parent);
+        }, data));
+    }
+
+    @Override
+    public void directConnect() {
+        Minecraft m = mc();
+        var parent = m.screen;
+        ServerData data = newServer();
+        m.setScreen(new net.minecraft.client.gui.screens.DirectJoinServerScreen(parent, ok -> {
+            if (ok) net.minecraft.client.gui.screens.ConnectScreen.startConnecting(parent, m, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(data.ip), data, false, null);
+            else m.setScreen(parent);
+        }, data));
+    }
+
+    @Override
+    public boolean slimSkin() {
+        return SpaceMesh.skin().model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
+    }
+
+    @Override
+    public float pitch() { return mc().player == null ? 0 : mc().player.getXRot(); }
+
+    @Override
+    public float eyeHeight() { return mc().player == null ? 1.62f : mc().player.getEyeHeight(); }
+
+    @Override
+    public float fov() { return mc().options.fov().get(); }
+
+    @Override
+    public float clip(double x, double y, double z, double tx, double ty, double tz) {
+        Minecraft m = mc();
+        if (m.level == null || m.player == null) return 1;
+        var from = new net.minecraft.world.phys.Vec3(x, y, z);
+        var to = new net.minecraft.world.phys.Vec3(tx, ty, tz);
+        var hit = m.level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.VISUAL,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, m.player));
+        if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return 1;
+        return (float) (hit.getLocation().distanceTo(from) / Math.max(1e-3, to.distanceTo(from)));
+    }
+
+    @Override
+    public boolean hurt() { return mc().player != null && mc().player.hurtTime > 0; }
+
     // ───── Dünyalar ─────
     static volatile List<WorldInfo> worldCache;
     private static volatile boolean worldsLoading;
