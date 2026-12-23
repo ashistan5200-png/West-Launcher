@@ -128,9 +128,9 @@ final class Astronaut {
     }
 
     /** Sürekli uçuşta (yükleme) gidilen yön dışarıdan verilir */
-    void heading(Vector3f d, float amount) {
+    void heading(Vector3f d, float amount, float h) {
         lean = amount;
-        if (amount > .01f) dir.lerp(d, amount * .12f).normalize();
+        if (amount > .01f) dir.lerp(d, 1 - (float) Math.exp(-15.3f * amount * h)).normalize();
     }
 
     private void orientation(float h, float gone) {

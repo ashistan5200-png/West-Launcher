@@ -195,6 +195,7 @@ final class Figure {
                 if (free && d > pd) { pd = d; pick = p; }
             }
             if (pick == null) pick = far;
+            if (pick == null) return;
             pick.done = true;
             part(mesh, pick, light, dim, heat, heatColor);
         }

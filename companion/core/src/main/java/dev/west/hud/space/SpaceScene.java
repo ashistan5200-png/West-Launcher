@@ -28,7 +28,7 @@ public final class SpaceScene {
     private static final float TINY = .42f;
     /** Kümelere bakış yönü (dünyalar, sunucular) ve yörünge düzleminin kameraya doğru eğimi */
     private static final float[] VIEW = { .34f, 1.75f };
-    private static final float TILT = .36f;
+    private static final float TILT = .29f;
 
     public boolean slim, low, animate = true;
 
@@ -50,6 +50,8 @@ public final class SpaceScene {
     private final Vector3f spot = new Vector3f(), aim = new Vector3f(), stream = new Vector3f(), sway = new Vector3f();
     private final Vector3f aim2 = new Vector3f(), sight = new Vector3f();
     private float bank, solo;
+    /** Ana menüden ayrılalı kaç saniye oldu */
+    private float away = 1e9f;
     private final Fx fx = new Fx();
     private final Sky sky = new Sky();
     private final Voxels.Light light = new Voxels.Light();
@@ -139,7 +141,7 @@ public final class SpaceScene {
     /** Menü ne kadar içeride (0 dışarıda, 1 yerinde) */
     public float menuIn() {
         if (!animate) return mode == Mode.HOME ? 1 : 0;
-        if (mode != Mode.HOME) return 1 - Motion.ease(modeTime / .45f);
+        if (mode != Mode.HOME) return 1 - Motion.ease(away / .5f);
         return Motion.out(Math.min(entrance - 1.75f, modeTime - .55f) / .8f);
     }
 
@@ -158,6 +160,7 @@ public final class SpaceScene {
     /** Ana ekrana sıfırla (dünya açıldı ya da vazgeçildi) */
     public void reset() {
         mode = Mode.HOME;
+        away = 1e9f;
         hold = 0;
         galaxy = Mode.WORLDS;
         modeTime = 10;
@@ -180,6 +183,12 @@ public final class SpaceScene {
     private void enter(boolean white) {
         if (!animate) {
             entrance = 1e9f;
+            size.snap(1);
+            man.place(HOME);
+            shot(Mode.HOME);
+            for (int i = 0; i < rig.length; i++) rig[i].snap(want[i]);
+            rigKnown = true;
+            aimCamera();
             return;
         }
         fromWhite = white;
@@ -251,6 +260,7 @@ public final class SpaceScene {
     public void go(Mode next) {
         if (next == mode) return;
         Mode prev = mode;
+        if (prev == Mode.HOME) away = 0;
         mode = next;
         modeTime = 0;
         idle = 0;
@@ -301,6 +311,7 @@ public final class SpaceScene {
         focus = b;
         hovered = null;
         entrance = 1e9f;
+        if (mode == Mode.HOME) away = 0;
         mode = Mode.LAUNCH;
         modeTime = 0;
         dive = wantDive = false;
@@ -413,6 +424,7 @@ public final class SpaceScene {
     private void step(float h) {
         clock += h;
         modeTime += h;
+        away += h;
         entrance += h;
         if (returnTime >= 0 && (returnTime += h) > 3.2f) returnTime = -1;
         if (wantDive) dive();
@@ -469,7 +481,7 @@ public final class SpaceScene {
             case WORLDS, SERVERS -> {
                 Vector3f c = m == Mode.WORLDS ? SUN : CLUSTER;
                 float d = 5.1f * far * 2.0f + 4.7f;
-                set(c.x, c.y - .3f - (far - 1) * .8f, c.z, VIEW[m == Mode.WORLDS ? 0 : 1] + .03f * n1, .36f + .015f * n2, d, -.13f, .10f, 45);
+                set(c.x, c.y - .3f - (far - 1) * .8f, c.z, VIEW[m == Mode.WORLDS ? 0 : 1] + .03f * n1, .36f + .015f * n2, d, -.13f, .13f, 45);
             }
             case FOCUS -> {
                 Body b = focus;
@@ -539,7 +551,7 @@ public final class SpaceScene {
     private void camera(float h) {
         // büyük yolculukta kamera önce karakterin kurulmasını bekler, o fırlayınca peşine takılır
         hold -= h;
-        shot(hold > 0 ? Mode.HOME : mode);
+        shot(hold > 0 && animate ? Mode.HOME : mode);
         // fare: küçük bir paralaks
         float g = mode == Mode.HOME ? 1 : mode == Mode.FOCUS ? .5f : launching() ? 0 : .7f;
         want[YAW] += lookX * .07f * g;
@@ -620,7 +632,7 @@ public final class SpaceScene {
         bank = Motion.follow(bank, cruise ? Motion.clamp((Motion.noise(clock * .33f + .25f, 81) - Motion.noise(clock * .33f, 81)) * 1.5f, -.6f, .6f) : 0, 4, h);
         man.bank = -bank;
         boolean steady = cruise && man.sinceKick() > .2f;
-        man.heading(tmp.set(axis).negate(), Motion.follow(man.lean, steady ? 1 : 0, 5, h));
+        man.heading(tmp.set(axis).negate(), Motion.follow(man.lean, steady ? 1 : 0, 5, h), h);
         if (animate) man.step(h, spot);
         else {
             man.place(spot);

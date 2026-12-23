@@ -86,6 +86,8 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
             }
             case FOCUS -> card(g, mx, my, scene.panelIn(.55f));
             case LAUNCH, LOADING -> {
+                float out = scene.menuIn();
+                if (out > 0) slidTitle(g, mx, my, delta, out, false);
                 if (scene.launchDone() && !joined && pendingJoin != null) {
                     joined = true;
                     waited = 0;
@@ -136,7 +138,8 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
                 if (b == h || scene.appear(b) < .9f || covered(b)) continue;
                 String n = ui.fit(b.name, 80);
                 int tw = g.textWidth(n), tx = Math.round(scene.screenX(b)) - tw / 2, ty = Math.round(scene.screenY(b) + scene.screenRadius(b)) + 3;
-                if (ty > height - 40 || scene.overStar(tx, ty + 4) || scene.overStar(tx + tw, ty + 4) || scene.overStar(tx + tw / 2f, ty + 4)) continue;
+                if (ty > height - 40) ty = Math.round(scene.screenY(b) - scene.screenRadius(b)) - 12;
+                if (scene.overStar(tx, ty + 4) || scene.overStar(tx + tw, ty + 4) || scene.overStar(tx + tw / 2f, ty + 4)) continue;
                 boolean free = true;
                 for (int[] o : taken) if (tx < o[0] + o[1] + 4 && o[0] < tx + tw + 4 && Math.abs(ty - o[2]) < 11) free = false;
                 if (!free) continue;
@@ -450,6 +453,9 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
     public static boolean drawBackdrop(Gfx g) {
         var c = WestHud.config;
         if (c == null || !WestHud.spaceMenu()) return false;
+        // yolculuk yarıda kaldı (bağlantı hatası, onay sorusu): karakter geri döner
+        SpaceScene scene = SpaceScene.get();
+        if (scene.launching()) scene.go(scene.galaxy());
         return g.mesh(SpaceScene.get().backdrop(g.width(), g.height()).finish());
     }
 
