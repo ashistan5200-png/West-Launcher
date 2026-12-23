@@ -529,7 +529,7 @@ public final class SpaceScene {
                 System.arraycopy(keep, 0, want, 0, keep.length);
                 clock = save;
                 if (m == Mode.FOCUS) ideal.screenPoint(.71f, -.34f, 5.4f, out);
-                else ideal.screenPoint(.80f, -.42f, 6.6f, out);
+                else ideal.screenPoint(.72f, -.40f, 6.6f, out);
             }
             default -> {
                 float d = Motion.lerp(4.7f, 3.5f, Motion.ease(loadShown));
