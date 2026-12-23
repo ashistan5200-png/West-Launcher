@@ -54,7 +54,7 @@
     <canvas id="sky"></canvas>
     <div class="wrap hero-inner">
       <img class="mark" src="assets/logo.svg" alt="West Client" width="92" height="92">
-      <a class="pill" href="#launcher"><span class="tag" id="verTag">YENİ</span> <span id="verText">West Client 1.0: artık herkese açık</span> <svg width="14" height="14"><use href="#i-arrow"/></svg></a>
+      <a class="pill" href="#oyun"><span class="tag" id="verTag">YENİ</span> <span id="verText">West Client 1.1: oyunun menüsü artık uzayda</span> <svg width="14" height="14"><use href="#i-arrow"/></svg></a>
       <h1>Minecraft'ı <span class="grad">kendi tarzında</span> oyna.</h1>
       <p class="lead">Modlarını, paketlerini ve dünyalarını tek yerde toplayan ücretsiz launcher. Sunucuya göre paketi hazırlar, eksik dosyaları onarır, arkadaşını Discord'dan tek tıkla yanına çağırır.</p>
       <div class="hero-cta">
@@ -146,9 +146,12 @@
   <!-- ───────── Oyunun içi ───────── -->
   <section class="section" id="oyun">
     <div class="wrap">
-      <div class="center head reveal"><span class="eyebrow">Oyunun içi</span><h2 class="title">Launcher'dan oyuna aynı his.</h2><p class="sub">Minecraft'ın içinde de West Client var: ana menü, Mod Merkezi ve West menüsü launcher'la aynı tasarımda, her ekran ölçeğinde ferah.</p></div>
+      <div class="center head reveal"><span class="eyebrow">Oyunun içi</span><h2 class="title">Launcher'dan oyuna aynı his.</h2><p class="sub">Oyunun ana menüsü artık uzayda: dünyaların güneşin çevresinde dönen gezegenler, sunucuların ayrı ayrı gökadalar. Mod Merkezi ve West menüsü de launcher'la aynı tasarımda.</p></div>
       <div class="gallery">
-        <figure class="reveal"><div class="frame"><img src="assets/shots/ingame.webp" alt="Oyun içi ana menü: West Client logosu ve shader'lı manzara" loading="lazy"></div><figcaption><b>Ana menü</b> Kaldığın dünyaya tek tıkla gir; shader'la çekilmiş manzara.</figcaption></figure>
+        <figure class="reveal"><div class="frame"><img src="assets/shots/ingame.webp" alt="Uzaydaki ana menü: karakter bir gezegenin ufkunda, arkada güneş ve dünyalar" loading="lazy"></div><figcaption><b>Uzaydaki ana menü</b> Karakterin uzayda seni karşılar. Kaldığın dünyaya tek tıkla uçar; istersen sade menüye dönersin.</figcaption></figure>
+        <figure class="reveal" style="--d:.08s"><div class="frame"><img src="assets/shots/multiverse.webp" alt="Çoklu evren: her sunucu kendi gökadasının ortasında bir gezegen" loading="lazy"></div><figcaption><b>Çoklu evren</b> Çok oyunculuya basınca bir portal açılır. Her sunucu kendi gökadasında, adı üstünde.</figcaption></figure>
+        <figure class="reveal" style="--d:.16s"><div class="frame"><img src="assets/shots/portal.webp" alt="Karakter evrenler arasındaki tünelden geçiyor" loading="lazy"></div><figcaption><b>Evrenler arası yolculuk</b> Dünyaya ya da sunucuya girerken yükleme ekranı yerine kısa bir uçuş izlersin; karakterin gökten iner.</figcaption></figure>
+        <figure class="reveal" style="--d:.24s"><div class="frame"><img src="assets/shots/clockwork.webp" alt="Ayarlar ekranının arkasında uzayda dönen dev dişli makine" loading="lazy"></div><figcaption><b>Gök Saati</b> Ayarları açınca karakterin dev bir dişli makineye uçar ve onu çalıştırır.</figcaption></figure>
         <figure class="reveal" style="--d:.08s"><div class="frame"><img src="assets/shots/hub-browse.webp" alt="Mod Merkezi: galeri görselli Keşfet kartları" loading="lazy"></div><figcaption><b>Mod Merkezi</b> Oyundan çıkmadan mod ara, kur, aç-kapat. Değişiklikler oyun kapanmadan uygulanır.</figcaption></figure>
         <figure class="reveal" style="--d:.16s"><div class="frame"><img src="assets/shots/menu.webp" alt="West menüsü: HUD özelliklerinin canlı önizlemeleri" loading="lazy"></div><figcaption><b>West menüsü</b> FPS, CPS, koordinat, tuş göstergesi… her kartta canlı önizleme.</figcaption></figure>
         <figure class="reveal" style="--d:.24s"><div class="frame"><img src="assets/shots/hub.webp" alt="Mod Merkezi: kurulu içerik ve bekleyen değişiklikler" loading="lazy"></div><figcaption><b>Güvenli değişiklik</b> Yeni mod düzeni arka planda açılır; çökerse oyunun açık kalır.</figcaption></figure>
@@ -202,6 +205,7 @@
         <div><dt>Her yerden aktar</dt><dd>Modrinth App, CurseForge, Prism, MultiMC ve resmi launcher'daki paketleri orijinaline dokunmadan taşır.</dd></div>
         <div><dt>Java ve bellek kendiliğinden</dt><dd>Doğru Java'yı indirir; belleği donanımına ve mod sayına göre seçer. Oyun her açılışta biraz daha hızlı açılır.</dd></div>
         <div><dt>Mod sürümü kilidi</dt><dd>Bir modu istediğin sürümde kilitle; launcher o mod için güncelleme önermez, "Hepsini güncelle" de ona dokunmaz. İstediğin an kilidi açarsın.</dd></div>
+        <div><dt>Menünü sen seç</dt><dd>Uzay menüsü, sade ana sayfa ya da klasik Minecraft menüsü: tek tıkla değiştir. Giriş ve çıkış sahnelerini ayrı ayrı kapatabilirsin.</dd></div>
         <div><dt>Mod setleri</dt><dd>"PvP", "Hafif", "Shader" gibi düzenleri kaydet, oyundayken tek tıkla geç; kodla paylaş.</dd></div>
         <div><dt>Yerel, hızlı uygulama</dt><dd>West Client artık tarayıcı motoru olmadan, doğrudan işletim sisteminde çalışan yerel bir uygulama: daha hızlı açılır, daha az bellek ve işlemci kullanır. Eski sürümden güncellerken paketlerin, hesapların ve ayarların aynen kalır.</dd></div>
         <div><dt>Skinler ve skin düzenleyici</dt><dd>Hareketli 3D önizleme (yürü, koş, el salla), yerleşik skin düzenleyici (kalem, silgi, kova, damlalık, simetri, geri al) ve arşiv; hesap değiştirmek için sayfadan çıkmazsın. Klasik sürümde bulunur; Ayarlar'dan tek tıkla geçilir.</dd></div>
