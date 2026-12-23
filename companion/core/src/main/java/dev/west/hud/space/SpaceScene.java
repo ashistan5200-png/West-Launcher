@@ -712,7 +712,7 @@ public final class SpaceScene {
         crankWas = a;
         boolean holds = man.act() == Astronaut.Act.CRANK && man.actTime() > .45f;
         helm = Motion.follow(helm, holds ? 1 : 0, holds ? 5 : 12, h);
-        if (deck && !man.flying() && man.act() == Astronaut.Act.NONE && (idle += h) > 1.5f) man.act(Astronaut.Act.CRANK);
+        if (deck && animate && !man.flying() && man.act() == Astronaut.Act.NONE && (idle += h) > 1.5f) man.act(Astronaut.Act.CRANK);
     }
 
     private void orbits(float h) {
