@@ -27,6 +27,10 @@ final class Voxels {
     static final class Light {
         final Vector3f key = new Vector3f(0, 1, 0), fill = new Vector3f(0, 0, 1);
         float keyPower = 1, fillPower = .3f, ambient = .2f;
+        /** Karakterin arkasından vuran kenar ışığı */
+        final Vector3f rim = new Vector3f(0, 0, -1);
+        float rimPower;
+        int rimColor = 0xFFB070;
     }
 
     final int n;

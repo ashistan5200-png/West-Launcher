@@ -103,6 +103,19 @@ public final class Mesh {
         wind(q);
     }
 
+    /** Sol kenarından (ilk iki köşe) sağ kenarına doğru sönen yüz */
+    void fade(float[] v, int from, int to) {
+        int n = current.quads.size();
+        face(v, from, ADD, 0, 0, 0, 0);
+        if (current.quads.size() == n) return;
+        Quad q = current.quads.get(n);
+        // wind ikinci ile dördüncü köşeyi değiştirmiş olabilir: rengi konumdan bul
+        for (int i = 0; i < 4; i++) {
+            float a = Math.abs(q.xy[i * 2] - p[0][0]) + Math.abs(q.xy[i * 2 + 1] - p[0][1]), b = Math.abs(q.xy[i * 2] - p[1][0]) + Math.abs(q.xy[i * 2 + 1] - p[1][1]);
+            q.color[i] = a < 1e-3f || b < 1e-3f ? from : to;
+        }
+    }
+
     private static boolean outside(float a, float b, float c, float d, float max) {
         return (a < 0 && b < 0 && c < 0 && d < 0) || (a > max && b > max && c > max && d > max);
     }
@@ -133,6 +146,25 @@ public final class Mesh {
                 int j = i + step;
                 quad(x + COS[i] * rx * r0, y + SIN[i] * ry * r0, x + COS[i] * rx * r1, y + SIN[i] * ry * r1,
                         x + COS[j] * rx * r1, y + SIN[j] * ry * r1, x + COS[j] * rx * r0, y + SIN[j] * ry * r0, c0, c1, c1, c0, ADD);
+            }
+        }
+    }
+
+    private static final float[] LIMB_R = { .84f, 1.02f, 1.11f, 1.32f }, LIMB_A = { .55f, 1, .30f, 0 };
+
+    /** Gezegenin havası: (lx, ly) yönündeki ışığa bakan yanında parlayan, gece yanında sönen ince halka */
+    void limb(float x, float y, float r, float lx, float ly, int argb) {
+        int a = argb >>> 24, rgb = argb & 0xFFFFFF, step = r > 14 ? 1 : 2;
+        if (a == 0 || r < 2 || x + r * 1.4f < 0 || y + r * 1.4f < 0 || x - r * 1.4f > cam.width || y - r * 1.4f > cam.height) return;
+        float l = Math.max(1e-3f, (float) Math.sqrt(lx * lx + ly * ly));
+        for (int i = 0; i < FAN; i += step) {
+            int j = i + step;
+            float d0 = Motion.ease(.42f + .62f * (COS[i] * lx + SIN[i] * ly) / l) * a, d1 = Motion.ease(.42f + .62f * (COS[j] * lx + SIN[j] * ly) / l) * a;
+            if (d0 + d1 < 2) continue;
+            for (int k = 1; k < LIMB_R.length; k++) {
+                float r0 = r * LIMB_R[k - 1], r1 = r * LIMB_R[k];
+                quad(x + COS[i] * r0, y + SIN[i] * r0, x + COS[i] * r1, y + SIN[i] * r1, x + COS[j] * r1, y + SIN[j] * r1, x + COS[j] * r0, y + SIN[j] * r0,
+                        Math.round(d0 * LIMB_A[k - 1]) << 24 | rgb, Math.round(d0 * LIMB_A[k]) << 24 | rgb, Math.round(d1 * LIMB_A[k]) << 24 | rgb, Math.round(d1 * LIMB_A[k - 1]) << 24 | rgb, ADD);
             }
         }
     }

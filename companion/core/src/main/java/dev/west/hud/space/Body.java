@@ -31,10 +31,10 @@ public final class Body {
     float formed = 1;
     final Vector3f pos = new Vector3f();
     float sx, sy, sr, depth;
-    private Voxels model;
+    private Voxels model, fine;
     private int look = -1;
 
-    private static final int N = 14;
+    private static final int N = 14, FINE = 24;
     // {derin su, sığ su, kıyı, kara, yüksek kara, doruk, hava rengi}
     private static final int[][] CLIMATES = {
             { 0x2456B8, 0x3A7BDA, 0xE2CF92, 0x6DB34A, 0x4C8E3C, 0xF2F6FA, 0x86B8FF }, // ova
@@ -91,13 +91,13 @@ public final class Body {
         return look = Math.floorMod(seed, 6);
     }
 
-    private static Voxels planet(int climate, int seed) {
-        return CACHE.computeIfAbsent(climate * 64 + Math.floorMod(seed, 64), k -> {
+    private static Voxels planet(int climate, int seed, int n) {
+        return CACHE.computeIfAbsent((n * 8 + climate) * 64 + Math.floorMod(seed, 64), k -> {
             int s = Math.floorMod(seed, 64) + climate * 97;
             int[] c = CLIMATES[climate];
-            float h = N / 2f;
-            return new Voxels(N, (x, y, z) -> {
-                float px = x + .5f - h, py = y + .5f - h, pz = z + .5f - h;
+            float h = n / 2f, unit = N / (float) n;
+            return new Voxels(n, (x, y, z) -> {
+                float px = (x + .5f - h) * unit, py = (y + .5f - h) * unit, pz = (z + .5f - h) * unit;
                 // küre ile küp arası: köşeleri yuvarlanmış küp
                 float p4 = (float) Math.sqrt(Math.sqrt(px * px * px * px + py * py * py * py + pz * pz * pz * pz));
                 float r = .62f * p4 + .38f * (float) Math.sqrt(px * px + py * py + pz * pz);
@@ -114,9 +114,15 @@ public final class Body {
                 }
                 // bulutlar: yüzeyin bir küp üstünde seyrek adacıklar
                 float cloud = Voxels.noise(ux * 2.6f + 40, uy * 4.4f, uz * 2.6f, s + 7);
-                return climate != 6 && r > 5.75f && r <= 6.75f && cloud > .72f && Math.abs(uy) < .62f ? 0xFDDFE6F4 : 0;
+                return climate != 6 && r > 5.75f - .55f * (1 - unit) && r <= 5.75f + unit - .55f * (1 - unit) && cloud > .70f && Math.abs(uy) < .62f ? 0xFDDFE6F4 : 0;
             }, s);
         });
+    }
+
+    /** Ekranda büyüyünce küpleri incelir */
+    private Voxels model(int climate) {
+        if (sr > 17 && formed >= 1) return fine != null ? fine : (fine = planet(climate, seed, FINE));
+        return model != null ? model : (model = planet(climate, seed, N));
     }
 
     private static Voxels plus() {
@@ -169,9 +175,10 @@ public final class Body {
             case WORLD -> {
                 // hava: gezegenin güneşe bakan yanına kaymış yumuşak hale
                 float lx = light.key.dot(cam.r) * sr * .22f, ly = -light.key.dot(cam.u) * sr * .22f;
-                mesh.glow(sx + lx, sy + ly, sr * 1.75f, sr * 1.75f, Motion.argb((.42f + .30f * hv) * dim * Math.min(1, formed * 3), tint));
-                if (model == null) model = planet(climate(), seed);
-                model.draw(mesh, pos, s * 1.18f, rot, light, .30f + .70f * dim + .12f * hv, formed, 1.05f, Motion.span(sr, 9, 14));
+                float air = dim * Math.min(1, formed * 3);
+                mesh.glow(sx + lx, sy + ly, sr * 1.65f, sr * 1.65f, Motion.argb((.26f + .30f * hv) * air, tint));
+                mesh.limb(sx, sy, sr * .87f, lx, ly, Motion.argb((.80f + .2f * hv) * air, tint));
+                model(climate()).draw(mesh, pos, s * 1.18f, rot, light, .30f + .70f * dim + .12f * hv, formed, 1.05f, Motion.span(sr, 9, 14));
                 if (formed < 1) mesh.glow(sx, sy, sr * 2.4f, sr * 2.4f, Motion.argb(.42f * (1 - formed) * dim, 0xFF9A52));
             }
             case SERVER -> {
@@ -185,8 +192,7 @@ public final class Body {
                 if (burst > 0) mesh.glow(sx, sy, sr * 2.6f, sr * 2.6f, Motion.argb(.45f * burst * dim, h[1]));
                 orbit(mesh, light, s * .92f, clock, h[2], true, lit);
                 mesh.object(depth);
-                if (model == null) model = planet(Math.floorMod(seed, 6), seed);
-                model.draw(mesh, pos, s * 1.05f, rot, light, lit, 1, 1.05f, Motion.span(sr, 9, 14));
+                model(Math.floorMod(seed, 6)).draw(mesh, pos, s * 1.05f, rot, light, lit, 1, 1.05f, Motion.span(sr, 9, 14));
                 orbit(mesh, light, s * .92f, clock, h[2], false, lit);
                 if (on > .01f) {
                     mesh.object(depth - s * SHELL * .9f);

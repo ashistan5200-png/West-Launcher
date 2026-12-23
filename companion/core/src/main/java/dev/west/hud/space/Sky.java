@@ -5,13 +5,13 @@ import java.util.Random;
 /** Gökyüzü: küp ızgaraya boyanmış bulutsu kubbesi (tek kat, bu yüzden ucuz) ve yıldızlar. */
 final class Sky {
     /** Küp kubbenin her yüzü G×G hücre */
-    private static final int G = 26;
+    private static final int G = 44;
     private final float[][][] dir = new float[6][(G + 1) * (G + 1)][3];
     private final int[][] corner = new int[6][(G + 1) * (G + 1)];
     private final float[][] jitter = new float[6][G * G];
     private final float[][] sx = new float[(G + 1) * (G + 1)][3];
     private final boolean[] ok = new boolean[(G + 1) * (G + 1)];
-    private final float[][] stars = new float[1500][6];
+    private final float[][] stars = new float[2600][6];
 
     /** @param multi evrenler arasının göğü: bulutsuların yerinde iç içe geçmiş renk akıntıları */
     Sky(boolean multi) {
@@ -19,55 +19,84 @@ final class Sky {
         for (int f = 0; f < 6; f++) {
             for (int j = 0; j <= G; j++)
                 for (int i = 0; i <= G; i++) {
-                    // eşit açılı küp ızgara
-                    float a = (float) Math.tan((i * 2f / G - 1) * Math.PI / 4), b = (float) Math.tan((j * 2f / G - 1) * Math.PI / 4);
-                    float x = 0, y = 0, z = 0;
-                    switch (f) {
-                        case 0 -> { x = a; y = b; z = 1; }
-                        case 1 -> { x = -a; y = b; z = -1; }
-                        case 2 -> { x = 1; y = b; z = -a; }
-                        case 3 -> { x = -1; y = b; z = a; }
-                        case 4 -> { x = a; y = 1; z = -b; }
-                        default -> { x = a; y = -1; z = b; }
-                    }
-                    float l = (float) Math.sqrt(x * x + y * y + z * z);
+                    float[] d = new float[3];
+                    cube(f, i * 2f / G - 1, j * 2f / G - 1, d);
                     int k = j * (G + 1) + i;
-                    dir[f][k] = new float[] { x / l, y / l, z / l };
-                    corner[f][k] = multi ? currents(x / l, y / l, z / l) : color(x / l, y / l, z / l);
+                    dir[f][k] = d;
+                    corner[f][k] = multi ? currents(d[0], d[1], d[2]) : color(d[0], d[1], d[2]);
                 }
-            for (int i = 0; i < G * G; i++) jitter[f][i] = .965f + .07f * r.nextFloat();
+            for (int i = 0; i < G * G; i++) jitter[f][i] = .985f + .03f * r.nextFloat();
         }
         for (float[] s : stars) {
             float z = r.nextFloat() * 2 - 1, a = r.nextFloat() * 6.2832f, h = (float) Math.sqrt(1 - z * z);
             s[0] = h * (float) Math.cos(a);
             s[1] = z;
             s[2] = h * (float) Math.sin(a);
-            s[3] = (float) Math.pow(r.nextFloat(), 3.2);
+            // yarıya yakını samanyolu kuşağına çekilir
+            if (!multi && r.nextFloat() < .45f) {
+                float off = (s[0] * BAND[0] + s[1] * BAND[1] + s[2] * BAND[2]) * (.75f + .2f * r.nextFloat()), l = 0;
+                for (int i = 0; i < 3; i++) l += (s[i] -= BAND[i] * off) * s[i];
+                for (int i = 0; i < 3; i++) s[i] /= (float) Math.sqrt(l);
+            }
+            s[3] = (float) Math.pow(r.nextFloat(), 4.2);
             s[4] = r.nextFloat();
             s[5] = r.nextFloat() * 40;
         }
     }
 
-    private static float fbm(float x, float y, float z, int seed) {
+    /** Küp yüzündeki (a, b ∈ -1…1) noktanın yönü; eşit açılı, kareler her yerde aynı büyüklükte */
+    static void cube(int f, float u, float w, float[] out) {
+        float a = (float) Math.tan(u * Math.PI / 4), b = (float) Math.tan(w * Math.PI / 4), l = (float) Math.sqrt(a * a + b * b + 1);
+        float x = 0, y = 0, z = 0;
+        switch (f) {
+            case 0 -> { x = a; y = b; z = 1; }
+            case 1 -> { x = -a; y = b; z = -1; }
+            case 2 -> { x = 1; y = b; z = -a; }
+            case 3 -> { x = -1; y = b; z = a; }
+            case 4 -> { x = a; y = 1; z = -b; }
+            default -> { x = a; y = -1; z = b; }
+        }
+        out[0] = x / l;
+        out[1] = y / l;
+        out[2] = z / l;
+    }
+
+    static float fbm(float x, float y, float z, int seed) {
         return .55f * Voxels.noise(x, y, z, seed) + .29f * Voxels.noise(x * 2.1f + 9, y * 2.1f, z * 2.1f, seed + 1) + .16f * Voxels.noise(x * 4.3f, y * 4.3f + 5, z * 4.3f, seed + 2);
     }
 
-    /** Eğik bir samanyolu kuşağı: ortası mavi-mor, bir ucu gün batımı pembesi */
+    /** Samanyolu düzleminin normali ve ana sayfadan bakınca güneşin yönü */
+    private static final float[] BAND = { .50f, .78f, .37f }, SUNWARD = { -.39f, -.06f, -.92f };
+
+    /**
+     * Bulutsu: gürültü iki kez gürültüyle bükülür (q, sonra r); renk ara değerlerden gelir. Böylece düz lekeler yerine
+     * iplik iplik gaz ve koyu toz yolları çıkar. Güneş yönü sıcak, karşısı soğuk.
+     */
     private static int color(float x, float y, float z) {
-        // kuşağın düzleminden uzaklık
-        float band = x * .42f + y * .84f + z * .30f + .12f + .30f * (fbm(x * 1.4f + 3, y * 1.4f, z * 1.4f, 21) - .5f);
-        float in = (float) Math.exp(-band * band * 6);
-        float cloud = Motion.clamp((fbm(x * 2.2f, y * 2.2f + 7, z * 2.2f, 31) - .30f) * 2.1f);
-        float dust = Motion.clamp((fbm(x * 3.1f + 5, y * 3.1f, z * 3.1f + 2, 47) - .50f) * 4);
-        float m = .60f * in * (.40f + 1.05f * cloud) * (1 - .55f * dust);
-        float warm = Motion.clamp(.5f - z * .35f + x * .45f + .5f * (fbm(x * 1.1f, y * 1.1f, z * 1.1f + 4, 57) - .5f));
-        float r = 12 + m * Motion.lerp(36, 122, warm), g = 11 + m * Motion.lerp(70, 50, warm), b = 38 + m * Motion.lerp(158, 128, warm);
-        float glow = in * in * m;
-        r += glow * 40 * warm;
-        g += glow * 26;
-        b += glow * 34;
-        return 0xFF000000 | (Math.min(255, (int) r) << 16) | (Math.min(255, (int) g) << 8) | Math.min(255, (int) b);
+        float qx = fbm(x * 1.5f, y * 1.5f, z * 1.5f, 21) - .5f, qy = fbm(x * 1.5f + 5.2f, y * 1.5f + 1.3f, z * 1.5f, 23) - .5f, qz = fbm(x * 1.5f, y * 1.5f + 2.7f, z * 1.5f + 6.1f, 25) - .5f;
+        float px = x * 1.9f + 3.2f * qx, py = y * 1.9f + 3.2f * qy, pz = z * 1.9f + 3.2f * qz;
+        float rx = fbm(px + 1.7f, py + 9.2f, pz, 31) - .5f, ry = fbm(px + 8.3f, py + 2.8f, pz, 33) - .5f;
+        float f = fbm(x * 1.9f + 3.4f * rx, y * 1.9f + 3.4f * ry, z * 1.9f + 2.2f * rx, 37);
+        float band = x * BAND[0] + y * BAND[1] + z * BAND[2] + .34f * qy, in = (float) Math.exp(-band * band * 5.5f);
+        float gas = Motion.clamp((f - .33f) * 2.5f), wisp = (float) Math.exp(-Math.pow((f - .52f) * 11, 2));
+        float dust = Motion.clamp((fbm(x * 3.4f + 2.6f * ry + 5, y * 3.4f + 2.6f * rx, z * 3.4f, 47) - .47f) * 5) * in;
+        float sun = Motion.clamp(x * SUNWARD[0] + y * SUNWARD[1] + z * SUNWARD[2]), near = (float) Math.pow(sun, 14), wide = sun * sun;
+        float m = (.12f + .88f * in) * (.06f + .74f * gas * gas + .46f * wisp) * (1 - .72f * dust);
+        // mor gaz → r'ye göre camgöbeği ya da pembe → güneşe doğru turuncu
+        float cool = Motion.clamp(.5f + ry * 3.4f - wide * .35f), hot = Motion.clamp(.04f + rx * 3.4f + wide * .16f);
+        float r = Motion.lerp(Motion.lerp(70, 16, cool), 178, hot * (1 - cool * .7f)), g = Motion.lerp(Motion.lerp(46, 104, cool), 54, hot * (1 - cool * .7f)), b = Motion.lerp(Motion.lerp(196, 190, cool), 158, hot * (1 - cool * .7f));
+        r = Motion.lerp(r, 255, near * .75f);
+        g = Motion.lerp(g, 128, near * .75f);
+        b = Motion.lerp(b, 92, near * .75f);
+        float core = in * in * wisp * gas * (1 - dust);
+        r = 7 + r * m + 70 * core + 46 * near + 10 * wide;
+        g = 7 + g * m + 52 * core + 17 * near + 2 * wide;
+        b = 24 + b * m + 66 * core + 16 * near + 14 * wide;
+        // yumuşak omuz: parlak yerler düz beyaza yapışmaz
+        return 0xFF000000 | tone(r) << 16 | tone(g) << 8 | tone(b);
     }
+
+    private static int tone(float v) { return Math.min(255, (int) (255 * (1 - Math.exp(-v / 190)))); }
 
     private static int currents(float x, float y, float z) {
         // akıntı: gürültüyle bükülmüş gürültü, bu yüzden girdap girdap
@@ -82,6 +111,17 @@ final class Sky {
     /** Göğün renk çarpanı: bir evrenin içine girilince o evrenin rengine döner */
     final float[] tint = { 1, 1, 1 };
 
+    /** Kütle çekimi merceği (ekranda x, y, yarıçap): ardındaki gök portalın çevresinde dışarı bükülür */
+    final float[] lens = new float[3];
+
+    private void bend(float[] s) {
+        float dx = s[0] - lens[0], dy = s[1] - lens[1], d2 = dx * dx + dy * dy, r2 = lens[2] * lens[2];
+        if (d2 > r2 * 16) return;
+        float far = 1 - d2 / (r2 * 16), k = .55f * r2 / (d2 + r2 * .35f) * far * far;
+        s[0] += dx * k;
+        s[1] += dy * k;
+    }
+
     /** @param rush 0–1: ışık hızına yaklaşınca yıldızlar merkezden dışa uzar */
     void draw(Mesh mesh, Cam cam, float clock, boolean low, float bright, float rush, float rushX, float rushY) {
         mesh.object(1e6f);
@@ -89,6 +129,7 @@ final class Sky {
             for (int k = 0; k < sx.length; k++) {
                 float[] d = dir[f][k];
                 ok[k] = cam.projectDir(d[0], d[1], d[2], sx[k]);
+                if (ok[k] && lens[2] > 1) bend(sx[k]);
             }
             for (int j = 0; j < G; j++)
                 for (int i = 0; i < G; i++) {
@@ -106,6 +147,7 @@ final class Sky {
         for (int i = 0; i < count; i++) {
             float[] s = stars[i];
             if (!cam.projectDir(s[0], s[1], s[2], p)) continue;
+            if (lens[2] > 1) bend(p);
             if (p[0] < -3 || p[0] > cam.width + 3 || p[1] < -3 || p[1] > cam.height + 3) continue;
             float tw = .78f + .22f * Motion.noise(clock * .9f + s[5], i);
             float size = (.45f + 1.25f * s[3]) * unit, a = (.30f + .70f * s[3]) * tw * bright;

@@ -56,6 +56,15 @@ public final class SpaceScene {
     private final Fx fx = new Fx();
     private final Sky sky = new Sky(false), currents = new Sky(true);
     private final Multiverse multi = new Multiverse();
+    private final Horizon horizon = new Horizon();
+    private final Drift drift = new Drift();
+    /** Menüde üzerine gelinen seçenek: güneşe doğru eğilme ve aralanan portal */
+    private Mode hint;
+    private float pull, crack;
+    /** Portal zaten aralıktı: sıfırdan toplanmaz, olduğu yerden büyür */
+    private boolean teased;
+    /** Ufuktaki gezegenin aşağı çekilmesi: ana sayfada 0, galakside 1 */
+    private final Motion.Smooth sunk = new Motion.Smooth(0);
     private final Voxels.Light light = new Voxels.Light();
     private final Vector3f tmp = new Vector3f(), axis = new Vector3f(0, 0, 1);
 
@@ -233,6 +242,8 @@ public final class SpaceScene {
         want[FOV] += 8;
         want[SX] = white ? .20f : .12f;
         want[ROLL] = white ? .10f : -.07f;
+        // gün doğumu: gezegen önce güneşi örter, alçaldıkça ışık kenarından taşar
+        sunk.snap(white ? 0 : -.10f);
         for (int i = 0; i < rig.length; i++) rig[i].snap(want[i]);
         rigKnown = true;
         rigSpeed = 1.9f;
@@ -347,11 +358,17 @@ public final class SpaceScene {
         leaving = Multiverse.HUES[next == Mode.HOME ? 6 : 0];
         arriving = into != null ? into.hue() : Multiverse.HUES[next == Mode.HOME ? 0 : 1];
         // portal karakterin ilerisinde, kadrajın ortasına doğru
-        gate.set(man.pos).fma(5.2f, cam.f).fma(-2.3f, cam.r).fma(.55f, cam.u);
-        gateNormal.set(cam.eye).sub(gate).normalize().lerp(tmp.set(man.pos).sub(gate).normalize(), .35f).normalize();
-        gateOpen = gateSpeed = 0;
+        aimGate();
+        teased = crack > .3f;
+        gateOpen = teased ? .42f * crack : 0;
+        gateSpeed = crack = 0;
         man.flyTo(tmp.set(gate).fma(-1.2f, gateNormal), .58f, .92f, new Vector3f(cam.u).mul(.55f).fma(.5f, cam.r), 1);
         rigSpeed = 2.2f;
+    }
+
+    private void aimGate() {
+        gate.set(man.pos).fma(5.2f, cam.f).fma(-2.3f, cam.r).fma(.55f, cam.u);
+        gateNormal.set(cam.eye).sub(gate).normalize().lerp(tmp.set(man.pos).sub(gate).normalize(), .35f).normalize();
     }
 
     /** Portal geçişinin saati */
@@ -390,7 +407,7 @@ public final class SpaceScene {
             return;
         }
         float t = warp - DIVE_IN;
-        travel += h * Motion.lerp(26, 44, Motion.ease(t / tunnelLength));
+        travel += h * Motion.lerp(20, 40, Motion.ease(t / tunnelLength)) + h * 16 * Motion.bump(Motion.clamp(t / .7f));
         if (t >= tunnelLength) emerge();
     }
 
@@ -451,6 +468,12 @@ public final class SpaceScene {
         size.snap(.55f);
         Vector3f arc = new Vector3f(cam.f).mul(3.0f).fma(-2.6f, cam.r).fma(1.7f, cam.u);
         man.flyTo(spot, 0, region == 1 ? 2.6f : 2.1f, arc, 1);
+        for (int i = 0; i < 70; i++) {
+            float a = fx.random.nextFloat() * 6.2832f, r = .5f + 1.6f * fx.random.nextFloat(), k = 5 + 9 * fx.random.nextFloat();
+            tmp.set(cam.r).mul((float) Math.cos(a) * r).fma((float) Math.sin(a) * r, cam.u);
+            fx.bit(cam.eye.x + tmp.x + cam.f.x, cam.eye.y + tmp.y + cam.f.y, cam.eye.z + tmp.z + cam.f.z, cam.f.x * k + tmp.x * 1.4f, cam.f.y * k + tmp.y * 1.4f, cam.f.z * k + tmp.z * 1.4f,
+                    .02f + .05f * fx.random.nextFloat(), .8f + 1.1f * fx.random.nextFloat(), 0xFF000000 | arriving[1 + i % 2], true, 1.3f);
+        }
         rigSpeed = region == 1 ? 2.7f : 1.9f;
         idle = 0;
     }
@@ -593,6 +616,9 @@ public final class SpaceScene {
 
     public void hover(Body b) { hovered = b; }
 
+    /** Ana sayfada üzerine gelinen seçenek (WORLDS, SERVERS ya da null): karakter ve kamera oraya ilgi gösterir */
+    public void hint(Mode m) { hint = m; }
+
     private boolean matches(Body b) { return filter.isEmpty() || b.add() || b.name.toLowerCase(Locale.ROOT).contains(filter); }
 
     // ───── zaman ─────
@@ -633,8 +659,13 @@ public final class SpaceScene {
         if (animate) orbit += h * orbitSpeed;
         orbits(h);
         if (mode == Mode.WARP) warping(h);
-        flash = Math.max(0, flash - h / .55f);
+        flash = Math.max(0, flash - h / .42f);
         inner = Motion.follow(inner, region == 1 && launching() && man.past(arriveLong ? .68f : .42f) ? 1 : 0, 3.4f, h);
+        boolean calm = mode == Mode.HOME && entrance > 2.6f && !man.flying() && aside == 0;
+        pull = Motion.follow(pull, calm && hint == Mode.WORLDS ? 1 : 0, 3.4f, h);
+        crack = Motion.follow(crack, calm && hint == Mode.SERVERS ? 1 : 0, 3.8f, h);
+        if (mode == Mode.HOME && crack > .005f) aimGate();
+        sunk.step(region == 0 && (mode == Mode.HOME || mode == Mode.WARP) ? 0 : 1, mode == Mode.HOME ? entrance < 5 ? 1.55f : 2.0f : 1.5f, h);
         camera(h);
         astronaut(h);
         effects(h);
@@ -703,7 +734,7 @@ public final class SpaceScene {
         float n1 = animate ? Motion.noise(clock * .10f, 41) : 0, n2 = animate ? Motion.noise(clock * .083f, 42) : 0, n3 = animate ? Motion.noise(clock * .07f, 43) : 0;
         want[ROLL] = .012f * n3;
         switch (m) {
-            case HOME -> set(HOME.x, HOME.y + .02f, HOME.z, .17f + .05f * n1, -.07f + .025f * n2, 6.0f, .54f, -.17f, 42);
+            case HOME -> set(HOME.x, HOME.y + .02f, HOME.z, .23f + .04f * n1, -.02f + .02f * n2, 6.7f, .53f, .06f, 42);
             case WORLDS, SERVERS -> {
                 if (m == Mode.SERVERS) {
                     set(CLUSTER.x, CLUSTER.y, CLUSTER.z, VIEW[1] + .05f * n1, .07f + .025f * n2, wide * 1.80f + 1.2f, -.11f, -.03f, 45);
@@ -811,6 +842,11 @@ public final class SpaceScene {
         float g = mode == Mode.HOME ? 1 : mode == Mode.FOCUS ? .5f : launching() || mode == Mode.WARP ? 0 : .7f;
         want[YAW] += lookX * .07f * g;
         want[PITCH] -= lookY * .045f * g;
+        if (mode == Mode.HOME) {
+            want[YAW] += .045f * pull - .02f * crack;
+            want[FOV] -= 3.2f * pull + 1.6f * crack;
+            want[SX] -= .03f * pull;
+        }
         if (aside > 0) {
             // karakter kadrajın sağ altından çıkar, menünün arkasında gökyüzü kalır
             want[YAW] += .34f;
@@ -860,10 +896,12 @@ public final class SpaceScene {
         switch (mode) {
             case HOME -> {
                 tmp.set(cam.eye).sub(man.pos).normalize();
-                float turn = -.55f + lookX * .22f;
+                float turn = -.55f + lookX * .22f - .62f * Math.max(pull, crack);
                 float c = (float) Math.cos(turn), s = (float) Math.sin(turn);
                 man.face.set(tmp.x * c + tmp.z * s, 0, -tmp.x * s + tmp.z * c).normalize();
                 man.gaze.set(cam.eye).fma(lookX * 2.6f - .5f, cam.r).fma(lookY * 1.6f, cam.u);
+                if (pull > .01f) man.gaze.lerp(tmp.set(cam.eye).fma(4, cam.f).fma(-7, cam.r), pull);
+                if (crack > .01f) man.gaze.lerp(tmp.set(cam.eye).fma(5, cam.f).fma(-6, cam.r).fma(1.2f, cam.u), crack);
             }
             case WORLDS, SERVERS, FOCUS -> {
                 Vector3f at = hovered != null ? hovered.pos : focus != null ? focus.pos : mode == Mode.SERVERS ? CLUSTER : SUN;
@@ -1030,9 +1068,17 @@ public final class SpaceScene {
         float[] p = new float[3];
         float cx = cam.cx, cy = cam.cy;
         if (focus != null && cam.project(focus.pos.x, focus.pos.y, focus.pos.z, p)) { cx = p[0]; cy = p[1]; }
+        float mouth = mode == Mode.HOME ? .65f * crack : mode == Mode.WARP && region != 2 ? 1.55f * gateOpen : 0;
+        Sky here = region == 0 ? sky : currents;
+        here.lens[2] = 0;
+        if (mouth > .01f && cam.project(gate.x, gate.y, gate.z, p)) {
+            here.lens[0] = p[0];
+            here.lens[1] = p[1];
+            here.lens[2] = Math.min(height * 1.5f, mouth * cam.scaleAt(p[2]));
+        }
         if (region == 2) {
             currents.tint[0] = currents.tint[1] = currents.tint[2] = 1;
-            currents.draw(mesh, cam, clock, low, .35f, rush, cx, cy);
+            currents.draw(mesh, cam, clock, low, .8f, rush, cx, cy);
             float left = warp - DIVE_IN - tunnelLength;
             multi.tunnel(mesh, TUNNEL, travel, Motion.clamp(1 + left / .75f), leaving, arriving, clock, low);
         } else if (region == 1) {
@@ -1044,21 +1090,44 @@ public final class SpaceScene {
             multi.threads(mesh, servers, clock, (1 - inner) * (1 - .6f * solo));
         } else {
             sky.draw(mesh, cam, clock, low, 1, rush, cx, cy);
+            drift.meteor(mesh, clock);
             star(mesh, SUN);
+            lightFrom(SUN, HOME, .95f);
+            drift.draw(mesh, light, clock, 1 - Math.max(0, sunk.y), low);
+            paths(mesh, 1 - solo);
+            horizon.draw(mesh, SUN, clock, sunk.y, low);
         }
         if (region != 2) for (Body b : region == 0 ? worlds : servers) {
             if (region == 0) lightFrom(SUN, b.pos, .85f);
             else lightFrom(lamp(b.pos), b.pos, .85f);
             float reach = region == 1 ? 1.2f : 0;
             b.near = b == focus ? 1 : (1 - .5f * solo) * Math.min(b.aside, Motion.ease((cam.eye.distance(b.pos) - 1.7f - reach - 3 * solo) / 2.4f));
+            // ana sayfada yazıların altına giren gezegen küçülüp çekilir
+            if (region == 0 && b.sx > 0) b.near *= Motion.lerp(1, Motion.ease((b.sx / width - .43f) / .07f), Motion.clamp(1 - sunk.y));
             b.draw(mesh, cam, light, clock);
         }
-        if (mode == Mode.WARP && region != 2) multi.gate(mesh, gate, gateNormal, 1.55f, gateOpen, clock, leaving, Multiverse.HUES[(warpTo == Mode.HOME ? 6 : 5)]);
+        if (mode == Mode.HOME && crack > .01f) multi.gate(mesh, gate, gateNormal, .65f, crack, clock, Multiverse.HUES[0], Multiverse.HUES[5]);
+        if (mode == Mode.WARP && region != 2) multi.gate(mesh, gate, gateNormal, teased ? 1.55f * gateOpen : 1.55f, teased ? 1 : gateOpen, clock, leaving, Multiverse.HUES[(warpTo == Mode.HOME ? 6 : 5)]);
         boolean gone = mode == Mode.WARP && region != 2 && !man.flying();
         lightFrom(region == 0 ? SUN : lamp(man.pos), man.pos, .30f);
         light.ambient = .40f;
         light.keyPower = .62f;
         light.fillPower = .30f;
+        light.rim.set(region == 0 ? SUN : lamp(man.pos)).sub(man.pos).normalize();
+        light.rimPower = region == 0 ? 1.25f : region == 1 ? .8f : 0;
+        light.rimColor = region == 0 ? 0xFFB276 : 0xB59CFF;
+        if (region == 2) {
+            light.rim.set(0, .25f, -1).normalize();
+            light.rimPower = 1.5f;
+            light.rimColor = multi.glow;
+        }
+        // portalın ışığı karaktere kendi renginde vurur
+        float spill = region == 2 ? 0 : mode == Mode.HOME ? crack : mode == Mode.WARP ? Motion.clamp(gateOpen) : 0;
+        if (spill > .01f) {
+            light.rim.lerp(tmp.set(gate).sub(man.pos).normalize(), spill).normalize();
+            light.rimPower = Motion.lerp(light.rimPower, 1.7f, spill);
+            light.rimColor = Motion.mix(light.rimColor, Multiverse.HUES[warpTo == Mode.HOME && mode == Mode.WARP ? 6 : 5][1], spill) & 0xFFFFFF;
+        }
         float fig = cam.depthOf(man.pos);
         boolean away = man.turn.q.transform(tmp.set(0, 1, 0)).dot(cam.f) > 0;
         mesh.object(fig + (away ? -.6f : .6f) * man.scale);
@@ -1105,13 +1174,60 @@ public final class SpaceScene {
             };
             sunModel = new Voxels(11, ball, 1);
         }
-        float dim = focus != null ? .72f : 1, beat = 1 + .025f * Motion.noise(clock * .5f, 91);
+        float dim = focus != null ? .72f : 1, beat = 1 + .025f * Motion.noise(clock * .5f, 91), home = (1 - sunk.y) * (region == 0 ? 1 : 0);
         mesh.object(p[2]);
-        mesh.glow(p[0], p[1], r * 5.6f * beat, r * 5.6f * beat, Motion.argb(.42f * dim, 0xFF6A3A));
+        mesh.glow(p[0], p[1], r * 5.6f * beat, r * 5.6f * beat, Motion.argb(.38f * dim, 0xFF6A3A));
+        if (home > .01f) mesh.glow(p[0], p[1], r * 13, r * 7, Motion.argb(.20f * home, 0xFF5A48));
+        rays(mesh, p[0], p[1], r, dim, home);
         mesh.glow(p[0], p[1], r * 2.7f, r * 2.7f, Motion.argb(.75f * dim, 0xFFA85A));
         light.key.set(0, 1, 0);
         sunModel.draw(mesh, c, half, new Matrix3f().rotateZ(.32f).rotateY(clock * .07f).rotateX(.4f), light, 1, 1, .8f + .2f * dim, 1);
         mesh.glow(p[0], p[1], r * 1.65f, r * 1.65f, Motion.argb(.60f * dim, 0xFFC98A));
+        // mercek: ufkun üstünde kaldığı kadar
+        float seen = dim * Motion.ease((horizon.above(cam.eye, c, sunk.y) + .035f) / .07f);
+        if (seen < .02f) return;
+        mesh.object(15);
+        float w = r * (9 + 5 * home) * beat, thin = Math.max(.5f, r * .055f);
+        mesh.line(p[0], p[1], p[0] - w, p[1], thin, 0, Motion.argb(.42f * seen, 0xFFC08A), 0xFF7A50, Mesh.ADD);
+        mesh.line(p[0], p[1], p[0] + w, p[1], thin, 0, Motion.argb(.42f * seen, 0xFFC08A), 0xFF7A50, Mesh.ADD);
+        float gx = width / 2f - p[0], gy = height / 2f - p[1];
+        for (int i = 0; i < 3; i++) {
+            float k = i == 0 ? .55f : i == 1 ? 1.35f : 1.9f, s = r * (i == 0 ? .5f : i == 1 ? 1.1f : .7f);
+            mesh.glow(p[0] + gx * k, p[1] + gy * k, s, s, Motion.argb(.10f * seen, i == 1 ? 0x7A8CFF : 0xFF9A6A));
+        }
+    }
+
+    /** Güneşin hüzmeleri: her biri kendi hızında uzayıp kısalır, yavaşça döner */
+    private void rays(Mesh mesh, float x, float y, float r, float dim, float home) {
+        for (int i = 0; i < 22; i++) {
+            float a = i * 6.2832f / 22 + .30f * Motion.noise(i * 7.1f, 3) + clock * .012f, n = .5f + .5f * Motion.noise(clock * .22f + i * 5.3f, 93);
+            float len = r * (3.2f + 4.2f * n) * (1 + .5f * home), wide = r * (.35f + .85f * n), c = (float) Math.cos(a), s = (float) Math.sin(a);
+            mesh.line(x + c * r * .6f, y + s * r * .6f, x + c * len, y + s * len, r * .22f, wide, Motion.argb((.05f + .10f * n) * dim, 0xFFB070), 0xFF7A4A, Mesh.ADD);
+        }
+    }
+
+    /** Dünyaların yörüngeleri: gezegenin arkasında parlayıp sönen ince iz */
+    private void paths(Mesh mesh, float show) {
+        if (show < .02f) return;
+        float cv = (float) Math.cos(VIEW[0]), sv = (float) Math.sin(VIEW[0]);
+        float[] a = new float[3], b = new float[3];
+        for (Body w : worlds) {
+            if (w.dying || w.appear.x < .3f || w.near < .3f) continue;
+            float from = w.angle + orbit * .10f / w.ring, fade = show * Math.min(1, w.appear.x) * w.dim * (w == hovered ? 1.8f : 1);
+            for (int i = 0; i <= 26; i++) {
+                float t = from - i * .040f, ca = (float) Math.cos(t) * w.ring, sa = (float) Math.sin(t) * w.ring;
+                boolean ok = cam.project(SUN.x + ca * cv + sa * sv, SUN.y - sa * TILT + ca * .10f + .30f * Motion.noise(t * 1.3f, w.seed & 63), SUN.z - ca * sv + sa * cv, b);
+                if (ok && i > 0 && a[2] > 0) {
+                    mesh.object((a[2] + b[2]) / 2 + .05f);
+                    float k0 = 1 - (i - 1) / 26f, k1 = 1 - i / 26f, wide = .055f * w.size * cam.scaleAt(b[2]);
+                    mesh.line(a[0], a[1], b[0], b[1], wide * k0, wide * k1, Motion.argb(.34f * fade * k0 * k0, w.tint()), Motion.argb(.34f * fade * k1 * k1, w.tint()), Mesh.ADD);
+                }
+                float[] o = a;
+                a = b;
+                b = o;
+                if (!ok) a[2] = 0;
+            }
+        }
     }
 
     /** En üstteki ışık: açılış karanlığı, dönüşteki beyaz, dalıştaki parlama */

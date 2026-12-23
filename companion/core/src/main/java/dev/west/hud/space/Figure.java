@@ -229,6 +229,7 @@ final class Figure {
 
     private void part(Mesh mesh, Part p, Voxels.Light light, float dim, float heat, int heatColor) {
         Vector3f eye = mesh.cam.eye;
+        rimColor = light.rimColor;
         for (int layer = 0; layer < 2; layer++) {
             for (int f = 0; f < 6; f++) {
                 if (f == 4 && !p.top || f == 5 && !p.bottom) continue;
@@ -251,10 +252,33 @@ final class Figure {
                 // yakın çekimde doku kaymasın diye yüz parçalara bölünür (GUI'de perspektif düzeltmesi yok)
                 int nx = tw >= 8 ? 4 : 2, ny = th >= 6 ? 3 : 2;
                 cells(mesh, A, B, C, D, nx, ny, tint, Mesh.SKIN, tu / 64, tv / 64, tw / 64, th / 64);
+                if (light.rimPower > .01f && layer == 0) {
+                    // sıyırarak görünen ve arkadaki güneşe bakan yüzler parlar
+                    float gx = eye.x - p.center.x, gy = eye.y - p.center.y, gz = eye.z - p.center.z, graze = 1 - Math.max(0, n.dot(gx, gy, gz)) / (float) Math.sqrt(gx * gx + gy * gy + gz * gz);
+                    float rim = light.rimPower * (float) Math.pow(graze, 1.3) * Math.max(0, n.dot(light.rim) + .12f);
+                    if (rim > .01f) cells(mesh, A, B, C, D, 1, 1, Motion.argb(Math.min(.8f, rim), light.rimColor), Mesh.COLOR, 0, 0, 0, 0);
+                    // öne bakan yüzün güneş tarafındaki kenarında ince ışık
+                    edge.set(A).sub(D).normalize();
+                    float s = edge.dot(light.rim) * light.rimPower;
+                    if (s > .05f) rim(mesh, A, B, C, D, .17f, s);
+                    else if (s < -.05f) rim(mesh, D, C, B, A, .17f, -s);
+                }
                 if (heat > .01f && layer == 0) cells(mesh, A, B, C, D, 1, 1, Motion.argb(heat, heatColor), Mesh.COLOR, 0, 0, 0, 0);
             }
         }
     }
+
+    private final Vector3f edge = new Vector3f();
+
+    private void rim(Mesh mesh, Vector3f A, Vector3f B, Vector3f C, Vector3f D, float wide, float power) {
+        at(A, B, C, D, 0, 0, 0);
+        at(A, B, C, D, 0, 1, 3);
+        at(A, B, C, D, wide, 1, 6);
+        at(A, B, C, D, wide, 0, 9);
+        mesh.fade(buf, Motion.argb(Math.min(.85f, power), rimColor), rimColor & 0xFFFFFF);
+    }
+
+    private int rimColor;
 
     private void cells(Mesh mesh, Vector3f A, Vector3f B, Vector3f C, Vector3f D, int nx, int ny, int argb, int kind, float u, float v, float w, float h) {
         for (int j = 0; j < ny; j++)
