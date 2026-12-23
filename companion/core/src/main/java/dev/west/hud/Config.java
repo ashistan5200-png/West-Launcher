@@ -41,6 +41,11 @@ public final class Config {
         public boolean smoothFont = true;
         /** Minecraft'ın başlık ekranı yerine West ana menüsü */
         public boolean customTitle = true;
+        /** Ana menü uzayda geçsin (küp gezegen dünyalar) */
+        public boolean spaceMenu = true;
+        /** Dünyaya girerken ve çıkarken ara sahne */
+        public boolean cutsceneArrival = true;
+        public boolean cutsceneExit = true;
         /** West arka plan müziği (menüde) */
         public boolean music = true;
         /** Müzik oyun içinde de çalsın (Minecraft'ın kendi müziğinin yerine) */

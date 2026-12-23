@@ -666,5 +666,18 @@
  "Arkadaşının \"WEST-SET:…\" kodunu kopyala, sonra buna bas. Eksik modlar Modrinth'ten kurulur.": "Copy your friend's \"WEST-SET:…\" code, then press this. Missing mods install from Modrinth.",
  "Panoda set kodu yok. Önce \"WEST-SET:…\" kodunu kopyala.": "No set code in the clipboard. Copy the \"WEST-SET:…\" code first.",
  "\"{0}\" seti eklendi · {1} içerik kuruldu": "Added set \"{0}\" · {1} items installed",
- "{0} tanesi bu sürüm için yok": "{0} not available for this version"
+ "{0} tanesi bu sürüm için yok": "{0} not available for this version",
+ "Yazarak dünya ara": "Type to search worlds",
+ "Yazarak sunucu ara": "Type to search servers",
+ "Liste görünümü": "List view",
+ "Yeni dünya": "New world",
+ "Doğrudan bağlan": "Direct connect",
+ "Dünyaya giriliyor": "Joining world",
+ "Atlamak için bir tuşa bas": "Press any key to skip",
+ "Uzay menüsü": "Space menu",
+ "Dünyaların küp gezegen olduğu ana menü.": "Main menu where worlds are cube planets.",
+ "Giriş sahnesi": "Arrival scene",
+ "Dünyaya girerken küplerden oluşma sahnesi.": "You assemble from cubes when entering a world.",
+ "Çıkış sahnesi": "Exit scene",
+ "Dünyadan çıkınca uzaya yükselme sahnesi.": "Rise back into space when leaving a world."
 }

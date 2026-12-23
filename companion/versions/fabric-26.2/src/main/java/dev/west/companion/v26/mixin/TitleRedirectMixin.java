@@ -1,8 +1,12 @@
 package dev.west.companion.v26.mixin;
 
+import dev.west.companion.v26.ArrivalHost;
 import dev.west.companion.v26.Game26;
 import dev.west.companion.v26.WestHost;
 import dev.west.hud.WestHud;
+import dev.west.hud.space.SpaceScene;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -19,6 +23,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class TitleRedirectMixin {
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen west$redirectTitle(Screen screen) {
+        // Uzay menüsünden girilen dünyanın yüklemesi bitti: giriş sahnesi
+        if (screen == null && SpaceScene.get().launching() && Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen
+                && Minecraft.getInstance().level != null) {
+            SpaceScene.get().reset();
+            var c = WestHud.config;
+            if (c != null && c.data.cutsceneArrival && c.data.animations) return new ArrivalHost();
+        }
         if (screen instanceof TitleScreen && WestHud.config != null && WestHud.customTitle()) {
             try {
                 Game26.refreshWorlds();

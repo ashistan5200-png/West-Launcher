@@ -253,6 +253,11 @@ public final class MenuScreen implements WestScreen {
         out.add(new Feature(Tr.t("Pürüzsüz yazı"), Tr.t("Piksel yazı tipi yerine yumuşak yazı."), Icon.TEXT, 2, () -> d.smoothFont, () -> d.smoothFont = !d.smoothFont, null));
         out.add(new Feature(Tr.t("Animasyonlar"), Tr.t("Menü geçişleri ve tuş parıltıları."), Icon.STAR, 2, () -> d.animations, () -> d.animations = !d.animations, null));
         out.add(new Feature(Tr.t("West ana menüsü"), Tr.t("Başlık ekranı yerine West menüsü."), Icon.LOGO, 3, () -> d.customTitle, () -> d.customTitle = !d.customTitle, null));
+        if (WestHud.game.supportsSpaceMenu()) {
+            out.add(new Feature(Tr.t("Uzay menüsü"), Tr.t("Dünyaların küp gezegen olduğu ana menü."), Icon.WORLD, 3, () -> d.spaceMenu, () -> d.spaceMenu = !d.spaceMenu, null));
+            out.add(new Feature(Tr.t("Giriş sahnesi"), Tr.t("Dünyaya girerken küplerden oluşma sahnesi."), Icon.PLAY, 3, () -> d.cutsceneArrival, () -> d.cutsceneArrival = !d.cutsceneArrival, null));
+            out.add(new Feature(Tr.t("Çıkış sahnesi"), Tr.t("Dünyadan çıkınca uzaya yükselme sahnesi."), Icon.BACK, 3, () -> d.cutsceneExit, () -> d.cutsceneExit = !d.cutsceneExit, null));
+        }
         out.add(new Feature(Tr.t("Mıknatıslı hizalama"), Tr.t("Düzenleyicide öğeler kenarlara yapışır."), Icon.MAGNET, 3, () -> d.snapping, () -> d.snapping = !d.snapping, null));
         return out;
     }
@@ -514,6 +519,11 @@ public final class MenuScreen implements WestScreen {
         y += 34;
         v = toggleRow(Tr.t("West ana menüsü"), Tr.t("Minecraft'ın başlık ekranı yerine West Client ana menüsü."), d.customTitle, x, y, w);
         if (v != d.customTitle) { d.customTitle = v; changed = true; }
+        if (WestHud.game.supportsSpaceMenu()) {
+            y += 34;
+            v = toggleRow(Tr.t("Uzay menüsü"), Tr.t("Dünyaların küp gezegen olduğu ana menü."), d.spaceMenu, x, y, w);
+            if (v != d.spaceMenu) { d.spaceMenu = v; changed = true; }
+        }
         y += 34;
         row(Tr.t("Menü tuşu"), Tr.t("Kontroller → West Companion'dan değiştirebilirsin."), x, y, w, 70);
         String key = Tr.t("Sağ Shift");

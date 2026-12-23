@@ -665,5 +665,18 @@
  "Arkadaşının \"WEST-SET:…\" kodunu kopyala, sonra buna bas. Eksik modlar Modrinth'ten kurulur.": "Kopiere den „WEST-SET:…“-Code deines Freundes und drück dann hier. Fehlende Mods werden von Modrinth installiert.",
  "Panoda set kodu yok. Önce \"WEST-SET:…\" kodunu kopyala.": "Kein Set-Code in der Zwischenablage. Kopiere zuerst den „WEST-SET:…“-Code.",
  "\"{0}\" seti eklendi · {1} içerik kuruldu": "Set „{0}“ hinzugefügt · {1} Inhalte installiert",
- "{0} tanesi bu sürüm için yok": "{0} für diese Version nicht verfügbar"
+ "{0} tanesi bu sürüm için yok": "{0} für diese Version nicht verfügbar",
+ "Yazarak dünya ara": "Tippen, um Welten zu suchen",
+ "Yazarak sunucu ara": "Tippen, um Server zu suchen",
+ "Liste görünümü": "Listenansicht",
+ "Yeni dünya": "Neue Welt",
+ "Doğrudan bağlan": "Direkt verbinden",
+ "Dünyaya giriliyor": "Welt wird betreten",
+ "Atlamak için bir tuşa bas": "Taste drücken zum Überspringen",
+ "Uzay menüsü": "Weltraummenü",
+ "Dünyaların küp gezegen olduğu ana menü.": "Hauptmenü, in dem Welten Würfelplaneten sind.",
+ "Giriş sahnesi": "Ankunftsszene",
+ "Dünyaya girerken küplerden oluşma sahnesi.": "Beim Betreten einer Welt entstehst du aus Würfeln.",
+ "Çıkış sahnesi": "Abschiedsszene",
+ "Dünyadan çıkınca uzaya yükselme sahnesi.": "Beim Verlassen schwebst du zurück ins All."
 }

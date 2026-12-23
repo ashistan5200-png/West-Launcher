@@ -91,7 +91,8 @@ public final class WestHud {
 
     /** West başlık ekranı (Minecraft'ın ana menüsünün yerine) */
     public static WestScreen home() {
-        return new dev.west.hud.screen.TitleHome();
+        return config != null && config.data.spaceMenu && game != null && game.supportsSpaceMenu()
+                ? new dev.west.hud.screen.SpaceHome() : new dev.west.hud.screen.TitleHome();
     }
 
     public static boolean customTitle() {

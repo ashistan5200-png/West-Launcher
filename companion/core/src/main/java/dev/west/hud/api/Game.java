@@ -86,6 +86,40 @@ public interface Game {
 
     default void joinWorld(String id) {}
 
+    // ───── Uzay menüsü ─────
+
+    /** Sürüm adaptörü uzay menüsünü çizebiliyor mu */
+    default boolean supportsSpaceMenu() { return false; }
+
+    /** Dünya simgesinin 16×16 küçültülmüş renkleri (RGB); yoksa null */
+    default int[] iconColors(String iconPath) { return null; }
+
+    default void editWorld(String id) {}
+
+    /** Onay sorar, onaylanırsa dünyayı siler */
+    default void deleteWorld(String id, String name) {}
+
+    default void addServer() {}
+
+    default void directConnect() {}
+
+    /** Oyuncunun skini ince kollu mu */
+    default boolean slimSkin() { return false; }
+
+    /** Bakışın düşey açısı (derece, aşağı +) */
+    default float pitch() { return 0; }
+
+    default float eyeHeight() { return 1.62f; }
+
+    /** Ayardaki dikey görüş açısı */
+    default float fov() { return 70; }
+
+    /** (x,y,z)'den (tx,ty,tz)'ye giderken ilk katı bloğa kadar olan oran (0–1) */
+    default float clip(double x, double y, double z, double tx, double ty, double tz) { return 1; }
+
+    /** Oyuncu hasar alıyor mu (ara sahne bırakılsın) */
+    default boolean hurt() { return false; }
+
     default boolean fullscreen() { return false; }
 
     default void toggleFullscreen() {}

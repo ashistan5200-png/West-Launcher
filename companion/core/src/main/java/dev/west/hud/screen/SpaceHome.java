@@ -1,0 +1,438 @@
+package dev.west.hud.screen;
+
+import dev.west.hud.Tr;
+import dev.west.hud.WestHud;
+import dev.west.hud.api.Game;
+import dev.west.hud.api.Gfx;
+import dev.west.hud.space.Body;
+import dev.west.hud.space.SpaceScene;
+import dev.west.hud.space.SpaceScene.Mode;
+import dev.west.hud.ui.Icons.Icon;
+import dev.west.hud.ui.Rota;
+import dev.west.hud.ui.Rota.Kind;
+import dev.west.hud.ui.Theme;
+import dev.west.hud.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Uzayda geçen ana menü: solda her zamanki West menüsü; "Tek oyunculu"da kamera galaksiye açılır ve dünyalar
+ * güneşin çevresinde küp gezegen olur, sunucular yıldız. Gezegene tıklayınca kart açılır, Oyna ile karakter uçar.
+ */
+public final class SpaceHome implements WestScreen, TitleHome.Nav {
+    private static final int MAX = 30;
+
+    private final SpaceScene scene = SpaceScene.get();
+    private final TitleHome title = new TitleHome(this);
+    private final Ui ui = new Ui();
+    private final Rota.Anim anim = new Rota.Anim();
+    private final long opened = System.nanoTime();
+    private final StringBuilder search = new StringBuilder();
+    private int width, height, tick;
+    private double lastDrag = Double.NaN;
+    private boolean joined, unsupported;
+    private Runnable pendingJoin;
+    private String signature = "";
+
+    public SpaceHome() {
+        if (scene.launching()) scene.reset();
+        scene.filter("");
+        if (scene.mode() != Mode.HOME) rebuild(scene.galaxy());
+    }
+
+    @Override
+    public WestScreen next() {
+        return unsupported ? new TitleHome() : null;
+    }
+
+    @Override
+    public void render(Gfx g, int mx, int my, float delta) {
+        Game game = WestHud.game;
+        width = g.width();
+        height = g.height();
+        scene.slim = game.slimSkin();
+        scene.low = WestHud.config.data.performanceMode;
+        scene.animate = WestHud.config.data.animations;
+        scene.pointer(mx * 2f / width - 1, 1 - my * 2f / height);
+        if (++tick % 40 == 0 && scene.mode() != Mode.HOME && !scene.launching()) rebuild(scene.galaxy());
+        boolean idle = scene.mode() == Mode.WORLDS || scene.mode() == Mode.SERVERS;
+        if (idle) scene.hover(scene.pick(mx, my));
+        else scene.hover(null);
+
+        if (!g.mesh(scene.frame(width, height).finish())) {
+            unsupported = true;
+            return;
+        }
+        g.nextLayer();
+
+        float time = (System.nanoTime() - opened) / 1e9f;
+        anim.frame();
+        ui.begin(g, WestHud.theme(), mx, my, time);
+        ui.animate = scene.animate;
+
+        float t = scene.modeTime();
+        switch (scene.mode()) {
+            case HOME -> {
+                if (scene.returning() && scene.riseTime() < 1.2f) break;
+                // galaksiden dönerken menü soldan kayarak gelir
+                float in = scene.animate && t < 1.1f && tick > 2 ? cubic((t - .55f) / .5f) : 1;
+                slidTitle(g, mx, my, delta, in, in >= 1);
+            }
+            case WORLDS, SERVERS -> {
+                if (scene.animate && t < .4f) slidTitle(g, mx, my, delta, 1 - cubic(t / .4f), false);
+                galaxy(g, mx, my, scene.animate ? cubic((t - .35f) / .6f) : 1);
+            }
+            case FOCUS -> card(g, mx, my, scene.animate ? cubic((t - .4f) / .4f) : 1);
+            case LAUNCH, LOADING -> {
+                if (scene.launchDone() && !joined && pendingJoin != null) {
+                    joined = true;
+                    pendingJoin.run();
+                }
+            }
+        }
+        ui.end();
+    }
+
+    private void slidTitle(Gfx g, int mx, int my, float delta, float in, boolean live) {
+        g.push();
+        g.translate(-(1 - in) * width * .55f, 0);
+        title.render(g, live ? mx : -999, live ? my : -999, delta);
+        g.pop();
+    }
+
+    private static float cubic(float x) {
+        float c = 1 - Math.max(0, Math.min(1, x));
+        return 1 - c * c * c;
+    }
+
+    // ───── galaksi ─────
+    private void galaxy(Gfx g, int mx, int my, float in) {
+        boolean worlds = scene.galaxy() == Mode.WORLDS;
+        int drop = Math.round((1 - in) * -40);
+        g.textBold(worlds ? Tr.t("Tek oyunculu") : Tr.t("Çok oyunculu"), 14, 12 + drop, Rota.TEXT, true);
+        long count = scene.bodies().stream().filter(b -> b.kind == Body.Kind.WORLD || b.kind == Body.Kind.SERVER).count();
+        String sub = count == 0 ? (worlds ? Tr.t("Henüz dünya yok") : Tr.t("Henüz sunucu yok"))
+                : worlds ? Tr.t("{0} dünya", count) : Tr.t("{0} sunucu", count);
+        g.text(sub, 14, 24 + drop, Rota.MUTED, true);
+
+        int sw = Math.min(170, width / 3), sx = width - sw - 14, sy = 10 + drop;
+        Ui.round(g, sx, sy, sw, 18, 9, 0xC8141230);
+        Ui.outline(g, sx, sy, sw, 18, 9, search.length() > 0 ? 0x88FF8A4C : Rota.LINE_STRONG);
+        String shown = search.length() == 0 ? (worlds ? Tr.t("Yazarak dünya ara") : Tr.t("Yazarak sunucu ara")) : search.toString();
+        g.text(ui.fit(shown, sw - 22), sx + 10, sy + 5, search.length() == 0 ? Rota.FAINT : Rota.TEXT, false);
+        if (search.length() > 0 && (tick / 10) % 2 == 0) g.fill(sx + 11 + g.textWidth(ui.fit(shown, sw - 22)), sy + 4, sx + 12 + g.textWidth(ui.fit(shown, sw - 22)), sy + 14, Rota.TEXT);
+
+        Body h = scene.hovered();
+        boolean all = scene.bodies().size() <= 13;
+        for (Body b : scene.bodies()) {
+            if (scene.appear(b) < .9f || in < .5f) continue;
+            if (b == h || covered(b)) continue;
+            if (all) {
+                String n = ui.fit(b.name, 90);
+                int ly = Math.round(scene.screenY(b) + scene.screenRadius(b)) + 3;
+                if (ly < height - 40) g.text(n, Math.round(scene.screenX(b)) - g.textWidth(n) / 2, ly, Theme.alpha(0xFFFFFFFF, 0x9C), true);
+            }
+        }
+        if (h != null) label(g, h);
+
+        int by = height - 28 - drop;
+        int x = 14;
+        x = chip("back", Tr.t("Geri"), Icon.BACK, Kind.GHOST, x, by, this::back);
+        x = chip("list", Tr.t("Liste görünümü"), Icon.BOX, Kind.GHOST, x, by,
+                () -> WestHud.game.open(worlds ? Game.Target.SINGLEPLAYER : Game.Target.MULTIPLAYER));
+        if (worlds) chip("new", Tr.t("Yeni dünya"), Icon.PLUS, Kind.PRIMARY, x, by, () -> WestHud.game.open(Game.Target.CREATE_WORLD));
+        else {
+            x = chip("direct", Tr.t("Doğrudan bağlan"), Icon.CHEVRON_RIGHT, Kind.GHOST, x, by, () -> WestHud.game.directConnect());
+            chip("add", Tr.t("Sunucu ekle"), Icon.PLUS, Kind.PRIMARY, x, by, () -> WestHud.game.addServer());
+        }
+    }
+
+    private int chip(String key, String text, Icon icon, Kind kind, int x, int y, Runnable run) {
+        int w = Rota.buttonWidth(ui.g, text, icon);
+        if (Rota.button(ui, anim, key, text, icon, kind, x, y, w, 20, true)) {
+            WestHud.game.click();
+            run.run();
+        }
+        return x + w + 6;
+    }
+
+    /** Adı, öndeki bir gezegenin üstüne düşüyorsa yazma */
+    private boolean covered(Body b) {
+        float x = scene.screenX(b), y = scene.screenY(b) + scene.screenRadius(b) + 7;
+        for (Body o : scene.bodies()) {
+            if (o == b || scene.screenRadius(o) <= scene.screenRadius(b)) continue;
+            float dx = x - scene.screenX(o), dy = y - scene.screenY(o), r = scene.screenRadius(o) * .8f;
+            if (dx * dx + dy * dy < r * r) return true;
+        }
+        return false;
+    }
+
+    private void label(Gfx g, Body b) {
+        String name = b.name, info = info(b);
+        int w = Math.max(g.textBoldWidth(name), Rota.smallWidth(g, info)) + 16, h = info.isEmpty() ? 17 : 28;
+        int x = Rota.clamp(Math.round(scene.screenX(b)) - w / 2, 4, width - w - 4);
+        int y = Math.max(4, Math.round(scene.screenY(b) - scene.screenRadius(b)) - h - 7);
+        g.nextLayer();
+        Ui.round(g, x, y, w, h, 8, 0xE8161338);
+        Ui.outline(g, x, y, w, h, 8, 0x66FF8A4C);
+        g.textBold(name, x + 8, y + 5, Rota.TEXT, false);
+        if (!info.isEmpty()) Rota.small(g, info, x + 8, y + 17, Rota.MUTED);
+    }
+
+    private String info(Body b) {
+        if (b.kind == Body.Kind.WORLD) {
+            for (Game.WorldInfo w : WestHud.game.worlds(MAX))
+                if (w.id().equals(b.key)) return mode(w.mode()) + (w.hardcore() ? " · " + Tr.t("Zorlu") : "");
+        } else if (b.kind == Body.Kind.SERVER) {
+            List<Game.ServerInfo> l = WestHud.game.servers(MAX);
+            if (b.index < l.size()) return status(l.get(b.index).address());
+        }
+        return "";
+    }
+
+    private static String mode(int m) {
+        return switch (Math.max(0, Math.min(3, m))) {
+            case 1 -> Tr.t("Yaratıcı");
+            case 2 -> Tr.t("Macera");
+            case 3 -> Tr.t("İzleyici");
+            default -> Tr.t("Hayatta kalma");
+        };
+    }
+
+    private String status(String address) {
+        Game.ServerStatus st = WestHud.game.serverStatus(address);
+        if (st == null || st.state() == 0) return Tr.t("Bağlanılıyor…");
+        if (st.state() == 1) return Tr.t("{0}/{1} çevrimiçi · {2} ms", st.online(), st.max(), st.ping());
+        return st.state() == 3 ? Tr.t("Uyumsuz sürüm") : Tr.t("Ulaşılamıyor");
+    }
+
+    // ───── seçili gezegen kartı ─────
+    private void card(Gfx g, int mx, int my, float in) {
+        Body b = scene.focused();
+        if (b == null) {
+            scene.go(scene.galaxy());
+            return;
+        }
+        boolean world = b.kind == Body.Kind.WORLD;
+        int w = Rota.clamp(Math.round(width * .34f), 170, 240), h = world ? 126 : 100;
+        int x = 14 - Math.round((1 - in) * (w + 30)), y = (height - h) / 2;
+        Ui.round(g, x, y, w, h, 14, 0xE4141130);
+        Ui.outline(g, x, y, w, h, 14, Rota.LINE_STRONG);
+        g.textBold(ui.fit(b.name, w - 24), x + 12, y + 12, Rota.TEXT, false);
+        Rota.smallFit(ui, info(b), x + 12, y + 25, w - 24, Rota.MUTED);
+        int by = y + 40;
+        if (Rota.button(ui, anim, "cplay", world ? Tr.t("Oyna") : Tr.t("Katıl"), Icon.PLAY, Kind.PRIMARY, x + 10, by, w - 20, 24, true)) {
+            WestHud.game.click();
+            start(b);
+        }
+        by += 30;
+        if (world) {
+            int half = (w - 26) / 2;
+            if (Rota.button(ui, anim, "cedit", Tr.t("Düzenle"), Icon.GEAR, Kind.GHOST, x + 10, by, half, 20, true)) {
+                WestHud.game.click();
+                WestHud.game.editWorld(b.key);
+            }
+            if (Rota.button(ui, anim, "cdel", Tr.t("Sil"), Icon.EXIT, Kind.DANGER, x + 16 + half, by, half, 20, true)) {
+                WestHud.game.click();
+                WestHud.game.deleteWorld(b.key, b.name);
+            }
+            by += 26;
+        }
+        if (Rota.button(ui, anim, "cback", Tr.t("Geri"), Icon.BACK, Kind.QUIET, x + 10, by, w - 20, 20, true)) {
+            WestHud.game.click();
+            back();
+        }
+    }
+
+    // ───── eylemler ─────
+    private void start(Body b) {
+        joined = false;
+        if (b.kind == Body.Kind.SERVER) {
+            int i = b.index;
+            pendingJoin = () -> WestHud.game.joinServer(i);
+        } else {
+            String id = b.key;
+            pendingJoin = () -> WestHud.game.joinWorld(id);
+        }
+        scene.launch(b);
+        WestHud.game.playSound("entity.ender_eye.launch", .7f, 1f);
+    }
+
+    private void rebuild(Mode kind) {
+        Game game = WestHud.game;
+        List<Body> list = new ArrayList<>();
+        StringBuilder sig = new StringBuilder(kind.name());
+        if (kind == Mode.SERVERS) {
+            List<Game.ServerInfo> servers = game.servers(MAX);
+            for (Game.ServerInfo s : servers) {
+                Body b = new Body(Body.Kind.SERVER, s.address(), s.name());
+                Game.ServerStatus st = game.serverStatus(s.address());
+                b.state = st == null ? 0 : st.state();
+                list.add(b);
+                sig.append('|').append(s.address()).append(s.name()).append(b.state);
+            }
+            list.add(new Body(Body.Kind.NEW_SERVER, "#server", Tr.t("Sunucu ekle")));
+        } else {
+            for (Game.WorldInfo w : game.worlds(MAX)) {
+                Body b = body(w);
+                list.add(b);
+                sig.append('|').append(w.id()).append(w.name()).append(w.hardcore());
+            }
+            list.add(new Body(Body.Kind.NEW_WORLD, "#new", Tr.t("Yeni dünya")));
+        }
+        if (sig.toString().equals(signature)) return;
+        signature = sig.toString();
+        scene.setBodies(kind, list);
+    }
+
+    private static Body body(Game.WorldInfo w) {
+        Body b = new Body(Body.Kind.WORLD, w.id(), w.name());
+        b.hardcore = w.hardcore();
+        b.icon = WestHud.game.iconColors(w.iconPath());
+        return b;
+    }
+
+    private void open(Mode kind) {
+        search.setLength(0);
+        scene.filter("");
+        signature = "";
+        rebuild(kind);
+        scene.go(kind);
+        WestHud.game.playSound("item.elytra.flying", .25f, 1.6f);
+    }
+
+    @Override
+    public void singleplayer() {
+        open(Mode.WORLDS);
+    }
+
+    @Override
+    public void multiplayer() {
+        open(Mode.SERVERS);
+    }
+
+    @Override
+    public void play(Game.WorldInfo world) {
+        Body b = body(world);
+        for (Body o : scene.bodies()) if (o.key.equals(b.key)) b = o;
+        joined = false;
+        pendingJoin = () -> WestHud.game.joinWorld(world.id());
+        scene.launchInto(b);
+        WestHud.game.playSound("entity.ender_eye.launch", .7f, 1f);
+    }
+
+    private void back() {
+        if (scene.mode() == Mode.FOCUS) scene.go(scene.galaxy());
+        else if (scene.mode() == Mode.WORLDS || scene.mode() == Mode.SERVERS) scene.go(Mode.HOME);
+    }
+
+    // ───── girdi ─────
+    @Override
+    public void mouseClicked(double x, double y, int button) {
+        lastDrag = x;
+        if (button != 0) return;
+        switch (scene.mode()) {
+            case HOME -> title.mouseClicked(x, y, button);
+            case WORLDS, SERVERS -> {
+                ui.click((int) x, (int) y, button);
+                if (y < 36 || y > height - 34) return;
+                Body b = scene.pick((float) x, (float) y);
+                if (b == null) return;
+                WestHud.game.click();
+                if (b.kind == Body.Kind.NEW_WORLD) WestHud.game.open(Game.Target.CREATE_WORLD);
+                else if (b.kind == Body.Kind.NEW_SERVER) WestHud.game.addServer();
+                else scene.focus(b);
+            }
+            case FOCUS -> {
+                ui.click((int) x, (int) y, button);
+                // odaktaki gezegene bir daha tıklamak da oynatır
+                Body b = scene.pick((float) x, (float) y);
+                if (b != null && b == scene.focused() && x > width * .4 && scene.modeTime() > .8f) start(b);
+            }
+            default -> {}
+        }
+    }
+
+    @Override
+    public void mouseDragged(double x, double y, int button) {
+        if (!Double.isNaN(lastDrag) && !scene.launching()) scene.drag((float) (x - lastDrag));
+        lastDrag = x;
+    }
+
+    @Override
+    public void mouseReleased(double x, double y, int button) {
+        lastDrag = Double.NaN;
+    }
+
+    @Override
+    public boolean keyPressed(int key) {
+        Mode m = scene.mode();
+        if (m == Mode.WORLDS || m == Mode.SERVERS) {
+            if (key == 259 && search.length() > 0) {
+                search.setLength(search.length() - 1);
+                scene.filter(search.toString());
+                return true;
+            }
+            if (key == 257 && search.length() > 0) {
+                String q = search.toString().toLowerCase(java.util.Locale.ROOT);
+                for (Body b : scene.bodies())
+                    if ((b.kind == Body.Kind.WORLD || b.kind == Body.Kind.SERVER) && b.name.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                        scene.focus(b);
+                        return true;
+                    }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void charTyped(char c) {
+        Mode m = scene.mode();
+        if ((m == Mode.WORLDS || m == Mode.SERVERS) && search.length() < 40 && c >= 32) {
+            search.append(c);
+            scene.filter(search.toString());
+        }
+    }
+
+    @Override
+    public WestScreen escape() {
+        if (search.length() > 0 && (scene.mode() == Mode.WORLDS || scene.mode() == Mode.SERVERS)) {
+            search.setLength(0);
+            scene.filter("");
+        } else back();
+        return this;
+    }
+
+    /** Dünya dışındaki Minecraft ekranlarının manzarası yerine uzay */
+    public static boolean drawBackdrop(Gfx g) {
+        var c = WestHud.config;
+        if (c == null || !c.data.spaceMenu || !WestHud.customTitle()) return false;
+        return g.mesh(SpaceScene.get().backdrop(g.width(), g.height()).finish());
+    }
+
+    // ───── yükleme ekranı ─────
+    /** Minecraft'ın yükleme ekranının yerine: sahne sürer, gezegenin çevresindeki halka dolar */
+    public static boolean drawLoading(Gfx g, float progress) {
+        SpaceScene scene = SpaceScene.get();
+        if (!scene.launching()) return false;
+        scene.loading();
+        scene.progress(progress);
+        if (!g.mesh(scene.frame(g.width(), g.height()).finish())) return false;
+        g.nextLayer();
+        String s = Tr.t("Dünyaya giriliyor") + (progress > 0 ? "  " + Math.round(progress * 100) + "%" : "");
+        g.textBold(s, (g.width() - g.textBoldWidth(s)) / 2, g.height() - 34, Rota.TEXT, true);
+        int w = 140, x = (g.width() - w) / 2;
+        Ui.round(g, x, g.height() - 19, w, 4, 2, 0x44FFFFFF);
+        if (progress > .01f) Ui.round(g, x, g.height() - 19, Math.max(4, Math.round(w * progress)), 4, 2, 0xFFFF8A4C);
+        return true;
+    }
+
+    /** Dünyadan çıkılırken (kaydediliyor ekranının yerine) */
+    public static boolean drawLeaving(Gfx g) {
+        SpaceScene scene = SpaceScene.get();
+        if (!scene.returning()) return false;
+        if (!g.mesh(scene.frame(g.width(), g.height()).finish())) return false;
+        return true;
+    }
+}

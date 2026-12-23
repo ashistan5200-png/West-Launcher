@@ -56,6 +56,17 @@ public final class Gfx26 implements Gfx {
     private static java.util.function.Supplier<net.minecraft.world.entity.player.PlayerSkin> skin;
 
     @Override
+    public boolean mesh(java.util.List<dev.west.hud.space.Mesh.Quad> quads) {
+        try {
+            SpaceMesh.submit(g, quads);
+            return true;
+        } catch (Throwable t) {
+            WestHud.LOG.warn("Uzay sahnesi çizilemedi: {}", t.toString());
+            return false;
+        }
+    }
+
+    @Override
     public void playerFace(int x, int y, int size) {
         Minecraft mc = Minecraft.getInstance();
         if (skin == null) skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);

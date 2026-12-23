@@ -36,6 +36,25 @@ public final class TitleHome implements WestScreen {
 
     private final dev.west.hud.compat.ModCards cards = new dev.west.hud.compat.ModCards();
 
+    /** Uzay menüsü kullanırken: arka planı o çizer, gezinme düğmeleri sahneyi yönlendirir */
+    interface Nav {
+        void singleplayer();
+
+        void multiplayer();
+
+        void play(Game.WorldInfo world);
+    }
+
+    private final Nav nav;
+
+    public TitleHome() {
+        this(null);
+    }
+
+    TitleHome(Nav nav) {
+        this.nav = nav;
+    }
+
     @Override
     public void render(Gfx g, int mx, int my, float delta) {
         Theme t = WestHud.theme();
@@ -48,17 +67,17 @@ public final class TitleHome implements WestScreen {
         List<Game.WorldInfo> worlds = game.worlds(1);
         int sw = g.width(), sh = g.height();
 
-        g.panorama(delta);
-        float in = ease(time * 3f);
+        if (nav == null) g.panorama(delta);
+        float in = ease(nav == null ? time * 3f : (time - .5f) * 2.2f);
         compact = sh < 270;
 
         // ── sahne: solda koyu geçiş (okunaklılık), sağda ayakta duran karakter ──
         int barH = compact ? 22 : 26;
-        int fade = Math.round(sw * 0.62f), steps = Math.max(16, fade / 2);
+        int fade = Math.round(sw * (nav == null ? 0.62f : 0.5f)), steps = Math.max(16, fade / 2);
         for (int i = 0; i < steps; i++) {
             int x1 = fade * i / steps, x2 = fade * (i + 1) / steps;
             float f = 1f - (float) i / steps;
-            g.fill(x1, 0, x2, sh - barH, Theme.alpha(0xFF0D0B22, Math.round(0xD0 * f * f)));
+            g.fill(x1, 0, x2, sh - barH, Theme.alpha(0xFF0D0B22, Math.round((nav == null ? 0xD0 : 0x90 * in) * f * f)));
         }
         g.gradient(0, sh - barH - 24, sw, sh - barH, 0x00000000, 0x50000000);
         g.fill(0, sh - barH, sw, sh, 0xD00F0D26);
@@ -68,7 +87,7 @@ public final class TitleHome implements WestScreen {
         int m0 = Rota.clamp(Math.round(sw * 0.07f), 14, 64);
         int figW = Math.round(figH * 0.62f);
         int figX = Math.max(Math.round(sw * 0.72f), m0 + colW + figW / 2 + 10);
-        boolean showFig = figX + figW / 2 <= sw - 6 && sw >= 330;
+        boolean showFig = nav == null && figX + figW / 2 <= sw - 6 && sw >= 330;
         float yaw = Math.max(-40f, Math.min(40f, (mx - figX) * 0.25f)) + (ui.animate ? (float) Math.sin(time * 0.6) * 4f : 0f);
         if (showFig) g.playerStanding(figX, sh - barH - 10, Math.round(figH * in), yaw);
         g.nextLayer();
@@ -131,7 +150,8 @@ public final class TitleHome implements WestScreen {
         if (!compact) btnY = y + heroH - btnH - 8;
         if (Rota.button(ui, anim, "play", wo != null ? Tr.t("Dünyaya gir") : Tr.t("Yeni dünya oluştur"), wo != null ? Icon.PLAY : Icon.PLUS, Kind.PRIMARY, x + 8, btnY, colW - 16, btnH, true)) {
             game.click();
-            if (wo != null) game.joinWorld(wo.id());
+            if (wo != null && nav != null) nav.play(wo);
+            else if (wo != null) game.joinWorld(wo.id());
             else game.open(Game.Target.CREATE_WORLD);
         }
         y += heroH;
@@ -161,11 +181,13 @@ public final class TitleHome implements WestScreen {
         int tw = (colW - gap) / 2;
         if (tile(g, "sp", Icon.USER, Tr.t("Tek oyunculu"), x, y, tw, tileH, false)) {
             game.click();
-            game.open(Game.Target.SINGLEPLAYER);
+            if (nav != null) nav.singleplayer();
+            else game.open(Game.Target.SINGLEPLAYER);
         }
         if (tile(g, "mp", Icon.USERS, Tr.t("Çok oyunculu"), x + tw + gap, y, tw, tileH, false)) {
             game.click();
-            game.open(Game.Target.MULTIPLAYER);
+            if (nav != null) nav.multiplayer();
+            else game.open(Game.Target.MULTIPLAYER);
         }
         y += tileH + gap;
         if (hubOn) {
