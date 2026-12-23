@@ -1,15 +1,18 @@
 package dev.west.companion.v26.mixin;
 
-import dev.west.companion.v26.ArrivalHost;
+import dev.west.companion.v26.CinemaHost;
 import dev.west.companion.v26.Game26;
 import dev.west.companion.v26.WestHost;
 import dev.west.hud.WestHud;
+import dev.west.hud.screen.Cinema;
+import dev.west.hud.screen.SpaceHome;
 import dev.west.hud.space.SpaceScene;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -26,11 +29,13 @@ public class TitleRedirectMixin {
         // Uzay menüsünden girilen dünyanın yüklemesi bitti: giriş sahnesi
         if (screen == null && SpaceScene.get().launching() && Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen
                 && Minecraft.getInstance().level != null) {
-            SpaceScene.get().reset();
             var c = WestHud.config;
-            if (c != null && c.data.cutsceneArrival && c.data.animations) return new ArrivalHost();
+            if (c != null && c.data.animations) return new CinemaHost(Cinema.arrival(c.data.cutsceneArrival));
+            SpaceScene.get().reset();
         }
-        if (screen instanceof TitleScreen && WestHud.config != null && WestHud.customTitle()) {
+        // Dünya, uzay menüsü dışından (dünya oluşturma ekranı gibi) yükleniyor
+        if (screen instanceof LevelLoadingScreen && Minecraft.getInstance().level == null) WestHud.safe("yeni gezegen", SpaceHome::freshWorld);
+        if ((screen instanceof TitleScreen || screen instanceof JoinMultiplayerScreen && SpaceScene.get().returning()) && WestHud.config != null && WestHud.customTitle()) {
             try {
                 Game26.refreshWorlds();
                 return new WestHost(WestHud.home());

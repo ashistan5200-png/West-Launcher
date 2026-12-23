@@ -255,8 +255,8 @@ public final class MenuScreen implements WestScreen {
         out.add(new Feature(Tr.t("West ana menüsü"), Tr.t("Başlık ekranı yerine West menüsü."), Icon.LOGO, 3, () -> d.customTitle, () -> d.customTitle = !d.customTitle, null));
         if (WestHud.game.supportsSpaceMenu()) {
             out.add(new Feature(Tr.t("Uzay menüsü"), Tr.t("Dünyaların küp gezegen olduğu ana menü."), Icon.WORLD, 3, () -> d.spaceMenu, () -> d.spaceMenu = !d.spaceMenu, null));
-            out.add(new Feature(Tr.t("Giriş sahnesi"), Tr.t("Dünyaya girerken küplerden oluşma sahnesi."), Icon.PLAY, 3, () -> d.cutsceneArrival, () -> d.cutsceneArrival = !d.cutsceneArrival, null));
-            out.add(new Feature(Tr.t("Çıkış sahnesi"), Tr.t("Dünyadan çıkınca uzaya yükselme sahnesi."), Icon.BACK, 3, () -> d.cutsceneExit, () -> d.cutsceneExit = !d.cutsceneExit, null));
+            out.add(new Feature(Tr.t("Giriş sahnesi"), Tr.t("Dünyaya girerken gökten iniş sahnesi."), Icon.PLAY, 3, () -> d.cutsceneArrival, () -> d.cutsceneArrival = !d.cutsceneArrival, null));
+            out.add(new Feature(Tr.t("Çıkış sahnesi"), Tr.t("Dünyadan çıkarken uzaya fırlama sahnesi."), Icon.BACK, 3, () -> d.cutsceneExit, () -> d.cutsceneExit = !d.cutsceneExit, null));
         }
         out.add(new Feature(Tr.t("Mıknatıslı hizalama"), Tr.t("Düzenleyicide öğeler kenarlara yapışır."), Icon.MAGNET, 3, () -> d.snapping, () -> d.snapping = !d.snapping, null));
         return out;

@@ -1,6 +1,6 @@
 package dev.west.companion.v121;
 
-import dev.west.hud.screen.Arrival;
+import dev.west.hud.screen.Cinema;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -8,13 +8,14 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Dünyaya giriş sahnesinin ekranı: oyun durmaz, arayüz ve eldeki eşya gizlenir. */
-public final class ArrivalHost extends Screen {
-    public final Arrival arrival = new Arrival();
+/** Dünyaya giriş ve çıkış sahnelerinin ekranı: arayüz ve eldeki eşya gizlenir; yalnızca çıkarken oyun durur. */
+public final class CinemaHost extends Screen {
+    public final Cinema cinema;
     private boolean hidHud;
 
-    public ArrivalHost() {
+    public CinemaHost(Cinema cinema) {
         super(Component.literal("West"));
+        this.cinema = cinema;
     }
 
     @Override
@@ -28,7 +29,7 @@ public final class ArrivalHost extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        arrival.render(new Gfx121(g), mouseX, mouseY, delta);
+        cinema.render(new Gfx121(g), mouseX, mouseY, delta);
     }
 
     @Override
@@ -36,25 +37,25 @@ public final class ArrivalHost extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return arrival.keyPressed(event.key());
+        return cinema.keyPressed(event.key());
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-        arrival.mouseClicked(event.x(), event.y(), event.button());
+        cinema.mouseClicked(event.x(), event.y(), event.button());
         return true;
     }
 
     @Override
     public void removed() {
-        arrival.removed();
+        cinema.removed();
         if (hidHud) Minecraft.getInstance().options.hideGui = false;
         hidHud = false;
     }
 
     @Override
     public boolean isPauseScreen() {
-        return false;
+        return cinema.leaving();
     }
 
     @Override

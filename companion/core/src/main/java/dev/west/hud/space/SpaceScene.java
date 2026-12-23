@@ -2,14 +2,14 @@ package dev.west.hud.space;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
+import java.util.Locale;
+import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
 /**
- * Uzay menüsünün sahnesi. Tek kopyadır: alt ekranlardan dönünce, yüklenirken ve dünyadan çıkarken
- * aynı sahne kaldığı yerden devam eder. Ekran ve düğmeler {@code SpaceHome} içindedir.
+ * Uzay menüsünün sahnesi: kesmesiz tek plan. Karakter başlangıçta bir noktada süzülür, arkasında dünyaların
+ * dolandığı güneş vardır; "Tek oyunculu"da oraya, "Çok oyunculu"da yandaki yıldız kümesine uçar, kamera peşinden gider.
+ * Tek kopyadır: alt ekranlar, yükleme ve dünyadan çıkış aynı sahneyi kaldığı yerden sürdürür.
  */
 public final class SpaceScene {
     public enum Mode { HOME, WORLDS, SERVERS, FOCUS, LAUNCH, LOADING }
@@ -18,59 +18,65 @@ public final class SpaceScene {
 
     public static SpaceScene get() { return INSTANCE; }
 
-    public static final float LAUNCH_SECONDS = 2.5f;
+    /** Oyna'ya basıldıktan ne kadar sonra dünya yüklenmeye başlar (karakter o sırada seyir uçuşuna geçmiş olur) */
+    private static final float LAUNCH_SECONDS = 2.35f;
+    /** Yükleme bitince gezegene dalış */
+    public static final float DIVE_SECONDS = 1.0f;
+
+    private static final Vector3f HOME = new Vector3f(0, 0, 0), SUN = new Vector3f(-12.1f, -2.4f, -25), CLUSTER = new Vector3f(-25, 2.5f, 7);
+    /** Seyir uçuşunda karakter küçülür: kamera gezegene yaklaşırken uzaklık ve büyüklük duygusu */
+    private static final float TINY = .42f;
+    /** Kümelere bakış yönü (dünyalar, sunucular) ve yörünge düzleminin kameraya doğru eğimi */
+    private static final float[] VIEW = { .34f, 1.75f };
+    private static final float TILT = .36f;
 
     public boolean slim, low, animate = true;
+
+    private final Motion.Clock timer = new Motion.Clock();
     private Mode mode = Mode.HOME, galaxy = Mode.WORLDS;
-    private float clock, modeTime, orbit, intro, rise = -1, flash;
-    private long last;
-    private boolean started, returning;
+    private float clock, modeTime, orbit, orbitSpeed = 1;
 
-    private final Cam cam = new Cam(), from = new Cam(), to = new Cam();
-    private float tween = 1, tweenLen = 1;
-    private boolean tweenArc;
+    // ── kamera: bir noktanın çevresinde küresel koordinatlar; her kanal ayrı ayrı yumuşar ──
+    private final Cam cam = new Cam(), ideal = new Cam();
+    private static final int PX = 0, PY = 1, PZ = 2, YAW = 3, PITCH = 4, DIST = 5, SX = 6, SY = 7, FOV = 8, ROLL = 9;
+    private final Motion.Smooth[] rig = new Motion.Smooth[10];
+    private final float[] want = new float[10];
+    private float rigSpeed = 3, hold, launchLength = 2.35f;
+    private boolean rigKnown;
+    private float shake, lookX, lookY, mouseX, mouseY;
 
-    private final List<Body> bodies = new ArrayList<>();
+    private final Astronaut man = new Astronaut();
+    private final Motion.Smooth size = new Motion.Smooth(1);
+    private final Vector3f spot = new Vector3f(), aim = new Vector3f(), stream = new Vector3f(), sway = new Vector3f();
+    private final Vector3f aim2 = new Vector3f(), sight = new Vector3f();
+    private float bank, solo;
+    private final Fx fx = new Fx();
+    private final Sky sky = new Sky();
+    private final Voxels.Light light = new Voxels.Light();
+    private final Vector3f tmp = new Vector3f(), axis = new Vector3f(0, 0, 1);
+
+    private final List<Body> worlds = new ArrayList<>(), servers = new ArrayList<>();
     private Body focus, hovered;
     private String filter = "";
-    private float mouseX, mouseY, lookX, lookY;
+    private float far = 1;
 
-    private final Figure.Pose pose = new Figure.Pose(), other = new Figure.Pose();
-    private final Vector3f figPos = new Vector3f(), goal = new Vector3f(), flyStart = new Vector3f(), flyEnd = new Vector3f(), flyMid = new Vector3f();
-    private boolean figPlaced;
-    private boolean startAnchored;
-    private float startX, startY, startDepth;
-    private int lastWidth, lastHeight;
-    private float figYaw, figPitch, spinExtra, spinVel, actionClock;
-    private int action;
-    private final Matrix4f figRoot = new Matrix4f();
-
-    private record Cube(Vector3f from, float u, float v, float light, float delay, float sx, float sy, float sz) {}
-
-    private final List<Cube> cubes = new ArrayList<>();
-    private boolean shattered;
-
+    private float entrance = 1e9f, returnTime = -1, idle, bitClock, power, rush, asideTime = 1e9f, aside;
+    /** Seyirde güneş hangi yanda kalıyor (kamera öbür yana açılır) */
+    private float sunSide = 1;
+    private boolean fromWhite, started, dive, wantDive;
+    private float diveTime, loadGoal, loadShown;
+    private int acts;
     private final Mesh meshA = new Mesh(), meshB = new Mesh();
     private boolean flip;
-
-    private final float[][] stars = new float[900][5];
+    private int width = 480, height = 270;
 
     private SpaceScene() {
-        Random r = new Random(7);
-        for (float[] s : stars) {
-            float z = r.nextFloat() * 2 - 1, a = r.nextFloat() * 6.2832f, h = (float) Math.sqrt(1 - z * z);
-            s[0] = h * (float) Math.cos(a);
-            s[1] = z;
-            s[2] = h * (float) Math.sin(a);
-            s[3] = r.nextFloat();
-            s[4] = r.nextFloat() * 6.2832f;
-        }
+        for (int i = 0; i < rig.length; i++) rig[i] = new Motion.Smooth();
     }
 
     // ───── durum ─────
     public Mode mode() { return mode; }
 
-    /** Galaksi görünümü dünyalar mı sunucular mı gösteriyor */
     public Mode galaxy() { return galaxy; }
 
     public Body focused() { return focus; }
@@ -79,11 +85,15 @@ public final class SpaceScene {
 
     public float modeTime() { return modeTime; }
 
-    public List<Body> bodies() { return bodies; }
+    public List<Body> bodies() { return galaxy == Mode.SERVERS ? servers : worlds; }
+
+    public List<Body> worlds() { return worlds; }
+
+    public List<Body> servers() { return servers; }
 
     public boolean launching() { return mode == Mode.LAUNCH || mode == Mode.LOADING; }
 
-    public boolean launchDone() { return mode == Mode.LAUNCH && modeTime >= (animate ? LAUNCH_SECONDS : .25f); }
+    public boolean launchDone() { return mode == Mode.LAUNCH && modeTime >= (animate ? launchLength : .2f); }
 
     public float screenX(Body b) { return b.sx; }
 
@@ -91,139 +101,283 @@ public final class SpaceScene {
 
     public float screenRadius(Body b) { return b.sr; }
 
-    public float appear(Body b) { return b.appear; }
+    public float appear(Body b) { return b.sr <= 0 ? 0 : b.appear.x; }
+
+    /** Gezegen adı bu noktada güneşin üstüne düşer mi */
+    public boolean overStar(float x, float y) {
+        Vector3f c = galaxy == Mode.SERVERS ? CLUSTER : SUN;
+        float[] p = new float[3];
+        if (!cam.project(c.x, c.y, c.z, p)) return false;
+        float r = 1.5f * cam.scaleAt(p[2]);
+        return Math.hypot(x - p[0], y - p[1]) < r + 6;
+    }
 
     public void pointer(float nx, float ny) {
-        mouseX = nx;
-        mouseY = ny;
+        mouseX = Motion.clamp(nx, -1, 1);
+        mouseY = Motion.clamp(ny, -1, 1);
     }
 
-    public void filter(String f) { filter = f.toLowerCase(java.util.Locale.ROOT); }
+    public void filter(String f) { filter = f.toLowerCase(Locale.ROOT); }
 
-    public void drag(float dx) {
-        spinExtra += dx * .012f;
-        spinVel = dx * .35f;
+    /** Karakteri fareyle çevirme: dönme hızı verir, yay onu geri getirir */
+    public void drag(float dx) { man.poke(dx * .55f); }
+
+    /** Karaktere tıklandı mı */
+    public boolean onFigure(float x, float y) {
+        float[] p = new float[3];
+        if (!cam.project(man.pos.x, man.pos.y, man.pos.z, p)) return false;
+        float r = cam.scaleAt(p[2]) * man.scale;
+        return Math.abs(x - p[0]) < r * .55f && Math.abs(y - p[1]) < r;
     }
 
-    /** Dünyadan çıkılıyor: karakter aşağıdan uzaya yükselsin */
+    public void poke() {
+        if (man.flying() || man.act() == Astronaut.Act.FLIP) return;
+        man.act(Astronaut.Act.FLIP);
+        idle = 0;
+    }
+
+    /** Menü ne kadar içeride (0 dışarıda, 1 yerinde) */
+    public float menuIn() {
+        if (!animate) return mode == Mode.HOME ? 1 : 0;
+        if (mode != Mode.HOME) return 1 - Motion.ease(modeTime / .45f);
+        return Motion.out(Math.min(entrance - 1.75f, modeTime - .55f) / .8f);
+    }
+
+    /** Galaksi ve kart arayüzü için giriş */
+    public float panelIn(float delay) { return animate ? Motion.out((modeTime - delay) / .6f) : 1; }
+
+    /** Dünyadan çıkılıyor: beyazın içinden uzaya geri dönüş */
     public void beginReturn() {
         reset();
-        returning = true;
-        rise = 0;
-        flash = 1;
+        returnTime = 0;
+        enter(true);
     }
 
-    public boolean returning() { return returning; }
+    public boolean returning() { return returnTime >= 0; }
 
-    public float riseTime() { return rise; }
-
-    /** Ana ekrana sıfırla (yükleme bitti ya da vazgeçildi) */
+    /** Ana ekrana sıfırla (dünya açıldı ya da vazgeçildi) */
     public void reset() {
         mode = Mode.HOME;
-        modeTime = 0;
+        hold = 0;
+        galaxy = Mode.WORLDS;
+        modeTime = 10;
         focus = null;
         hovered = null;
-        cubes.clear();
-        shattered = false;
-        figPlaced = false;
-        tween = 1;
+        dive = wantDive = false;
+        loadGoal = loadShown = 0;
         filter = "";
+        fx.clear();
+        stream.zero();
+        size.snap(1);
+        man.scale = 1;
+        man.lean = 0;
+        man.place(HOME);
+        rigKnown = false;
+        worlds.removeIf(b -> b.formed < 1 || b.key.startsWith("#fresh"));
+    }
+
+    /** Karakter uzaklardan gelip yerine yerleşir. */
+    private void enter(boolean white) {
+        if (!animate) {
+            entrance = 1e9f;
+            return;
+        }
+        fromWhite = white;
+        entrance = 0;
+        idle = -2;
+        fx.clear();
+        man.place(white ? tmp.set(3.6f, -7.5f, -9) : tmp.set(SUN).add(-1.2f, 1.6f, 3));
+        size.snap(white ? .8f : .3f);
+        man.flyTo(HOME, 0, white ? 2.5f : 2.7f, white ? new Vector3f(-2.6f, 1.2f, 0) : new Vector3f(-6.5f, 3.2f, 0), white ? 1 : 0, white ? 0 : -1);
+        shot(Mode.HOME);
+        want[YAW] += white ? -.75f : .62f;
+        want[PITCH] += white ? -.22f : .16f;
+        want[DIST] += white ? 1.8f : 3.2f;
+        want[FOV] += 8;
+        want[SX] = white ? .20f : .12f;
+        want[ROLL] = white ? .10f : -.07f;
+        for (int i = 0; i < rig.length; i++) rig[i].snap(want[i]);
+        rigKnown = true;
+        rigSpeed = 1.9f;
     }
 
     public void setBodies(Mode kind, List<Body> list) {
-        List<Body> old = new ArrayList<>(bodies);
-        boolean same = kind == galaxy;
-        galaxy = kind;
-        bodies.clear();
+        List<Body> mine = kind == Mode.SERVERS ? servers : worlds, old = new ArrayList<>(mine);
+        mine.clear();
+        int fresh = 0;
         for (int i = 0; i < list.size(); i++) {
             Body b = list.get(i);
             b.index = i;
-            // iç içe halkalar: 1. halkada 6, sonra her halkada 4 fazla
-            int ring = 0, start = 0, cap = 6;
-            while (i >= start + cap) {
-                start += cap;
-                cap += 4;
-                ring++;
-            }
-            int inRing = Math.min(cap, list.size() - start);
-            b.ring = 4.6f + ring * 2.8f;
-            b.angle = (i - start) * 6.2832f / Math.max(1, inRing) + ring * .7f + (kind == Mode.SERVERS ? 1.0f : 2.35f);
-            b.size = b.kind == Body.Kind.NEW_WORLD || b.kind == Body.Kind.NEW_SERVER ? .62f : .84f;
-            if (same) for (Body o : old) if (o.key.equals(b.key)) {
-                b.appear = o.appear;
-                if (o == focus) focus = b;
-            }
-            bodies.add(b);
+            place(b, i, list.size(), kind);
+            Body was = null;
+            for (Body o : old) if (o.key.equals(b.key)) was = o;
+            if (was != null) {
+                b.appear.x = was.appear.x;
+                b.appear.v = was.appear.v;
+                b.hover.x = was.hover.x;
+                b.spin = was.spin;
+                b.dim = was.dim;
+                b.pos.set(was.pos);
+                if (was == focus) focus = b;
+                if (was == hovered) hovered = b;
+                old.remove(was);
+            } else b.appearDelay = old.isEmpty() && !started ? 0 : .10f * fresh++;
+            mine.add(b);
         }
+        // silinenler küçülerek kaybolur
+        for (Body o : old) if (!o.dying && o.kind == Body.Kind.WORLD && o.appear.x > .3f) {
+            o.dying = true;
+            mine.add(o);
+        }
+        orbits(0);
+    }
+
+    private static void place(Body b, int i, int count, Mode kind) {
+        // iç içe halkalar; ilk sıradaki (en son oynanan) dünya kameraya en yakın yerde başlar
+        int ring = 0, start = 0, cap = 6;
+        while (i >= start + cap) {
+            start += cap;
+            cap += 4;
+            ring++;
+        }
+        int in = Math.min(cap, count - start);
+        b.ring = 5.1f + ring * 2.8f;
+        float step = 6.2832f / Math.max(in, ring == 0 ? 5 : 1);
+        int k = i - start;
+        b.angle = 1.95f + ring * .5f + ((k & 1) == 0 ? -(k / 2) * step : (k + 1) / 2 * step);
+        b.size = b.add() ? .58f : .82f;
     }
 
     public void go(Mode next) {
         if (next == mode) return;
         Mode prev = mode;
-        from.set(cam);
         mode = next;
         modeTime = 0;
-        tween = 0;
-        tweenArc = false;
+        idle = 0;
+        entrance = 1e9f;
+        hovered = null;
         switch (next) {
-            case HOME -> { tweenLen = 1.1f; tweenArc = true; focus = null; }
-            case WORLDS, SERVERS -> {
-                tweenLen = prev == Mode.FOCUS ? .8f : 1.4f;
-                tweenArc = prev != Mode.FOCUS;
+            case HOME -> {
                 focus = null;
+                land(prev == Mode.FOCUS ? 2.5f : 2.3f, .34f, 0);
             }
-            case FOCUS -> tweenLen = .9f;
-            default -> tweenLen = 1f;
+            case WORLDS, SERVERS -> {
+                galaxy = next;
+                focus = null;
+                land(prev == Mode.HOME ? 2.1f : 1.9f, prev == Mode.HOME ? .42f : .34f, prev == Mode.HOME ? 1 : 0);
+                hold = prev == Mode.HOME ? .62f : 0;
+            }
+            default -> {}
         }
+    }
+
+    /** Yeni durumun durak yerine uç */
+    private void land(float length, float wind, float rolls) {
+        shot(mode);
+        anchor(mode, spot);
+        tmp.set(spot).sub(man.pos);
+        float d = tmp.length();
+        Vector3f up = new Vector3f(0, Math.min(1.1f, d * .06f), 0);
+        // hedefe yandan bir kavis: düz çizgide gitmez
+        tmp.cross(0, 1, 0);
+        if (tmp.lengthSquared() > 1e-4f) up.fma((mode == Mode.HOME ? 1 : -1) * Math.min(1.6f, d * .07f), tmp.normalize());
+        if (animate) man.flyTo(spot, wind, length, up, rolls, 0);
+        else {
+            man.place(spot);
+            rigKnown = false;
+        }
+        rigSpeed = 2.2f;
     }
 
     public void focus(Body b) {
         focus = b;
-        go(Mode.FOCUS);
+        mode = Mode.FOCUS;
+        modeTime = 0;
+        hovered = null;
+        land(1.65f, .22f, 0);
     }
 
     public void launch(Body b) {
         focus = b;
-        go(Mode.LAUNCH);
-        tweenLen = 1.5f;
-        cubes.clear();
-        shattered = false;
-        flyStart.set(figPos);
-        // kalkış noktası ekrana bağlı kalır: kamera giderken karakter kadrajdan çıkmasın
-        float[] p = new float[3];
-        startAnchored = lastWidth > 0 && cam.project(figPos.x, figPos.y, figPos.z, p);
-        if (startAnchored) {
-            startX = Math.max(-.8f, Math.min(.8f, p[0] / lastWidth * 2 - 1));
-            startY = Math.max(-.6f, Math.min(.6f, 1 - p[1] / lastHeight * 2));
-            startDepth = Math.max(3.5f, Math.min(9, p[2]));
+        hovered = null;
+        entrance = 1e9f;
+        mode = Mode.LAUNCH;
+        modeTime = 0;
+        dive = wantDive = false;
+        loadGoal = loadShown = 0;
+        // yaklaşma ekseni: gezegenden karaktere doğru, biraz yukarıdan
+        // güneş yanda kadrajın dışında kalsın diye yörüngeye teğet
+        Vector3f c = galaxy == Mode.SERVERS ? CLUSTER : SUN;
+        float ox = b.pos.x - c.x, oz = b.pos.z - c.z, l = (float) Math.hypot(ox, oz);
+        ox /= l;
+        oz /= l;
+        sunSide = (man.pos.x - b.pos.x) * oz - (man.pos.z - b.pos.z) * ox < 0 ? -1 : 1;
+        axis.set(oz * sunSide - ox * .28f, .24f, -ox * sunSide - oz * .28f).normalize();
+        shot(mode);
+        anchor(mode, spot);
+        float d = tmp.set(spot).sub(man.pos).length();
+        Vector3f side = new Vector3f(axis).cross(0, 1, 0).normalize();
+        boolean longWay = d > 9;
+        launchLength = longWay ? 3.2f : LAUNCH_SECONDS;
+        hold = longWay ? .95f : 0;
+        if (animate) man.flyTo(spot, .46f, longWay ? 2.3f : 1.75f, side.mul(longWay ? .9f : .95f).add(0, longWay ? 1.3f : .75f, 0), 1, 0);
+        else {
+            man.place(spot);
+            rigKnown = false;
         }
+        rigSpeed = 2.4f;
     }
 
-    /** Listede olmayan bir dünyaya (ana ekrandaki düğme) uçmak için */
+    /** Listede olmayabilecek bir dünyaya (ana ekrandaki düğme) uç */
     public void launchInto(Body b) {
-        if (!bodies.contains(b)) {
-            b.ring = 4.6f;
-            b.angle = 2.35f;
-            b.appear = .01f;
-            galaxy = Mode.WORLDS;
-            bodies.clear();
-            bodies.add(b);
+        galaxy = b.kind == Body.Kind.SERVER ? Mode.SERVERS : Mode.WORLDS;
+        List<Body> l = bodies();
+        if (!l.contains(b)) {
+            place(b, 0, 1, galaxy);
+            l.removeIf(o -> o.key.equals(b.key));
+            l.add(0, b);
+            orbits(0);
         }
         launch(b);
     }
 
+    /** Yeni kurulan dünya: gezegen yükleme ilerledikçe küp küp oluşur */
+    public void launchNew(Body b) {
+        b.formed = 0;
+        b.appear.x = 1;
+        launchInto(b);
+    }
+
     public void loading() {
-        if (mode != Mode.LOADING) {
+        if (mode == Mode.LAUNCH && modeTime >= launchLength * .6f || !animate) {
+            if (mode != Mode.LOADING) modeTime = 0;
             mode = Mode.LOADING;
-            modeTime = 0;
         }
     }
 
+    public void progress(float p) { loadGoal = Math.max(loadGoal, Motion.clamp(p)); }
+
+    /** Dünya hazır: karakter gezegene dalar, ekran beyaza boğulur. {@link #diveDone} olunca dünya görünebilir. */
+    public void dive() {
+        if (dive) return;
+        loadGoal = 1;
+        // çok hızlı yüklenen dünyada önce seyre geçmesi beklenir
+        if (animate && mode == Mode.LAUNCH && modeTime < launchLength * .92f) {
+            wantDive = true;
+            return;
+        }
+        wantDive = false;
+        dive = true;
+        diveTime = 0;
+    }
+
+    public boolean diveDone() { return dive && diveTime >= DIVE_SECONDS; }
+
     public Body pick(float mx, float my) {
         Body best = null;
-        for (Body b : bodies) {
-            if (b.appear < .7f) continue;
-            float dx = mx - b.sx, dy = my - b.sy, r = Math.max(8, b.sr);
+        for (Body b : bodies()) {
+            if (b.dying || b.appear.x < .7f || b.sr <= 0 || !matches(b)) continue;
+            float dx = mx - b.sx, dy = my - b.sy, r = Math.max(8, b.sr * 1.12f);
             if (dx * dx + dy * dy <= r * r && (best == null || b.depth < best.depth)) best = b;
         }
         return best;
@@ -231,369 +385,383 @@ public final class SpaceScene {
 
     public void hover(Body b) { hovered = b; }
 
-    // ───── kare ─────
-    public Mesh frame(int w, int h) {
-        long now = System.nanoTime();
-        float dt = last == 0 ? 0 : Math.min(.05f, (now - last) / 1e9f);
-        last = now;
+    private boolean matches(Body b) { return filter.isEmpty() || b.add() || b.name.toLowerCase(Locale.ROOT).contains(filter); }
+
+    // ───── zaman ─────
+    public Mesh frame(int w, int h) { return frame(w, h, timer.tick(), false); }
+
+    /** Alt ekranların (ayarlar, dünya oluşturma…) arkasında: sahne sürer, kamera karakterden gökyüzüne döner */
+    public Mesh backdrop(int w, int h) { return frame(w, h, timer.tick(), true); }
+
+    public Mesh frame(int w, int h, float dt, boolean behind) {
+        width = Math.max(1, w);
+        height = Math.max(1, h);
         if (!started) {
             started = true;
-            intro = 0;
+            enter(false);
         }
-        clock += dt;
-        modeTime += dt;
-        intro += dt;
-        if (rise >= 0) rise += dt;
-        if (rise > 2.6f) {
-            rise = -1;
-            returning = false;
+        aside = behind ? 1 : 0;
+        dt = Math.min(dt, .25f);
+        int n = Math.max(1, (int) Math.ceil(dt / Motion.STEP - 1e-3f));
+        if (dt > 0) for (int i = 0; i < n; i++) step(dt / n);
+        aimCamera();
+        fx.frame(cam, dt);
+        man.update(slim);
+        return draw();
+    }
+
+    private void step(float h) {
+        clock += h;
+        modeTime += h;
+        entrance += h;
+        if (returnTime >= 0 && (returnTime += h) > 3.2f) returnTime = -1;
+        if (wantDive) dive();
+        if (dive) diveTime += h;
+        loadShown = Motion.follow(loadShown, loadGoal, 1.6f, h);
+        lookX = Motion.follow(lookX, mouseX, 3.2f, h);
+        lookY = Motion.follow(lookY, mouseY, 3.2f, h);
+        orbitSpeed = Motion.follow(orbitSpeed, mode == Mode.FOCUS || launching() ? 0 : hovered != null ? .12f : 1, 2.5f, h);
+        if (animate) orbit += h * orbitSpeed;
+        orbits(h);
+        camera(h);
+        astronaut(h);
+        effects(h);
+    }
+
+    private void orbits(float h) {
+        float reach = 5.1f;
+        for (Body b : bodies()) if (!b.dying) reach = Math.max(reach, b.ring);
+        far = h == 0 && !started ? reach / 5.1f : Motion.follow(far, reach / 5.1f, 2, h);
+        for (int g = 0; g < 2; g++) {
+            List<Body> l = g == 0 ? worlds : servers;
+            Vector3f c = g == 0 ? SUN : CLUSTER;
+            l.removeIf(b -> b.dying && b.appear.x < .02f);
+            for (Body b : l) {
+                float a = b.angle + orbit * .10f / b.ring;
+                float ca = (float) Math.cos(a) * b.ring, sa = (float) Math.sin(a) * b.ring, v = VIEW[g], cv = (float) Math.cos(v), sv = (float) Math.sin(v);
+                // sa: kameraya doğru; öndeki yarı aşağıda, arkadaki yukarıda kalsın diye düzlem eğik
+                b.pos.set(c.x + ca * cv + sa * sv, c.y - sa * TILT + ca * .10f + .30f * Motion.noise(a * 1.3f, b.seed & 63), c.z - ca * sv + sa * cv);
+                boolean on = b == focus;
+                if (b.formed < 1) b.formed = Math.min(on && mode == Mode.LOADING ? .06f + .94f * loadShown : .05f, 1);
+                // yolun üstündeki komşular uçuş boyunca kenara çekilir; hedef yaklaştıkça büyür
+                float clear = 1;
+                if (launching() && !on && g == (galaxy == Mode.SERVERS ? 1 : 0)) {
+                    // hem yolda duranlar hem de hedefin tam arkasına düşenler
+                    aim2.set(axis).lerp(sight.set(cam.eye).sub(focus.pos).normalize(), Motion.ease(modeTime + (mode == Mode.LOADING ? 1 : 0))).normalize();
+                    tmp.set(b.pos).sub(focus.pos);
+                    float along = tmp.dot(aim2);
+                    clear = Motion.ease((tmp.fma(-along, aim2).length() - 1.7f) / 2.2f);
+                }
+                b.aside = Motion.follow(b.aside, clear, 4, h);
+                b.swell = Motion.follow(b.swell, on && launching() ? 1.25f + .65f * loadShown : 1, 1.8f, h);
+                b.step(h, b == hovered, focus != null && !on && l == bodies() ? .35f : matches(b) ? 1 : .25f, matches(b) ? 1 : .5f);
+            }
         }
-        flash = Math.max(0, flash - dt / .8f);
-        lastWidth = w;
-        lastHeight = h;
-        lookX = Ease.follow(lookX, mouseX, 4, dt);
-        lookY = Ease.follow(lookY, mouseY, 4, dt);
-        orbit += dt * (mode == Mode.FOCUS || launching() ? 0 : hovered != null ? .15f : 1);
+    }
 
-        updateBodies(dt);
-        updateCamera(dt, w, h);
-        updateFigure(dt, w, h);
+    // ───── kamera ─────
+    /** Durumun çerçevesi (hedef kanallar) */
+    private void shot(Mode m) {
+        float n1 = animate ? Motion.noise(clock * .10f, 41) : 0, n2 = animate ? Motion.noise(clock * .083f, 42) : 0, n3 = animate ? Motion.noise(clock * .07f, 43) : 0;
+        want[ROLL] = .012f * n3;
+        switch (m) {
+            case HOME -> set(HOME.x, HOME.y + .02f, HOME.z, .17f + .05f * n1, -.07f + .025f * n2, 6.0f, .54f, -.12f, 42);
+            case WORLDS, SERVERS -> {
+                Vector3f c = m == Mode.WORLDS ? SUN : CLUSTER;
+                float d = 5.1f * far * 2.0f + 4.7f;
+                set(c.x, c.y - .3f - (far - 1) * .8f, c.z, VIEW[m == Mode.WORLDS ? 0 : 1] + .03f * n1, .36f + .015f * n2, d, -.13f, .10f, 45);
+            }
+            case FOCUS -> {
+                Body b = focus;
+                Vector3f c = galaxy == Mode.WORLDS ? SUN : CLUSTER;
+                // teğet yönünden bak: güneş kadrajın dışında kalır ve gezegeni yandan aydınlatır
+                float ox = b.pos.x - c.x, oz = b.pos.z - c.z, l = (float) Math.hypot(ox, oz);
+                ox /= l;
+                oz /= l;
+                float gy = VIEW[galaxy == Mode.WORLDS ? 0 : 1], tx = oz, tz = -ox;
+                if (tx * Math.sin(gy) + tz * Math.cos(gy) < 0) { tx = -tx; tz = -tz; }
+                float ex = tx * .95f + ox * .34f, ez = tz * .95f + oz * .34f;
+                set(b.pos.x, b.pos.y, b.pos.z, (float) Math.atan2(ex, ez) + .04f * n1, .22f + .02f * n2, 5.6f, .30f, .06f, 40);
+            }
+            default -> {
+                Body b = focus;
+                anchor(m, aim);
+                float close = Motion.ease(diveTime / DIVE_SECONDS), d = dive ? close : 0;
+                float yaw = (float) Math.atan2(axis.x, axis.z), pitch = (float) Math.asin(axis.y);
+                // karakterin arkasında, biraz yukarıda ve yanda
+                float ahead = Motion.lerp(.42f, 1, d);
+                set(Motion.lerp(aim.x, b.pos.x, ahead), Motion.lerp(aim.y, b.pos.y, ahead), Motion.lerp(aim.z, b.pos.z, ahead),
+                        yaw + sunSide * (.46f * (1 - d) + .10f * n1), pitch + .17f * (1 - d) + .05f * n2, Motion.lerp(4.7f, 1.6f, d), 0, .03f, 46 + 24 * d);
+                want[ROLL] = .05f * n3 - bank * .10f;
+            }
+        }
+    }
 
+    private void set(float x, float y, float z, float yaw, float pitch, float dist, float sx, float sy, float fov) {
+        want[PX] = x; want[PY] = y; want[PZ] = z; want[YAW] = yaw; want[PITCH] = pitch; want[DIST] = dist; want[SX] = sx; want[SY] = sy; want[FOV] = fov;
+    }
+
+    /** Durumda karakterin duracağı yer: ideal kadrajın sabit bir noktası */
+    private void anchor(Mode m, Vector3f out) {
+        switch (m) {
+            case HOME -> out.set(HOME);
+            case WORLDS, SERVERS, FOCUS -> {
+                float save = clock;
+                clock = 0;
+                float[] keep = want.clone();
+                shot(m);
+                toCam(ideal, want[PX], want[PY], want[PZ], want[YAW], want[PITCH], want[DIST], want[SX], want[SY], want[FOV], 0);
+                System.arraycopy(keep, 0, want, 0, keep.length);
+                clock = save;
+                if (m == Mode.FOCUS) ideal.screenPoint(.71f, -.34f, 5.4f, out);
+                else ideal.screenPoint(.80f, -.42f, 6.6f, out);
+            }
+            default -> {
+                float d = Motion.lerp(4.7f, 3.5f, Motion.ease(loadShown));
+                Vector3f side = tmp.set(axis).cross(0, 1, 0).normalize();
+                out.set(focus.pos).fma(d, axis).fma(-.10f, side).add(0, -.10f, 0).add(sway);
+                if (dive) out.lerp(focus.pos, Motion.in(diveTime / (DIVE_SECONDS * .92f)) * .86f);
+            }
+        }
+    }
+
+    private void toCam(Cam c, float x, float y, float z, float yaw, float pitch, float dist, float sx, float sy, float fov, float roll) {
+        float cp = (float) Math.cos(pitch);
+        c.eye.set(x + (float) Math.sin(yaw) * cp * dist, y + (float) Math.sin(pitch) * dist, z + (float) Math.cos(yaw) * cp * dist);
+        c.lookAt(x, y, z);
+        c.shiftX = sx;
+        c.shiftY = sy;
+        c.fov = fov;
+        c.roll = roll;
+        c.prepare(width, height);
+    }
+
+    private void camera(float h) {
+        // büyük yolculukta kamera önce karakterin kurulmasını bekler, o fırlayınca peşine takılır
+        hold -= h;
+        shot(hold > 0 ? Mode.HOME : mode);
+        // fare: küçük bir paralaks
+        float g = mode == Mode.HOME ? 1 : mode == Mode.FOCUS ? .5f : launching() ? 0 : .7f;
+        want[YAW] += lookX * .07f * g;
+        want[PITCH] -= lookY * .045f * g;
+        if (aside > 0) {
+            // karakter kadrajın sağ altından çıkar, menünün arkasında gökyüzü kalır
+            want[YAW] += .34f;
+            want[PITCH] -= .30f;
+            want[SX] += .62f;
+            want[SY] -= .75f;
+            want[FOV] += 6;
+        }
+        if (mode == Mode.LAUNCH && man.flying()) {
+            // kurulurken yaklaş, fırlayınca geride kal ve görüş açısını aç
+            float kick = man.sinceKick();
+            want[FOV] += kick < 0 ? -5 : 15 * Motion.bump(Motion.span(kick, -.1f, 1.5f));
+        }
+        float goal = aside > 0 ? 3.2f : mode == Mode.FOCUS ? 3.7f : mode == Mode.LAUNCH ? 3.5f : mode == Mode.LOADING ? dive ? 8f : 3.2f : entrance < 4 ? 2.1f : 3.1f;
+        rigSpeed = Motion.follow(rigSpeed, goal, 2.4f, h);
+        if (!rigKnown || !animate) {
+            for (int i = 0; i < rig.length; i++) rig[i].snap(want[i]);
+            rigKnown = true;
+            return;
+        }
+        rig[YAW].shift(6.28319f * Math.round((want[YAW] - rig[YAW].y) / 6.28319f));
+        for (int i = 0; i < rig.length; i++) {
+            // dönüş önde gider, yaklaşma arkadan gelir: kanallar aynı anda başlayıp bitmez
+            float k = i == YAW || i == PITCH ? 1.12f : i == DIST ? .92f : i == FOV ? 1.3f : 1;
+            rig[i].step(want[i], rigSpeed * k, h);
+        }
+    }
+
+    private void aimCamera() {
+        toCam(cam, rig[PX].y, rig[PY].y, rig[PZ].y, rig[YAW].y, rig[PITCH].y, rig[DIST].y, rig[SX].y, rig[SY].y, rig[FOV].y, rig[ROLL].y);
+        if (shake > .001f) {
+            float s = shake * cam.height * .012f;
+            cam.cx += s * Motion.noise(clock * 11, 61);
+            cam.cy += s * Motion.noise(clock * 13, 62);
+        }
+    }
+
+    // ───── karakter ─────
+    private void astronaut(float h) {
+        boolean cruise = launching();
+        anchor(mode, spot);
+        size.step(cruise ? TINY * (dive ? 1 - .75f * Motion.ease(diveTime / DIVE_SECONDS) : 1) : 1, cruise ? 5.2f : entrance < 4 ? 3.4f : 4, h);
+        man.scale = size.y;
+        float n = clock * .16f, amp = .10f * man.scale;
+        if (animate) spot.add(amp * Motion.noise(n, 71), amp * 1.3f * Motion.noise(n * 1.2f, 72), amp * Motion.noise(n * .9f, 73));
+        switch (mode) {
+            case HOME -> {
+                tmp.set(cam.eye).sub(man.pos).normalize();
+                float turn = -.55f + lookX * .22f;
+                float c = (float) Math.cos(turn), s = (float) Math.sin(turn);
+                man.face.set(tmp.x * c + tmp.z * s, 0, -tmp.x * s + tmp.z * c).normalize();
+                man.gaze.set(cam.eye).fma(lookX * 2.6f - .5f, cam.r).fma(lookY * 1.6f, cam.u);
+            }
+            case WORLDS, SERVERS, FOCUS -> {
+                Vector3f at = hovered != null ? hovered.pos : focus != null ? focus.pos : mode == Mode.SERVERS ? CLUSTER : SUN;
+                aim.lerp(at, 1 - (float) Math.exp(-5 * h));
+                tmp.set(aim).sub(man.pos).normalize();
+                // yüzü biraz kameraya açık dursun: tam sırt yerine üç çeyrek
+                tmp.fma(-.42f, cam.r).normalize();
+                man.face.set(tmp.x, tmp.y * .5f, tmp.z);
+                man.gaze.set(aim);
+            }
+            default -> {
+                man.face.set(axis).negate();
+                man.gaze.set(focus.pos);
+            }
+        }
+        // seyir: yanlara salınır, salındığı yana yatar
+        float side = .34f * Motion.noise(clock * .33f, 81), up = .16f * Motion.noise(clock * .29f, 82), w = cruise ? 1 : 0;
+        float before = sway.x;
+        tmp.set(axis).cross(0, 1, 0);
+        if (tmp.lengthSquared() > 1e-4f) tmp.normalize();
+        sway.lerp(tmp.mul(side * w).add(0, up * w, 0), 1 - (float) Math.exp(-3 * h));
+        bank = Motion.follow(bank, cruise ? Motion.clamp((Motion.noise(clock * .33f + .25f, 81) - Motion.noise(clock * .33f, 81)) * 1.5f, -.6f, .6f) : 0, 4, h);
+        man.bank = -bank;
+        boolean steady = cruise && man.sinceKick() > .2f;
+        man.heading(tmp.set(axis).negate(), Motion.follow(man.lean, steady ? 1 : 0, 5, h));
+        if (animate) man.step(h, spot);
+        else {
+            man.place(spot);
+            man.step(h, spot);
+        }
+        if (mode == Mode.HOME && entrance > 4 && aside == 0 && animate) {
+            idle += h;
+            if (idle > (acts == 0 ? 2.5f : 11)) {
+                Astronaut.Act[] list = { Astronaut.Act.WAVE, Astronaut.Act.LOUNGE, Astronaut.Act.FLIP };
+                man.act(list[acts++ % 3]);
+                idle = man.act() == Astronaut.Act.LOUNGE ? -6 : 0;
+            }
+        }
+    }
+
+    private void effects(float h) {
+        boolean cruise = launching();
+        // seyirde yıldız tozu karakterin üstüne üstüne akar
+        float speed = !cruise || man.sinceKick() < 0 ? 0 : dive ? 15 : 6.5f;
+        float k = 1 - (float) Math.exp(-2.6f * h);
+        stream.lerp(tmp.set(axis).mul(speed), k);
+        float rel = man.vel.length() / man.scale;
+        float want = !animate ? 0 : cruise && man.sinceKick() > 0 ? 1 : man.flying() && man.sinceKick() > 0 ? Motion.ease((rel - 2.4f) / 5) : 0;
+        power = Motion.follow(power, want, want > power ? 9 : 5, h);
+        man.update(slim);
+        Vector3f f = man.figure.feet;
+        fx.trail(f.x, f.y, f.z, power, h, stream);
+        solo = Motion.follow(solo, mode == Mode.FOCUS ? 1 : 0, 3, h);
+        bitClock += h * power * (cruise ? 26 : 34);
+        while (bitClock > 1) {
+            bitClock--;
+            float s = man.scale;
+            fx.bit(f.x + fx.spread() * .08f * s, f.y + fx.spread() * .08f * s, f.z + fx.spread() * .08f * s,
+                    -man.vel.x * .12f + fx.spread() * .7f * s, -man.vel.y * .12f + fx.spread() * .7f * s, -man.vel.z * .12f + fx.spread() * .7f * s,
+                    s * (.018f + .03f * fx.random.nextFloat()), .5f + .7f * fx.random.nextFloat(), 0xFFFFE2B0, true, 1.4f);
+        }
+        // fırlama anı: ayakların altından küçük bir küp patlaması
+        if (animate && man.flying() && man.sinceKick() >= 0 && man.sinceKick() < h && entrance > 4) {
+            float s = man.scale;
+            for (int i = 0; i < 22; i++) {
+                float a = i * 6.2832f / 22, r = 1.5f + fx.random.nextFloat();
+                tmp.set((float) Math.cos(a) * r, fx.spread() * .8f - .8f, (float) Math.sin(a) * r).mul(s);
+                man.turn.q.transform(tmp);
+                fx.bit(f.x, f.y, f.z, tmp.x, tmp.y, tmp.z, s * (.022f + .035f * fx.random.nextFloat()), .6f + .5f * fx.random.nextFloat(), 0xFFFFD9A0, true, 2.8f);
+            }
+        }
+        fx.step(h, stream);
+        rush = Motion.follow(rush, dive ? 1 : mode == Mode.LAUNCH && man.sinceKick() > 0 ? .55f * Motion.bump(Motion.span(man.sinceKick(), 0, 1.5f)) : 0, 6, h);
+        shake = Motion.follow(shake, dive ? 1.1f : mode == Mode.LAUNCH ? .5f * Motion.bump(Motion.span(man.sinceKick(), 0, .9f)) : 0, 9, h);
+    }
+
+    // ───── çizim ─────
+    private Mesh draw() {
         flip = !flip;
         Mesh mesh = flip ? meshA : meshB;
         mesh.begin(cam);
-        sky(mesh, w, h);
-        Vector3f light = new Vector3f(cam.eye).normalize();
-        sun(mesh);
-        for (Body b : bodies) {
-            Vector3f l = new Vector3f(b.pos).negate().normalize().mul(.75f).add(light.x * .35f, light.y * .35f + .2f, light.z * .35f).normalize();
-            b.draw(mesh, cam, l, clock, low);
+        float[] p = new float[3];
+        float cx = cam.cx, cy = cam.cy;
+        if (focus != null && cam.project(focus.pos.x, focus.pos.y, focus.pos.z, p)) { cx = p[0]; cy = p[1]; }
+        sky.draw(mesh, cam, clock, low, 1, rush, cx, cy);
+        star(mesh, SUN, false);
+        star(mesh, CLUSTER, true);
+        for (int g = 0; g < 2; g++) {
+            Vector3f c = g == 0 ? SUN : CLUSTER;
+            for (Body b : g == 0 ? worlds : servers) {
+                lightFrom(c, b.pos, .85f);
+                b.near = b == focus ? 1 : (1 - .5f * solo) * Math.min(b.aside, Motion.ease((cam.eye.distance(b.pos) - 1.7f - 3 * solo) / 2.4f));
+                b.draw(mesh, cam, light, clock);
+            }
         }
-        overlays(mesh);
-        figure(mesh);
-        if (flash > 0) {
-            mesh.object(-1e6f);
-            mesh.rect(0, 0, w, h, Ease.argb(Math.round(255 * flash * flash), 0xFFFFFF), Mesh.COLOR);
+        lightFrom(launching() || mode == Mode.FOCUS ? galaxy == Mode.SERVERS ? CLUSTER : SUN : SUN, man.pos, .30f);
+        light.ambient = .40f;
+        light.keyPower = .62f;
+        light.fillPower = .30f;
+        float fig = cam.depthOf(man.pos);
+        boolean away = man.turn.q.transform(tmp.set(0, 1, 0)).dot(cam.f) > 0;
+        mesh.object(fig + (away ? -.6f : .6f) * man.scale);
+        fx.drawTrail(mesh, man.scale, launching() ? .42f : .95f, 0xFFFFE9C4, 0xFFFF6E3A);
+        if (power > .02f && cam.project(man.figure.feet.x, man.figure.feet.y, man.figure.feet.z, p)) {
+            float r = cam.scaleAt(p[2]) * man.scale * .62f;
+            mesh.glow(p[0], p[1], r, r, Motion.argb(.55f * power, 0xFFC78A));
         }
+        mesh.object(fig);
+        float heat = dive ? Motion.ease(diveTime / (DIVE_SECONDS * .7f)) : entrance < 2 && !fromWhite ? 1 - Motion.ease(entrance / 1.5f) : 0;
+        man.figure.draw(mesh, light, 1, heat * .92f, 0xFFF0D2);
+        fx.drawBits(mesh, light, 1);
+        fx.drawDust(mesh, light, stream, 1, low, clock);
+        veil(mesh, fig, p);
         return mesh;
     }
 
-    private final Mesh backdropMesh = new Mesh();
-
-    /** Alt ekranların (ayarlar, dünya oluşturma…) arkasında yalnızca gökyüzü */
-    public Mesh backdrop(int w, int h) {
-        long now = System.nanoTime();
-        float dt = last == 0 ? 0 : Math.min(.05f, (now - last) / 1e9f);
-        last = now;
-        clock += dt;
-        intro += dt;
-        cam.prepare(w, h);
-        backdropMesh.begin(cam);
-        sky(backdropMesh, w, h);
-        return backdropMesh;
+    /** Işık: güneşin yönü ile kameranın sol üstünden gelen ana ışığın karışımı (yüzler hiç zifiri kalmaz) */
+    private void lightFrom(Vector3f source, Vector3f at, float real) {
+        light.key.set(source).sub(at).normalize().mul(real).fma(.62f, cam.u).fma(-.45f, cam.r).fma(-.42f, cam.f).normalize();
+        light.fill.set(cam.f).negate().fma(.6f, cam.r).normalize();
+        light.ambient = .24f;
+        light.keyPower = .84f;
+        light.fillPower = .26f;
     }
 
-    private void updateBodies(float dt) {
-        boolean gal = mode != Mode.HOME;
-        for (Body b : bodies) {
-            boolean match = filter.isEmpty() || b.name.toLowerCase(java.util.Locale.ROOT).contains(filter) || b.kind == Body.Kind.NEW_WORLD || b.kind == Body.Kind.NEW_SERVER;
-            float target = gal && match ? 1 : 0;
-            float delay = mode == Mode.HOME || !animate ? 0 : .2f + b.index * .045f;
-            if (modeTime >= delay || b.appear > .02f) b.appear = animate ? Ease.follow(b.appear, target, 6.5f, dt) : target;
-            b.hover = Ease.follow(b.hover, b == hovered ? 1 : 0, 14, dt);
-            b.dim = Ease.follow(b.dim, (mode == Mode.FOCUS || launching()) && b != focus ? .3f : 1, 6, dt);
-            float a = b.angle + orbit * (.55f / b.ring), rad = b.ring * (.25f + .75f * Ease.outCubic(Ease.clamp(b.appear)));
-            b.pos.set((float) Math.cos(a) * rad, (float) Math.sin(a * 2 + b.seed) * .35f, (float) Math.sin(a) * rad);
-        }
-    }
+    private Voxels sunModel, clusterModel;
 
-    private void wanted(Mode m, Cam c) {
-        float side = galaxy == Mode.SERVERS ? -1 : 1;
-        float far = 1;
-        for (Body b : bodies) far = Math.max(far, b.ring / 6.3f);
-        switch (m) {
-            case HOME -> c.set(lookX * .8f, 1.2f + lookY * .5f, 21, -8.8f, -2.0f, 0, 42);
-            case WORLDS, SERVERS -> c.set(lookX * 1.4f * side, (8.6f + lookY * .8f) * far, 13.2f * far * side, 0, -2.7f, .6f, 46);
-            default -> {
-                Body b = focus;
-                if (b == null) {
-                    wanted(galaxy, c);
-                    return;
-                }
-                Vector3f d = new Vector3f(b.pos).sub(0, 8.6f * far, 13.2f * far * side).normalize();
-                Vector3f right = d.cross(0, 1, 0, new Vector3f()).normalize();
-                boolean close = m != Mode.FOCUS;
-                float dist = close ? 4.6f : 5.6f, shift = close ? 0 : 1.35f;
-                c.eye.set(b.pos).sub(d.x * dist, d.y * dist - .4f, d.z * dist);
-                c.target.set(b.pos).sub(right.x * shift, 0, right.z * shift);
-                c.fov = close ? 50 : 44;
-                c.roll = 0;
-            }
-        }
-    }
-
-    private void updateCamera(float dt, int w, int h) {
-        wanted(mode, to);
-        tween = animate ? Math.min(1, tween + dt / tweenLen) : 1;
-        if (tween >= 1) cam.set(to);
-        else {
-            float e = mode == Mode.FOCUS ? Ease.inOutQuint(tween) : Ease.inOutCubic(tween);
-            cam.lerp(from, to, e);
-            if (tweenArc) {
-                float bend = (float) Math.sin(Math.PI * e);
-                cam.eye.add(bend * 6, bend * 1.5f, 0);
-                cam.roll = bend * .1f;
-                cam.fov += bend * 8;
-            }
-        }
-        if (intro < 1.6f && animate && rise < 0) {
-            float k = 1 - Ease.outCubic(Ease.clamp(intro / 1.6f));
-            cam.eye.add(0, 2.5f * k, 9 * k);
-        }
-        cam.prepare(w, h);
-    }
-
-    private void figureGoal(int w, int h) {
-        float nx, ny, depth;
-        switch (mode) {
-            case HOME -> { nx = .31f; ny = -.1f; depth = 5.6f; }
-            case FOCUS -> { nx = .74f; ny = -.3f; depth = 5.4f; }
-            default -> { nx = .74f; ny = -.38f; depth = 8.5f; }
-        }
-        cam.screenPoint(nx + lookX * .02f, ny, depth, w, h, goal);
-    }
-
-    private void updateFigure(float dt, int w, int h) {
-        figureGoal(w, h);
-        if (!figPlaced) {
-            figPos.set(goal);
-            figPlaced = true;
-            actionClock = 0;
-        }
-        // boşta hareketler: el sallama, gerinme, takla dönüşü
-        actionClock += dt;
-        float len = action % 3 == 2 ? 1.6f : 2.4f;
-        if (actionClock > 7 + len) {
-            actionClock = 0;
-            action++;
-        }
-        float at = actionClock - 7, weight = at <= 0 || !animate ? 0 : Math.min(Ease.inOutSine(Ease.clamp(at / .4f)), Ease.inOutSine(Ease.clamp((len - at) / .4f)));
-
-        float t = animate ? clock : 0;
-        Figure.idle(pose, t, lookX * .55f - .2f, lookY * .35f);
-        if (weight > 0 && action % 3 != 2) {
-            other.clear().blend(pose, 1);
-            if (action % 3 == 0) Figure.wave(other, clock);
-            else Figure.stretch(other, clock);
-            pose.blend(other, weight);
-        }
-        float extraSpin = weight > 0 && action % 3 == 2 ? 6.2832f * Ease.inOutCubic(Ease.clamp(at / len)) : 0;
-
-        spinExtra += spinVel * dt;
-        spinVel *= (float) Math.exp(-2.2f * dt);
-        if (Math.abs(spinVel) < .4f) spinExtra = Ease.follow(spinExtra, Math.round(spinExtra / 6.2832f) * 6.2832f, 1.6f, dt);
-
-        Vector3f toEye = new Vector3f(cam.eye).sub(figPos);
-        figYaw = (float) Math.atan2(toEye.x, toEye.z);
-        figPitch = -(float) Math.atan2(toEye.y, Math.hypot(toEye.x, toEye.z)) * .6f;
-
-        float roll = (float) Math.sin(t * 1.19f) * .09f, bob = (float) Math.sin(t * 1.7f) * .09f;
-        Quaternionf q = new Quaternionf().rotateY(figYaw + spinExtra + extraSpin).rotateX(figPitch).rotateZ(roll);
-
-        if (mode == Mode.LAUNCH || mode == Mode.LOADING) {
-            fly(dt, q);
-            return;
-        }
-        if (animate) figPos.lerp(goal, 1 - (float) Math.exp(-4.5f * dt));
-        else figPos.set(goal);
-
-        Vector3f p = new Vector3f(figPos).add(0, bob, 0);
-        if (rise >= 0 && animate) {
-            float k = 1 - Ease.outQuint(Ease.clamp((rise - .15f) / 1.7f));
-            p.add(0, -7 * k, 0);
-            q.rotateY(k * 6.2832f);
-            if (k > .05f) pose.blend(other.clear().set(Figure.RARM, -.2f, 0, -2.5f).set(Figure.LARM, -.2f, 0, 2.5f), Ease.clamp(k * 3));
-        } else if (intro < 1.3f && animate) {
-            float k = 1 - Ease.outBack(Ease.span(intro, .2f, 1.1f));
-            p.add(0, -5 * k, 0);
-            q.rotateZ(k * .9f);
-        }
-        figRoot.translation(p).rotate(q).translate(0, -1, 0);
-    }
-
-    private void fly(float dt, Quaternionf facing) {
-        Body b = focus;
-        if (b == null) return;
-        if (startAnchored) cam.screenPoint(startX, startY, startDepth, lastWidth, lastHeight, flyStart);
-        float t = animate ? (mode == Mode.LOADING ? LAUNCH_SECONDS : modeTime) : LAUNCH_SECONDS;
-        Vector3f toEye = new Vector3f(cam.eye).sub(b.pos).normalize();
-        flyEnd.set(toEye).mul(b.size * 1.9f).add(b.pos);
-        flyMid.set(flyStart).lerp(flyEnd, .35f).add(0, 2.2f, 0);
-        float go = Ease.inOutCubic(Ease.span(t, .3f, 1.25f));
-        Vector3f p = bezier(flyStart, flyMid, flyEnd, go);
-        Vector3f ahead = bezier(flyStart, flyMid, flyEnd, Math.min(1, go + .03f)).sub(p);
-        if (go > .97f) ahead.set(b.pos).sub(p);
-        ahead.normalize();
-
-        Figure.crouch(other);
-        pose.blend(other, Ease.inOutCubic(Ease.span(t, 0, .28f)));
-        Figure.fly(other, clock);
-        float lean = Ease.inOutCubic(Ease.span(t, .28f, .3f));
-        pose.blend(other, lean);
-        Quaternionf heading = new Quaternionf().rotationTo(new Vector3f(0, 1, 0), ahead);
-        Quaternionf q = new Quaternionf(facing).slerp(heading, lean);
-        figPos.set(p);
-        float shrink = 1 - .25f * go;
-        if (!shattered) figRoot.translation(p).rotate(q).scale(shrink).translate(0, -1, 0);
-
-        if (t >= 1.35f && !shattered) {
-            shattered = true;
-            Random r = new Random(3);
-            float[] min = { Float.MAX_VALUE, -Float.MAX_VALUE };
-            List<Object[]> raw = new ArrayList<>();
-            Figure.texels(figRoot, pose, slim, (pos, u, v, light) -> {
-                float d = pos.distance(b.pos);
-                min[0] = Math.min(min[0], d);
-                min[1] = Math.max(min[1], d);
-                raw.add(new Object[] { pos, u, v, light, d });
-            });
-            for (Object[] o : raw) {
-                float order = ((Float) o[4] - min[0]) / Math.max(.01f, min[1] - min[0]);
-                cubes.add(new Cube((Vector3f) o[0], (Float) o[1], (Float) o[2], (Float) o[3], order * .45f + r.nextFloat() * .1f,
-                        r.nextFloat() - .5f, r.nextFloat() - .5f, r.nextFloat() - .5f));
-            }
-        }
-    }
-
-    private static Vector3f bezier(Vector3f a, Vector3f b, Vector3f c, float t) {
-        float i = 1 - t;
-        return new Vector3f(a).mul(i * i).add(b.x * 2 * i * t, b.y * 2 * i * t, b.z * 2 * i * t).add(c.x * t * t, c.y * t * t, c.z * t * t);
-    }
-
-    private void figure(Mesh mesh) {
-        if (!shattered) {
-            Figure.draw(mesh, cam, figRoot, pose, slim, 0xFFFFFFFF);
-            return;
-        }
-        Body b = focus;
-        if (b == null || mode == Mode.LOADING) return;
-        float t = modeTime - 1.35f;
-        Vector3f p = new Vector3f();
-        mesh.object(cam.depthOf(figPos) - .5f);
-        for (Cube c : cubes) {
-            float k = Ease.clamp((t - c.delay) / .6f);
-            if (k >= 1) continue;
-            float e = Ease.inCubic(k), bulge = (float) Math.sin(Math.PI * k);
-            p.set(c.from).lerp(b.pos, e).add(c.sx * bulge * 1.4f, c.sy * bulge * 1.4f, c.sz * bulge * 1.4f);
-            float half = 1f / 40f * (1 - .5f * e);
-            int tint = Ease.shade(0xFFFFFFFF, c.light);
-            Shapes.box(mesh, p, half, half, half, null, tint, Mesh.SKIN, c.u, c.v, null);
-            if (k > .1f && c.sx > .38f) {
-                float[] s = new float[3];
-                if (cam.project(p.x, p.y, p.z, s)) mesh.glow(s[0], s[1], 6, 6, Ease.argb(Math.round(150 * bulge), 0xFFD9A0));
-            }
-        }
-    }
-
-    // ───── gökyüzü ve süsler ─────
-    private void sky(Mesh mesh, int w, int h) {
-        mesh.object(1e6f);
-        mesh.quad(0, 0, 0, h, w, h, w, 0, 0xFF0B0A24, 0xFF1C1646, 0xFF241A4C, 0xFF0D0C2A, Mesh.COLOR);
+    private void star(Mesh mesh, Vector3f c, boolean cool) {
         float[] p = new float[3];
-        float[][] nebula = { { -.55f, -.15f, -.82f, .9f }, { .45f, -.45f, -.77f, .7f }, { .1f, -.75f, -.65f, 1.1f }, { -.2f, -.35f, .91f, .9f }, { .8f, -.3f, .52f, .8f } };
-        int[] colors = { 0x5B3A9E, 0xB0447E, 0x2C4C9C, 0x6A3C90, 0x2F5FA8 };
-        for (int i = 0; i < nebula.length; i++) {
-            float[] n = nebula[i];
-            if (!cam.projectDir(n[0], n[1], n[2], p)) continue;
-            float breathe = 1 + .06f * (float) Math.sin(clock * .35f + i * 2);
-            float r = h * .75f * n[3] * breathe;
-            mesh.glow(p[0], p[1], r * 1.35f, r * .85f, Ease.argb(80, colors[i]));
+        if (!cam.project(c.x, c.y, c.z, p)) return;
+        float half = (cool ? .95f : 1.25f) * Motion.ease((cam.eye.distance(c) - 1.8f) / 2.6f), r = half * cam.scaleAt(p[2]);
+        if (p[0] + r * 6 < 0 || p[0] - r * 6 > width || p[1] + r * 6 < 0 || p[1] - r * 6 > height) return;
+        if (sunModel == null) {
+            Voxels.Fill ball = (x, y, z) -> {
+                float a = x - 5, b = y - 5, d = z - 5, e = (float) Math.sqrt(Math.sqrt(a * a * a * a + b * b * b * b + d * d * d * d));
+                return e > 5.3f ? 0 : 0xFE000000 | Motion.mix(0xFFE2A0, 0xFFFFF6, Voxels.noise(x * .45f, y * .45f, z * .45f, 5) * 1.5f - .2f) & 0xFFFFFF;
+            };
+            sunModel = new Voxels(11, ball, 1);
+            clusterModel = new Voxels(11, (x, y, z) -> ball.at(x, y, z) == 0 ? 0 : 0xFE000000 | Motion.mix(0xAFC2FF, 0xFAFBFF, Voxels.noise(x * .45f, y * .45f, z * .45f, 5) * 1.5f - .2f) & 0xFFFFFF, 1);
         }
-        float fade = animate ? Ease.clamp(intro / .9f) : 1;
-        float turn = clock * .004f, cs = (float) Math.cos(turn), sn = (float) Math.sin(turn);
-        int count = low ? 350 : stars.length;
-        for (int i = 0; i < count; i++) {
-            float[] s = stars[i];
-            if (!cam.projectDir(s[0] * cs - s[2] * sn, s[1], s[0] * sn + s[2] * cs, p)) continue;
-            if (p[0] < -2 || p[0] > w + 2 || p[1] < -2 || p[1] > h + 2) continue;
-            float tw = .65f + .35f * (float) Math.sin(clock * (1 + s[3] * 2) + s[4]);
-            float size = s[3] > .985f ? 1.6f : s[3] > .85f ? 1f : .6f;
-            int col = s[3] > .93f ? 0xFFD9B0 : s[3] < .12f ? 0xB8CCFF : 0xFFFFFF;
-            mesh.rect(p[0] - size / 2, p[1] - size / 2, p[0] + size / 2, p[1] + size / 2, Ease.argb(Math.round((90 + 165 * s[3]) * tw * fade), col), Mesh.ADD);
-            if (s[3] > .985f) mesh.glow(p[0], p[1], 5 * tw, 5 * tw, Ease.argb(Math.round(70 * fade), col));
-        }
-        // kayan yıldız
-        float cycle = clock % 9f;
-        if (cycle < .8f && animate) {
-            int n = (int) (clock / 9);
-            float x = w * (.15f + .6f * ((n * 37 % 100) / 100f)) + cycle * w * .35f, y = h * (.08f + .25f * ((n * 53 % 100) / 100f)) + cycle * h * .18f;
-            float a = (float) Math.sin(Math.PI * cycle / .8f);
-            mesh.quad(x - w * .09f, y - h * .046f, x - w * .09f, y - h * .046f, x, y + .9f, x, y - .9f, 0x00FFFFFF, 0x00FFFFFF, Ease.argb(Math.round(230 * a), 0xFFFFFF), Ease.argb(Math.round(230 * a), 0xFFFFFF), Mesh.ADD);
-        }
+        float dim = focus != null ? .72f : 1, beat = 1 + .025f * Motion.noise(clock * .5f, 91);
+        mesh.object(p[2]);
+        mesh.glow(p[0], p[1], r * 5.6f * beat, r * 5.6f * beat, Motion.argb(.42f * dim, cool ? 0x5A6CFF : 0xFF6A3A));
+        mesh.glow(p[0], p[1], r * 2.7f, r * 2.7f, Motion.argb(.75f * dim, cool ? 0x8FA6FF : 0xFFA85A));
+        light.key.set(0, 1, 0);
+        (cool ? clusterModel : sunModel).draw(mesh, c, half, new Matrix3f().rotateZ(.32f).rotateY(clock * .07f).rotateX(.4f), light, 1, 1, .8f + .2f * dim, 1);
+        mesh.glow(p[0], p[1], r * 1.65f, r * 1.65f, Motion.argb(.60f * dim, cool ? 0xAFC0FF : 0xFFC98A));
     }
 
-    private void sun(Mesh mesh) {
-        Vector3f c = new Vector3f();
-        float[] p = new float[3];
-        if (!cam.project(0, 0, 0, p)) return;
-        float r = 1.6f * cam.scaleAt(p[2]), dim = mode == Mode.FOCUS || launching() ? .45f : 1;
-        float pulse = 1 + .04f * (float) Math.sin(clock * 1.3f);
-        mesh.object(cam.depthOf(c));
-        mesh.glow(p[0], p[1], r * 3.6f * pulse, r * 3.6f * pulse, Ease.argb(Math.round(70 * dim), 0xFF8A4C));
-        mesh.glow(p[0], p[1], r * 1.9f, r * 1.9f, Ease.argb(Math.round(130 * dim), 0xFFC27A));
-        var rot = new org.joml.Matrix3f().rotateY(clock * .12f).rotateX(.42f).rotateZ(.3f);
-        float time = clock;
-        Shapes.cells(mesh, cam, c, 1.2f, rot, low ? 5 : 10, (x, y, z) -> {
-            float n = Shapes.noise(x * 2.4f + time * .35f, y * 2.4f, z * 2.4f - time * .25f, 11);
-            float k = Ease.clamp((n - .25f) * 2f);
-            return k < .5f ? Ease.mix(0xFFE8612C, 0xFFFF9A45, k * 2) : Ease.mix(0xFFFF9A45, 0xFFFFE9A8, k * 2 - 1);
-        }, null, 1);
-        mesh.glow(p[0], p[1], r * 1.2f, r * 1.2f, Ease.argb(Math.round(32 * dim), 0xFFC27A));
+    /** En üstteki ışık: açılış karanlığı, dönüşteki beyaz, dalıştaki parlama */
+    private void veil(Mesh mesh, float fig, float[] p) {
+        if (dive) {
+            float k = diveTime / DIVE_SECONDS;
+            if (cam.project(focus.pos.x, focus.pos.y, focus.pos.z, p)) {
+                mesh.object(Math.max(.05f, fig - 1));
+                float r = height * (.25f + 1.9f * Motion.in(k));
+                mesh.glow(p[0], p[1], r * 1.4f, r * 1.4f, Motion.argb(.95f * Motion.ease(k * 1.25f), 0xFFE7C2));
+            }
+            mesh.cover(Motion.argb(Motion.ease((k - .56f) / .42f), 0xFFFFFF));
+        }
+        if (entrance < 1.2f && animate) mesh.cover(Motion.argb(1 - Motion.ease(entrance / (fromWhite ? 1.15f : .9f)), fromWhite ? 0xFFFFFF : 0x070617));
     }
 
-    private void overlays(Mesh mesh) {
-        if (hovered != null && mode != Mode.LAUNCH && mode != Mode.LOADING && hovered.appear > .5f) {
-            mesh.object(hovered.depth - 1.2f);
-            float r = hovered.sr * (1.15f + .06f * (float) Math.sin(clock * 5));
-            mesh.ring(hovered.sx, hovered.sy, r, 1f, Ease.argb(Math.round(220 * hovered.hover), 0xFF8A4C));
-        }
-        // uçuş izi
-        if (mode == Mode.LAUNCH && animate && focus != null) {
-            mesh.object(cam.depthOf(figPos) + .2f);
-            float[] p = new float[3];
-            float t = modeTime;
-            for (int i = 0; i < 26; i++) {
-                float back = Ease.inOutCubic(Ease.span(t - i * .022f, .3f, 1.25f));
-                if (back <= 0 || back >= 1 || t > 1.7f) continue;
-                Vector3f q = bezier(flyStart, flyMid, flyEnd, back);
-                if (cam.project(q.x, q.y, q.z, p)) mesh.glow(p[0], p[1], 9 - i * .25f, 9 - i * .25f, Ease.argb(170 - i * 6, i < 8 ? 0xFFF0CC : 0xFF8A4C));
-            }
-            // gezegen küpleri emerken parlar
-            float soak = Ease.span(t, 1.7f, .6f);
-            if (soak > 0 && cam.project(focus.pos.x, focus.pos.y, focus.pos.z, p)) {
-                mesh.object(focus.depth - .8f);
-                float a = (float) Math.sin(Math.PI * soak);
-                mesh.glow(p[0], p[1], focus.sr * (2 + 2 * soak), focus.sr * (2 + 2 * soak), Ease.argb(Math.round(170 * a), 0xFFE6B0));
-                mesh.ring(p[0], p[1], focus.sr * (1 + 2.2f * soak), 1.2f, Ease.argb(Math.round(200 * (1 - soak)), 0xFFFFFF));
-            }
-        }
-        // yükleme: gezegenin çevresinde dönen küp halkası
-        if (mode == Mode.LOADING && focus != null) {
-            float[] p = new float[3];
-            int n = 24;
-            for (int i = 0; i < n; i++) {
-                float a = i * 6.2832f / n + clock * .9f;
-                Vector3f q = new Vector3f((float) Math.cos(a) * 1.55f, (float) Math.sin(a) * .42f, (float) Math.sin(a) * 1.55f).add(focus.pos);
-                if (!cam.project(q.x, q.y, q.z, p)) continue;
-                mesh.object(cam.depthOf(q));
-                boolean lit = i < loadProgress * n;
-                if (lit) mesh.glow(p[0], p[1], 8, 8, Ease.argb(150, 0xFF8A4C));
-                Shapes.box(mesh, q, .07f, .07f, .07f, new org.joml.Matrix3f().rotateY(clock * 3 + i).rotateX(.6f), lit ? 0xFFFFC27A : 0xFF4A4578, Mesh.COLOR, 0, 0, null);
-            }
-        }
+    /** Sınama: verilen adımla, gerçek saat olmadan */
+    public void restart() {
+        reset();
+        started = false;
     }
-
-    private float loadProgress;
-
-    public void progress(float p) { loadProgress = Math.max(0, Math.min(1, p)); }
 }

@@ -95,6 +95,11 @@ public final class WestHud {
                 ? new dev.west.hud.screen.SpaceHome() : new dev.west.hud.screen.TitleHome();
     }
 
+    /** Uzay menüsü açık ve bu sürümde çalışıyor mu */
+    public static boolean spaceMenu() {
+        return customTitle() && config.data.spaceMenu && game != null && game.supportsSpaceMenu();
+    }
+
     public static boolean customTitle() {
         return config != null && config.data.customTitle;
     }

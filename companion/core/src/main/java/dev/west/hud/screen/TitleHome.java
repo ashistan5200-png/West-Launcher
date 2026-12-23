@@ -43,12 +43,21 @@ public final class TitleHome implements WestScreen {
         void multiplayer();
 
         void play(Game.WorldInfo world);
+
+        void join(int server);
     }
 
     private final Nav nav;
 
     public TitleHome() {
         this(null);
+    }
+
+    /** Uzay menüsünde: menünün ne kadarı yerinde (0–1) */
+    float arrived = 1;
+
+    private float part(float delay) {
+        return Math.max(0, Math.min(1, (arrived - delay) / (1 - .25f)));
     }
 
     TitleHome(Nav nav) {
@@ -68,7 +77,7 @@ public final class TitleHome implements WestScreen {
         int sw = g.width(), sh = g.height();
 
         if (nav == null) g.panorama(delta);
-        float in = ease(nav == null ? time * 3f : (time - .5f) * 2.2f);
+        float in = ease(nav == null ? time * 3f : 1);
         compact = sh < 270;
 
         // ── sahne: solda koyu geçiş (okunaklılık), sağda ayakta duran karakter ──
@@ -77,11 +86,14 @@ public final class TitleHome implements WestScreen {
         for (int i = 0; i < steps; i++) {
             int x1 = fade * i / steps, x2 = fade * (i + 1) / steps;
             float f = 1f - (float) i / steps;
-            g.fill(x1, 0, x2, sh - barH, Theme.alpha(0xFF0D0B22, Math.round((nav == null ? 0xD0 : 0x90 * in) * f * f)));
+            g.fill(x1, 0, x2, sh - barH, Theme.alpha(0xFF0D0B22, Math.round((nav == null ? 0xD0 : 0x90 * arrived) * f * f)));
         }
+        g.push();
+        g.translate(0, (1 - part(.25f)) * (barH + 4));
         g.gradient(0, sh - barH - 24, sw, sh - barH, 0x00000000, 0x50000000);
         g.fill(0, sh - barH, sw, sh, 0xD00F0D26);
         g.fill(0, sh - barH, sw, sh - barH + 1, 0x22FFFFFF);
+        g.pop();
         int figH = Math.round(sh * (compact ? 0.62f : 0.66f));
         int colW = Rota.clamp(Math.round(sw * 0.4f), 190, 300);
         int m0 = Rota.clamp(Math.round(sw * 0.07f), 14, 64);
@@ -105,6 +117,9 @@ public final class TitleHome implements WestScreen {
         int slide = Math.round((1 - in) * -16);
         int x = m0 + slide, y = top;
 
+        // parçalar sırayla gelir: önce logo ve kart, ardından karolar, en son alt çubuk
+        g.push();
+        g.translate(-(1 - part(0)) * (m0 + colW + 24), 0);
         if (!g.texture("minecraft:textures/gui/title/minecraft.png", x, y, logoW, logoH, 0, 0, 256, 44, 256, 64, Theme.alpha(0xFFFFFFFF, Math.round(255 * in)))) {
             g.textBold("MINECRAFT", x, y + 4, Rota.TEXT, true);
         }
@@ -171,11 +186,15 @@ public final class TitleHome implements WestScreen {
             Icons.draw(g, Icon.CHEVRON_RIGHT, x + colW - 14, y + 4, 8, sh2 ? Rota.TEXT : Rota.FAINT);
             if (ui.clicked(x, y, colW, 16)) {
                 game.click();
-                game.joinServer(0);
+                if (nav != null) nav.join(0);
+                else game.joinServer(0);
             }
             y += 16;
         }
         y += 6;
+        g.pop();
+        g.push();
+        g.translate(-(1 - part(.16f)) * (m0 + colW + 24), 0);
 
         // ── karolar: 2 sütun ──
         int tw = (colW - gap) / 2;
@@ -212,6 +231,9 @@ public final class TitleHome implements WestScreen {
             { Icon.FULLSCREEN, Tr.t("Tam ekran"), (Runnable) game::toggleFullscreen },
             { Icon.BACK, Tr.t("Klasik Minecraft menüsü"), (Runnable) game::openVanillaTitle },
         };
+        g.pop();
+        g.push();
+        g.translate(0, (1 - part(.25f)) * (barH + 4));
         int by = sh - barH + (barH - 18) / 2;
         String tip = null;
         for (int i = 0; i < icons.length; i++) {
@@ -243,12 +265,19 @@ public final class TitleHome implements WestScreen {
         }
         if (tip != null) tooltip(g, tip, Math.max(4, Math.min(mx + 10, sw - g.textWidth(tip) - 16)), sh - barH - 16);
 
+        g.pop();
+        g.push();
+        g.translate(0, -(1 - part(.1f)) * 90);
         brand(g, sw, in);
+        g.pop();
+        g.push();
+        g.translate(0, (1 - part(.25f)) * 90);
 
         // ── sağ alt: Essential / Flashback (çubuğun üstünde) ──
         cards.showHub = false;
         int cdw = Rota.clamp(Math.round(sw * 0.24f), 150, 210);
         cards.render(g, sw - cdw - 12, sh - barH - 10, cdw, mx, my, false);
+        g.pop();
         ui.end();
     }
 

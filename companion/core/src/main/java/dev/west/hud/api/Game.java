@@ -104,6 +104,9 @@ public interface Game {
     default void directConnect() {}
 
     /** Oyuncunun skini ince kollu mu */
+    /** Oyuncunun durduğu yerin aydınlığı: 0 zifiri, 1 gündüz */
+    default float brightness() { return 1; }
+
     default boolean slimSkin() { return false; }
 
     /** Bakışın düşey açısı (derece, aşağı +) */

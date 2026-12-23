@@ -502,6 +502,16 @@ public final class Game121 implements Game {
     }
 
     @Override
+    public float brightness() {
+        Minecraft m = mc();
+        if (m.level == null || m.player == null) return 1;
+        var at = net.minecraft.core.BlockPos.containing(m.player.getX(), m.player.getEyeY(), m.player.getZ());
+        float block = m.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) / 15f;
+        float sky = m.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at) / 15f * (1 - m.level.getSkyDarken() / 15f);
+        return Math.max(block, sky);
+    }
+
+    @Override
     public boolean hurt() { return mc().player != null && mc().player.hurtTime > 0; }
 
     // ───── Dünyalar ─────

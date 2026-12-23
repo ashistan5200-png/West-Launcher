@@ -1,9 +1,11 @@
 package dev.west.hud.space;
 
+import java.util.HashMap;
+import java.util.Map;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
-/** Galaksideki bir gök cismi: dünya (küp gezegen), sunucu (yıldız) ya da "yeni ekle" artısı. */
+/** Gök cismi: dünya (küplerden gezegen), sunucu (halkalı yıldız) ya da "yeni ekle" artısı. */
 public final class Body {
     public enum Kind { WORLD, SERVER, NEW_WORLD, NEW_SERVER }
 
@@ -11,96 +13,203 @@ public final class Body {
     public final String key, name;
     public int index;
     public boolean hardcore;
-    /** 16×16 dünya simgesi (yoksa null): gezegen yüzeyi bundan boyanır */
+    /** 16×16 dünya simgesi (yoksa null): gezegenin iklimi bundan seçilir */
     public int[] icon;
     /** Sunucu durumu: 0 sorgulanıyor, 1 çevrimiçi, 2 ulaşılamıyor, 3 uyumsuz */
     public int state;
 
-    final int seed, palette;
-    float size = .62f, ring, angle;
-    float appear, hover, dim = 1;
+    final int seed;
+    float size = .8f, ring, angle, appearDelay;
+    boolean dying;
+    final Motion.Spring appear = new Motion.Spring(), hover = new Motion.Spring();
+    float dim = 1, spin;
+    /** Kameranın yolundaki gezegen kenara çekilir: kadrajı kaplamasın */
+    float near = 1, aside = 1, swell = 1;
+    /** Yeni dünya kurulurken 0→1 */
+    float formed = 1;
     final Vector3f pos = new Vector3f();
     float sx, sy, sr, depth;
+    private Voxels model;
+    private int look = -1;
 
-    // {derin su, sığ su, kıyı, kara, yüksek, tepe}
-    private static final int[][] PALETTES = {
-            { 0x1E4E9C, 0x2F77C4, 0xD9C58B, 0x4F9E45, 0x2F6B33, 0xE8EEF2 }, // ova
-            { 0x15426F, 0x1F6391, 0xC7B076, 0x2E7D32, 0x1B5E20, 0x8D9A6B }, // orman
-            { 0x2A6F8F, 0x3E96A8, 0xE9D8A0, 0xD8B66A, 0xB8873F, 0xF1E2B8 }, // çöl
-            { 0x3F6DA8, 0x7FA9D6, 0xDCE8F2, 0xEAF2F8, 0xB9CBDD, 0xFFFFFF }, // kar
-            { 0x123D63, 0x1D5E86, 0xC8B57A, 0x2FA34A, 0x14702C, 0x6BD06A }, // cangıl
-            { 0x5A2E22, 0x8A4630, 0xD98C4A, 0xB85C32, 0x8E3F24, 0xE8B36B }, // çorak
-            { 0x2C5AA0, 0x4A86C8, 0xF3D7DF, 0xF2A6C4, 0x6FAE5A, 0xFFD9E8 }, // kiraz
-            { 0x2B3C78, 0x3F5AA6, 0xB9A9C9, 0x8E6FA8, 0xB23A3A, 0xF2E8DC }, // mantar
+    private static final int N = 14;
+    // {derin su, sığ su, kıyı, kara, yüksek kara, doruk, hava rengi}
+    private static final int[][] CLIMATES = {
+            { 0x2456B8, 0x3A7BDA, 0xE2CF92, 0x6DB34A, 0x4C8E3C, 0xF2F6FA, 0x86B8FF }, // ova
+            { 0x1B5590, 0x2C7DB4, 0xCDB87E, 0x3F8F42, 0x2A6E33, 0x9AA66E, 0x7FC6E8 }, // orman
+            { 0x2F8DA6, 0x4FB4C2, 0xF0E0A8, 0xE4C274, 0xC99449, 0xF6EAC2, 0xFFD79A }, // çöl
+            { 0x3F74B8, 0x7DAADC, 0xC9DBEA, 0xDCE8F2, 0xA9C0D8, 0xF4FAFF, 0xCFE4FF }, // kar
+            { 0x7A3A26, 0xA6532F, 0xE09A54, 0xC7683A, 0x9B4728, 0xF0BE78, 0xFFB07A }, // çorak
+            { 0x346AB8, 0x5A9ADA, 0xF7DDE4, 0xF3A9C8, 0x7FBF66, 0xFFE0EC, 0xFFC4DC }, // kiraz
+            { 0x3E1418, 0xE8531F, 0x5C2024, 0x7A2A2E, 0x4A1A20, 0xB04040, 0xFF6A5A }, // zorlu mod (Nether)
     };
+
+    private static final Map<Integer, Voxels> CACHE = new HashMap<>();
+    private static Voxels plus;
+    private static final Map<Integer, Voxels> STATIONS = new HashMap<>();
+    private int modelTint;
 
     public Body(Kind kind, String key, String name) {
         this.kind = kind;
         this.key = key;
         this.name = name;
         this.seed = (key + name).hashCode();
-        this.palette = Math.floorMod(seed, PALETTES.length);
+        this.spin = Math.floorMod(seed, 628) / 100f;
     }
 
-    /** Yüzey rengi: simge varsa dünyanın kendi haritası, yoksa isimden üretilen biyom */
-    private int surface(float x, float y, float z) {
-        if (icon != null) {
-            float ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
-            float u, v;
-            if (ax >= ay && ax >= az) { u = z; v = y; }
-            else if (ay >= az) { u = x; v = z; }
-            else { u = x; v = y; }
-            int ix = Math.max(0, Math.min(15, (int) ((u + 1) * 8))), iy = Math.max(0, Math.min(15, (int) ((1 - v) * 8)));
-            return 0xFF000000 | icon[iy * 16 + ix];
+    boolean add() { return kind == Kind.NEW_WORLD || kind == Kind.NEW_SERVER; }
+
+    private int climate() {
+        if (look >= 0) return look;
+        if (hardcore) return look = 6;
+        if (icon == null) return look = Math.floorMod(seed, 6);
+        // simgede gökyüzü dışındaki renklerin ortalamasına en yakın iklim
+        float r = 0, g = 0, b = 0;
+        int n = 0;
+        for (int c : icon) {
+            int x = (c >> 16) & 255, y = (c >> 8) & 255, z = c & 255;
+            if (z > y + 12 && z > x + 25) continue;
+            r += x;
+            g += y;
+            b += z;
+            n++;
         }
-        float h = .65f * Shapes.noise(x * 1.7f + 7, y * 1.7f + 3, z * 1.7f + 5, seed) + .35f * Shapes.noise(x * 4.3f, y * 4.3f, z * 4.3f, seed + 1);
-        int[] p = PALETTES[palette];
-        int c = h < .40f ? p[0] : h < .48f ? p[1] : h < .52f ? p[2] : h < .64f ? p[3] : h < .73f ? p[4] : p[5];
-        return 0xFF000000 | c;
+        if (n < 24) return look = Math.floorMod(seed, 6);
+        r /= n;
+        g /= n;
+        b /= n;
+        float light = (r + g + b) / 3;
+        if (light > 185) return look = 3;
+        if (g > r * 1.12f) return look = Math.floorMod(seed, 2);
+        if (r > b * 1.45f && light > 120) return look = 2;
+        if (r > g * 1.25f) return look = b > g ? 5 : 4;
+        return look = Math.floorMod(seed, 6);
     }
 
-    int glowColor() {
+    private static Voxels planet(int climate, int seed) {
+        return CACHE.computeIfAbsent(climate * 64 + Math.floorMod(seed, 64), k -> {
+            int s = Math.floorMod(seed, 64) + climate * 97;
+            int[] c = CLIMATES[climate];
+            float h = N / 2f;
+            return new Voxels(N, (x, y, z) -> {
+                float px = x + .5f - h, py = y + .5f - h, pz = z + .5f - h;
+                // küre ile küp arası: köşeleri yuvarlanmış küp
+                float p4 = (float) Math.sqrt(Math.sqrt(px * px * px * px + py * py * py * py + pz * pz * pz * pz));
+                float r = .62f * p4 + .38f * (float) Math.sqrt(px * px + py * py + pz * pz);
+                float l = (float) Math.sqrt(px * px + py * py + pz * pz) + 1e-4f, ux = px / l, uy = py / l, uz = pz / l;
+                float land = .68f * Voxels.noise(ux * 1.7f + 9, uy * 1.7f + 3, uz * 1.7f + 5, s) + .32f * Voxels.noise(ux * 4.1f, uy * 4.1f, uz * 4.1f, s + 1);
+                float sea = climate == 2 || climate == 4 ? .42f : .50f;
+                float top = land > sea + .21f ? 5.95f : land > sea ? 5.15f : 4.75f;
+                if (r <= top) {
+                    float tone = .97f + .06f * Voxels.hash(x, y, z, s);
+                    int col = land < sea - .10f ? c[0] : land < sea ? c[1] : land < sea + .035f ? c[2] : land < sea + .13f ? c[3] : land < sea + .22f ? c[4] : c[5];
+                    if (Math.abs(uy) > .97f - .12f * land && climate != 6 && climate != 2) col = 0xF2F7FC;
+                    if (climate == 6 && land < sea) return 0xFE000000 | (Voxels.hash(x, y, z, s + 3) > .45f ? 0xFF7A2A : 0xE24A1C);
+                    return Motion.lit(0xFF000000 | col, tone, tone, tone);
+                }
+                // bulutlar: yüzeyin bir küp üstünde seyrek adacıklar
+                float cloud = Voxels.noise(ux * 2.6f + 40, uy * 4.4f, uz * 2.6f, s + 7);
+                return climate != 6 && r > 5.75f && r <= 6.75f && cloud > .72f && Math.abs(uy) < .62f ? 0xFDDFE6F4 : 0;
+            }, s);
+        });
+    }
+
+    private static Voxels plus() {
+        if (plus == null) plus = new Voxels(9, (x, y, z) -> {
+            int a = Math.abs(x - 4), b = Math.abs(y - 4), c = Math.abs(z - 4);
+            return c <= 1 && (a <= 1 && b <= 4 || b <= 1 && a <= 4) ? 0xFE000000 | (a + b + c > 4 ? 0x7FF0B4 : 0xD8FFE8) : 0;
+        }, 1);
+        return plus;
+    }
+
+    /** Sunucu: indigo gövdeli, beli ve pencereleri durum renginde yanan uzay istasyonu */
+    private static Voxels station(int tint) {
+        return STATIONS.computeIfAbsent(tint, t -> new Voxels(13, (x, y, z) -> {
+            int a = Math.abs(x - 6), b = Math.abs(y - 6), c = Math.abs(z - 6), m = Math.max(a, c), sum = a + c;
+            // antenler ve uçlarındaki fenerler
+            if (sum == 0 && b == 6) return 0xFE000000 | Motion.mix(0xFF000000 | t, 0xFFFFFFFF, .45f) & 0xFFFFFF;
+            if (sum == 0 && b == 5) return 0xFFAEB6D8;
+            // kat kat daralan gövde
+            int r = b == 0 ? 4 : b == 1 ? 5 : b == 2 ? 4 : b == 3 ? 3 : b == 4 ? 2 : -1;
+            if (m > r || sum > r + Math.max(1, r - 2)) return 0;
+            if (b == 0) return 0xFE000000 | t;
+            if (b == 3 && m == 3 && (a == 0 || c == 0)) return 0xFE000000 | t;
+            if (b == 2 && m == 4 && (a == 2 || c == 2)) return 0xFEFFE2A8;
+            return b == 1 ? 0xFFC9CFEA : b == 4 ? 0xFF6E77AE : (x + z & 1) == 0 ? 0xFF8C95C6 : 0xFF7F88BC;
+        }, 2));
+    }
+
+    int tint() {
         return switch (kind) {
-            case SERVER -> state == 1 ? 0x6DFFB0 : state == 0 ? 0xB8B4E0 : state == 3 ? 0xFFC552 : 0xFF6B7A;
-            case NEW_WORLD, NEW_SERVER -> 0x8CFFB4;
-            default -> hardcore ? 0xFF4A4A : icon != null ? 0x8FB8FF : PALETTES[palette][3];
+            case SERVER -> state == 1 ? 0x6DFFB0 : state == 0 ? 0xA9B4FF : state == 3 ? 0xFFC552 : 0xFF6B7A;
+            case NEW_WORLD, NEW_SERVER -> 0x7FF0B4;
+            default -> CLIMATES[climate()][6];
         };
     }
 
-    void draw(Mesh mesh, Cam cam, Vector3f light, float time, boolean low) {
-        if (appear < .02f) return;
-        float s = size * appear * (1 + .14f * hover);
-        float depthNow = cam.depthOf(pos);
+    float shown() { return Math.max(0, appear.x) * (1 + .10f * hover.x); }
+
+    void step(float dt, boolean hovered, float wantDim, float want) {
+        appearDelay -= dt;
+        appear.step(dying || appearDelay > 0 ? 0 : want, 1.15f, .62f, dt);
+        hover.step(hovered ? 1 : 0, 2.6f, .55f, dt);
+        dim = Motion.follow(dim, wantDim, 3.2f, dt);
+        spin += dt * (.16f + .05f * Math.floorMod(seed, 5) / 5f) * (1 + 1.5f * Math.max(0, hover.x));
+    }
+
+    void draw(Mesh mesh, Cam cam, Voxels.Light light, float clock) {
+        float s = size * shown() * near * swell;
         float[] p = new float[3];
-        if (!cam.project(pos.x, pos.y, pos.z, p)) return;
+        sr = 0;
+        if (s < .015f || !cam.project(pos.x, pos.y, pos.z, p)) return;
         sx = p[0];
         sy = p[1];
         depth = p[2];
-        sr = s * 1.5f * cam.scaleAt(p[2]);
-        mesh.object(depthNow);
-        int glow = glowColor();
-        float pulse = hardcore ? .75f + .25f * (float) Math.sin(time * 3.1f) : 1;
-        if (kind == Kind.SERVER) pulse = .8f + .2f * (float) Math.sin(time * (state == 1 ? 2.4f : 5f) + seed);
-        mesh.glow(sx, sy, sr * 2.1f, sr * 2.1f, Ease.argb(Math.round((55 + 70 * hover) * dim * pulse * Math.min(1, appear)), glow));
-        Matrix3f rot = new Matrix3f().rotateZ(.35f).rotateY(time * (.35f + (seed & 7) * .03f) + seed).rotateX(.3f);
-        if (kind == Kind.NEW_WORLD || kind == Kind.NEW_SERVER) {
-            rot = new Matrix3f().rotateY((float) Math.sin(time * .9f) * .7f).rotateZ((float) Math.sin(time * .6f) * .2f);
-            float a = s * .95f, b = s * .3f;
-            int c = Ease.argb(255, Ease.mix(0xFF1B1840, 0xFFCFFFE0, .5f + .5f * dim));
-            Shapes.box(mesh, pos, a, b, b, rot, c, Mesh.COLOR, 0, 0, light);
-            Shapes.box(mesh, pos, b, a, b, rot, c, Mesh.COLOR, 0, 0, light);
-            return;
+        float unit = cam.scaleAt(depth);
+        sr = s * 1.02f * unit;
+        if (sx + sr * 4 < 0 || sx - sr * 4 > cam.width || sy + sr * 4 < 0 || sy - sr * 4 > cam.height) return;
+        int tint = tint();
+        float hv = Motion.clamp(hover.x);
+        mesh.object(depth);
+        Matrix3f rot = new Matrix3f().rotateZ(.28f + .1f * Math.floorMod(seed, 3)).rotateY(spin).rotateX(.12f);
+        switch (kind) {
+            case WORLD -> {
+                // hava: gezegenin güneşe bakan yanına kaymış yumuşak hale
+                float lx = light.key.dot(cam.r) * sr * .22f, ly = -light.key.dot(cam.u) * sr * .22f;
+                mesh.glow(sx + lx, sy + ly, sr * 1.75f, sr * 1.75f, Motion.argb((.42f + .30f * hv) * dim * Math.min(1, formed * 3), tint));
+                if (model == null) model = planet(climate(), seed);
+                model.draw(mesh, pos, s * 1.18f, rot, light, .30f + .70f * dim + .12f * hv, formed, 1.05f, Motion.span(sr, 9, 14));
+                if (formed < 1) mesh.glow(sx, sy, sr * 2.4f, sr * 2.4f, Motion.argb(.42f * (1 - formed) * dim, 0xFF9A52));
+            }
+            case SERVER -> {
+                float beat = .85f + .15f * Motion.noise(clock * .8f, seed);
+                mesh.glow(sx, sy, sr * 2.4f, sr * 2.4f, Motion.argb((.34f + .25f * hv) * dim * beat, tint));
+                orbit(mesh, light, s, clock, tint, true);
+                mesh.object(depth);
+                if (model == null || modelTint != tint) model = station(modelTint = tint);
+                model.draw(mesh, pos, s * 1.12f, rot, light, .34f + .66f * dim + .12f * hv, 1, 1, 1);
+                orbit(mesh, light, s, clock, tint, false);
+            }
+            default -> {
+                mesh.glow(sx, sy, sr * 2.3f, sr * 2.3f, Motion.argb((.34f + .3f * hv) * dim, tint));
+                rot.rotationY((float) Math.atan2(-cam.f.x, -cam.f.z) + (float) Math.sin(clock * .5f + seed) * .45f + hover.x * .35f).rotateZ(.12f * Motion.noise(clock * .3f, seed));
+                plus().draw(mesh, pos, s * .82f, rot, light, .4f + .6f * dim, 1, .95f + .1f * hv, 1);
+            }
         }
-        if (kind == Kind.SERVER) {
-            Shapes.cells(mesh, cam, pos, s * .62f, rot, low ? 2 : 4,
-                    (x, y, z) -> Ease.mix(0xFF000000 | glow, 0xFFFFFFFF, .35f + .55f * Shapes.noise(x * 2 + time, y * 2, z * 2, seed)), null, 1);
-            mesh.glow(sx, sy, sr * 2.8f, sr * .12f, Ease.argb(Math.round(110 * pulse * dim), glow));
-            mesh.glow(sx, sy, sr * .12f, sr * 2.8f, Ease.argb(Math.round(110 * pulse * dim), glow));
-            return;
+    }
+
+    /** Sunucunun çevresinde dolanan küçük küpler: yıldızın arkasındakiler önce, önündekiler sonra çizilir */
+    private void orbit(Mesh mesh, Voxels.Light light, float s, float clock, int tint, boolean behind) {
+        Matrix3f tilt = new Matrix3f().rotateZ(.42f).rotateX(.35f), own = new Matrix3f();
+        Vector3f q = new Vector3f();
+        for (int i = 0; i < 14; i++) {
+            float a = i * 6.2832f / 14 + spin * 2.2f, r = s * (1.55f + .06f * Motion.noise(clock * .4f + i * 3, i));
+            tilt.transform(q.set((float) Math.cos(a) * r, 0, (float) Math.sin(a) * r)).add(pos);
+            float d = mesh.cam.depthOf(q);
+            if ((d > depth) != behind) continue;
+            mesh.object(d);
+            int c = Motion.mix(0xFF000000 | tint, 0xFFFFFFFF, i % 4 == 0 ? .7f : .2f);
+            Voxels.cube(mesh, q.x, q.y, q.z, s * (i % 4 == 0 ? .10f : .062f), own.rotationY(a * 2).rotateX(a), light, Motion.lit(c, dim, dim, dim), i % 4 == 0);
         }
-        int n = low || s * cam.scaleAt(depth) < 14 ? 5 : 9;
-        float k = .25f + .75f * dim;
-        Shapes.cells(mesh, cam, pos, s, rot, n, (x, y, z) -> Ease.shade(surface(x, y, z), k), light, .42f);
-        if (hardcore) mesh.glow(sx, sy, sr, sr, Ease.argb(Math.round(70 * pulse * dim), 0xFF3030));
     }
 }
