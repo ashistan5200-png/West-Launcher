@@ -64,6 +64,23 @@ public final class TitleHome implements WestScreen {
         this.nav = nav;
     }
 
+    private boolean switched;
+
+    /** Uzay menüsü ile sade ana sayfa arasında geçiş; seçim kaydedilir */
+    private void switchMenu() {
+        WestHud.config.data.spaceMenu = nav == null;
+        WestHud.save();
+        switched = true;
+    }
+
+    /** Uzay menüsünün içindeyken geçişi {@link SpaceHome} yapar */
+    boolean switched() { return switched; }
+
+    @Override
+    public WestScreen next() {
+        return switched && nav == null ? new SpaceHome() : null;
+    }
+
     @Override
     public void render(Gfx g, int mx, int my, float delta) {
         Theme t = WestHud.theme();
@@ -224,11 +241,13 @@ public final class TitleHome implements WestScreen {
         }
 
         // ── alt çubuk: solda ayarlar/dil/skin/tam ekran/klasik menü; sağda mod sayısı, oyuncu, çıkış ──
+        boolean canSwitch = game.supportsSpaceMenu();
         Object[][] icons = {
             { Icon.GEAR, Tr.t("Ayarlar"), (Runnable) () -> game.open(Game.Target.OPTIONS) },
             { Icon.GLOBE, Tr.t("Dil"), (Runnable) () -> game.open(Game.Target.LANGUAGE) },
             { Icon.USER, Tr.t("Skin ayarları"), (Runnable) () -> game.open(Game.Target.WARDROBE) },
             { Icon.FULLSCREEN, Tr.t("Tam ekran"), (Runnable) game::toggleFullscreen },
+            { nav == null ? Icon.STAR : Icon.HUD, nav == null ? Tr.t("Uzay menüsüne geç") : Tr.t("Sade ana sayfaya geç"), (Runnable) this::switchMenu },
             { Icon.BACK, Tr.t("Klasik Minecraft menüsü"), (Runnable) game::openVanillaTitle },
         };
         g.pop();
@@ -236,8 +255,9 @@ public final class TitleHome implements WestScreen {
         g.translate(0, (1 - part(.25f)) * (barH + 4));
         int by = sh - barH + (barH - 18) / 2;
         String tip = null;
-        for (int i = 0; i < icons.length; i++) {
-            int bx = m0 - 4 + i * 22;
+        for (int i = 0, slot = 0; i < icons.length; i++) {
+            if (i == 4 && !canSwitch) continue;
+            int bx = m0 - 4 + slot++ * 22;
             if (ui.hover(bx, by, 18, 18)) tip = (String) icons[i][1];
             if (Rota.iconButton(ui, anim, "i" + i, (Icon) icons[i][0], bx, by, 18, 0)) {
                 game.click();

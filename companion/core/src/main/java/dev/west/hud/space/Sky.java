@@ -13,8 +13,9 @@ final class Sky {
     private final boolean[] ok = new boolean[(G + 1) * (G + 1)];
     private final float[][] stars = new float[1500][6];
 
-    Sky() {
-        Random r = new Random(5);
+    /** @param multi evrenler arasının göğü: bulutsuların yerinde iç içe geçmiş renk akıntıları */
+    Sky(boolean multi) {
+        Random r = new Random(multi ? 8 : 5);
         for (int f = 0; f < 6; f++) {
             for (int j = 0; j <= G; j++)
                 for (int i = 0; i <= G; i++) {
@@ -32,7 +33,7 @@ final class Sky {
                     float l = (float) Math.sqrt(x * x + y * y + z * z);
                     int k = j * (G + 1) + i;
                     dir[f][k] = new float[] { x / l, y / l, z / l };
-                    corner[f][k] = color(x / l, y / l, z / l);
+                    corner[f][k] = multi ? currents(x / l, y / l, z / l) : color(x / l, y / l, z / l);
                 }
             for (int i = 0; i < G * G; i++) jitter[f][i] = .965f + .07f * r.nextFloat();
         }
@@ -68,6 +69,19 @@ final class Sky {
         return 0xFF000000 | (Math.min(255, (int) r) << 16) | (Math.min(255, (int) g) << 8) | Math.min(255, (int) b);
     }
 
+    private static int currents(float x, float y, float z) {
+        // akıntı: gürültüyle bükülmüş gürültü, bu yüzden girdap girdap
+        float wx = fbm(x * 1.5f + 2, y * 1.5f, z * 1.5f, 61) - .5f, wy = fbm(x * 1.5f, y * 1.5f + 8, z * 1.5f, 67) - .5f;
+        float a = fbm(x * 1.7f + 2.4f * wx, y * 2.4f + 2.4f * wy, z * 1.7f, 73), b = fbm(x * 1.3f + 1.8f * wy + 4, y * 1.6f, z * 1.3f + 1.8f * wx, 79);
+        float vein = (float) Math.exp(-Math.pow((a - .5f) * 13, 2)), cloud = Motion.clamp((b - .36f) * 2.2f), cool = Motion.clamp((a - b) * 2.4f + .5f);
+        float m = .16f + .62f * cloud * (.45f + .75f * a) + .30f * vein;
+        float r = 11 + m * Motion.lerp(128, 26, cool) + vein * 26 * (1 - cool), g = 9 + m * Motion.lerp(34, 92, cool) + vein * 20, bl = 34 + m * Motion.lerp(122, 150, cool) + vein * 24;
+        return 0xFF000000 | (Math.min(255, (int) r) << 16) | (Math.min(255, (int) g) << 8) | Math.min(255, (int) bl);
+    }
+
+    /** Göğün renk çarpanı: bir evrenin içine girilince o evrenin rengine döner */
+    final float[] tint = { 1, 1, 1 };
+
     /** @param rush 0–1: ışık hızına yaklaşınca yıldızlar merkezden dışa uzar */
     void draw(Mesh mesh, Cam cam, float clock, boolean low, float bright, float rush, float rushX, float rushY) {
         mesh.object(1e6f);
@@ -80,9 +94,9 @@ final class Sky {
                 for (int i = 0; i < G; i++) {
                     int a = j * (G + 1) + i, b = a + 1, c = a + G + 1, d = c + 1;
                     if (!ok[a] || !ok[b] || !ok[c] || !ok[d]) continue;
-                    float s = jitter[f][j * G + i] * bright;
+                    float s = jitter[f][j * G + i] * bright, sr = s * tint[0], sg = s * tint[1], sb = s * tint[2];
                     mesh.quad(sx[a][0], sx[a][1], sx[b][0], sx[b][1], sx[d][0], sx[d][1], sx[c][0], sx[c][1],
-                            Motion.lit(corner[f][a], s, s, s), Motion.lit(corner[f][b], s, s, s), Motion.lit(corner[f][d], s, s, s), Motion.lit(corner[f][c], s, s, s), Mesh.COLOR);
+                            Motion.lit(corner[f][a], sr, sg, sb), Motion.lit(corner[f][b], sr, sg, sb), Motion.lit(corner[f][d], sr, sg, sb), Motion.lit(corner[f][c], sr, sg, sb), Mesh.COLOR);
                 }
         }
         mesh.object(9e5f);

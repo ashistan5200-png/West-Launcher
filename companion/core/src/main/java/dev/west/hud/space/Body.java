@@ -5,7 +5,7 @@ import java.util.Map;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
-/** Gök cismi: dünya (küplerden gezegen), sunucu (halkalı yıldız) ya da "yeni ekle" artısı. */
+/** Gök cismi: dünya (küplerden gezegen), sunucu (zarının içinde bir evren) ya da "yeni ekle" artısı. */
 public final class Body {
     public enum Kind { WORLD, SERVER, NEW_WORLD, NEW_SERVER }
 
@@ -20,6 +20,8 @@ public final class Body {
 
     final int seed;
     float size = .8f, ring, angle, appearDelay;
+    /** Evrenler arasındaki yeri (kameranın ekseninde) */
+    float slotX, slotY, slotZ;
     boolean dying;
     final Motion.Spring appear = new Motion.Spring(), hover = new Motion.Spring();
     float dim = 1, spin;
@@ -46,8 +48,9 @@ public final class Body {
 
     private static final Map<Integer, Voxels> CACHE = new HashMap<>();
     private static Voxels plus;
-    private static final Map<Integer, Voxels> STATIONS = new HashMap<>();
-    private int modelTint;
+    /** Evrenin zarı: gezegenin kaç katı; içine girilirken büyüyüp kamerayı da içine alır */
+    static final float SHELL = 2.1f;
+    float shell = 1, burst;
 
     public Body(Kind kind, String key, String name) {
         this.kind = kind;
@@ -56,6 +59,8 @@ public final class Body {
         this.seed = (key + name).hashCode();
         this.spin = Math.floorMod(seed, 628) / 100f;
     }
+
+    public boolean dying() { return dying; }
 
     boolean add() { return kind == Kind.NEW_WORLD || kind == Kind.NEW_SERVER; }
 
@@ -122,26 +127,14 @@ public final class Body {
         return plus;
     }
 
-    /** Sunucu: indigo gövdeli, beli ve pencereleri durum renginde yanan uzay istasyonu */
-    private static Voxels station(int tint) {
-        return STATIONS.computeIfAbsent(tint, t -> new Voxels(13, (x, y, z) -> {
-            int a = Math.abs(x - 6), b = Math.abs(y - 6), c = Math.abs(z - 6), m = Math.max(a, c), sum = a + c;
-            // antenler ve uçlarındaki fenerler
-            if (sum == 0 && b == 6) return 0xFE000000 | Motion.mix(0xFF000000 | t, 0xFFFFFFFF, .45f) & 0xFFFFFF;
-            if (sum == 0 && b == 5) return 0xFFAEB6D8;
-            // kat kat daralan gövde
-            int r = b == 0 ? 4 : b == 1 ? 5 : b == 2 ? 4 : b == 3 ? 3 : b == 4 ? 2 : -1;
-            if (m > r || sum > r + Math.max(1, r - 2)) return 0;
-            if (b == 0) return 0xFE000000 | t;
-            if (b == 3 && m == 3 && (a == 0 || c == 0)) return 0xFE000000 | t;
-            if (b == 2 && m == 4 && (a == 2 || c == 2)) return 0xFEFFE2A8;
-            return b == 1 ? 0xFFC9CFEA : b == 4 ? 0xFF6E77AE : (x + z & 1) == 0 ? 0xFF8C95C6 : 0xFF7F88BC;
-        }, 2));
-    }
+    /** Sunucunun evreninin renkleri */
+    int[] hue() { return Multiverse.hue(kind == Kind.SERVER ? index * 3 : 4); }
+
+    boolean reachable() { return state < 2; }
 
     int tint() {
         return switch (kind) {
-            case SERVER -> state == 1 ? 0x6DFFB0 : state == 0 ? 0xA9B4FF : state == 3 ? 0xFFC552 : 0xFF6B7A;
+            case SERVER -> hue()[1];
             case NEW_WORLD, NEW_SERVER -> 0x7FF0B4;
             default -> CLIMATES[climate()][6];
         };
@@ -182,13 +175,23 @@ public final class Body {
                 if (formed < 1) mesh.glow(sx, sy, sr * 2.4f, sr * 2.4f, Motion.argb(.42f * (1 - formed) * dim, 0xFF9A52));
             }
             case SERVER -> {
-                float beat = .85f + .15f * Motion.noise(clock * .8f, seed);
-                mesh.glow(sx, sy, sr * 2.4f, sr * 2.4f, Motion.argb((.34f + .25f * hv) * dim * beat, tint));
-                orbit(mesh, light, s, clock, tint, true);
+                // bir evren: zarın içinde kendi bulutsusu, gezegeni ve onu saran küpler; ulaşılamayan sönük durur
+                int[] h = hue();
+                float r = sr * SHELL * shell, live = reachable() ? 1 : Motion.lerp(.5f, 1, burst), on = dim * live * (1 - burst), lit = (.30f + .70f * dim + .12f * hv) * live;
+                if (on > .01f) {
+                    mesh.object(depth + s * SHELL);
+                    Multiverse.inside(mesh, sx, sy, r, h, seed & 63, clock, on, hv);
+                }
+                if (burst > 0) mesh.glow(sx, sy, sr * 2.6f, sr * 2.6f, Motion.argb(.45f * burst * dim, h[1]));
+                orbit(mesh, light, s * .92f, clock, h[2], true, lit);
                 mesh.object(depth);
-                if (model == null || modelTint != tint) model = station(modelTint = tint);
-                model.draw(mesh, pos, s * 1.12f, rot, light, .34f + .66f * dim + .12f * hv, 1, 1, 1);
-                orbit(mesh, light, s, clock, tint, false);
+                if (model == null) model = planet(Math.floorMod(seed, 6), seed);
+                model.draw(mesh, pos, s * 1.05f, rot, light, lit, 1, 1.05f, Motion.span(sr, 9, 14));
+                orbit(mesh, light, s * .92f, clock, h[2], false, lit);
+                if (on > .01f) {
+                    mesh.object(depth - s * SHELL * .9f);
+                    Multiverse.membrane(mesh, sx, sy, r, h, seed & 63, clock, on, hv);
+                }
             }
             default -> {
                 mesh.glow(sx, sy, sr * 2.3f, sr * 2.3f, Motion.argb((.34f + .3f * hv) * dim, tint));
@@ -198,18 +201,18 @@ public final class Body {
         }
     }
 
-    /** Sunucunun çevresinde dolanan küçük küpler: yıldızın arkasındakiler önce, önündekiler sonra çizilir */
-    private void orbit(Mesh mesh, Voxels.Light light, float s, float clock, int tint, boolean behind) {
+    /** Sunucunun gezegeninin halkası: gezegenin arkasındakiler önce, önündekiler sonra çizilir */
+    private void orbit(Mesh mesh, Voxels.Light light, float s, float clock, int tint, boolean behind, float dim) {
         Matrix3f tilt = new Matrix3f().rotateZ(.42f).rotateX(.35f), own = new Matrix3f();
         Vector3f q = new Vector3f();
-        for (int i = 0; i < 14; i++) {
-            float a = i * 6.2832f / 14 + spin * 2.2f, r = s * (1.55f + .06f * Motion.noise(clock * .4f + i * 3, i));
+        for (int i = 0; i < 28; i++) {
+            float a = i * 6.2832f / 28 + spin * 2.2f, r = s * (1.72f + .05f * Motion.noise(clock * .4f + i * 3, i));
             tilt.transform(q.set((float) Math.cos(a) * r, 0, (float) Math.sin(a) * r)).add(pos);
             float d = mesh.cam.depthOf(q);
             if ((d > depth) != behind) continue;
             mesh.object(d);
             int c = Motion.mix(0xFF000000 | tint, 0xFFFFFFFF, i % 4 == 0 ? .7f : .2f);
-            Voxels.cube(mesh, q.x, q.y, q.z, s * (i % 4 == 0 ? .10f : .062f), own.rotationY(a * 2).rotateX(a), light, Motion.lit(c, dim, dim, dim), i % 4 == 0);
+            Voxels.cube(mesh, q.x, q.y, q.z, s * (i % 4 == 0 ? .085f : .048f), own.rotationY(a * 2).rotateX(a), light, Motion.lit(c, dim, dim, dim), i % 4 == 0);
         }
     }
 }

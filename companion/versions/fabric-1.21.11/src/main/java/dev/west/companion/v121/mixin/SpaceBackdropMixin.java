@@ -20,7 +20,7 @@ public class SpaceBackdropMixin {
         Object self = this;
         if (!(self instanceof GenericMessageScreen || self instanceof ConnectScreen || self instanceof ProgressScreen)) return;
         Gfx121 gfx = new Gfx121(g);
-        if (SpaceHome.drawLeaving(gfx) || SpaceHome.drawLoading(gfx, 0)) ci.cancel();
+        if (SpaceHome.drawLeaving(gfx) || SpaceHome.drawLoading(gfx, self instanceof ConnectScreen ? -1 : 0)) ci.cancel();
     }
 
     /** Ortadaki siyah ileti kutusu sahnenin üstünde durmasın */

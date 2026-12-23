@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Uzayda geçen ana menü: solda her zamanki West menüsü; "Tek oyunculu"da kamera galaksiye açılır ve dünyalar
- * güneşin çevresinde küp gezegen olur, sunucular yıldız. Gezegene tıklayınca kart açılır, Oyna ile karakter uçar.
+ * güneşin çevresinde küp gezegen olur. "Çok oyunculu"da portaldan geçilir; her sunucu kendi evrenindedir. Gezegene tıklayınca kart açılır, Oyna ile karakter uçar.
  */
 public final class SpaceHome implements WestScreen, TitleHome.Nav {
     private static final int MAX = 30;
@@ -46,7 +46,7 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
 
     @Override
     public WestScreen next() {
-        return unsupported ? new TitleHome() : null;
+        return unsupported || title.switched() ? new TitleHome() : null;
     }
 
     @Override
@@ -58,7 +58,7 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
         scene.low = WestHud.config.data.performanceMode;
         scene.animate = WestHud.config.data.animations;
         scene.pointer(mx * 2f / width - 1, 1 - my * 2f / height);
-        if (++tick % 40 == 0 && !scene.launching()) rebuild(scene.mode() != Mode.HOME ? scene.galaxy() : tick % 80 == 0 ? Mode.WORLDS : Mode.SERVERS);
+        if (++tick % 40 == 0 && !scene.launching() && !scene.warping()) rebuild(scene.mode() != Mode.HOME ? scene.galaxy() : tick % 80 == 0 ? Mode.WORLDS : Mode.SERVERS);
         boolean idle = scene.mode() == Mode.WORLDS || scene.mode() == Mode.SERVERS;
         if (idle) scene.hover(scene.pick(mx, my));
         else scene.hover(null);
@@ -80,9 +80,13 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
                 if (in > 0) slidTitle(g, mx, my, delta, in, in > .97f);
             }
             case WORLDS, SERVERS -> {
-                float out = scene.menuIn();
+                float out = scene.galaxy() == Mode.WORLDS ? scene.menuIn() : 0;
                 if (out > 0) slidTitle(g, mx, my, delta, out, false);
                 galaxy(g, mx, my, scene.panelIn(.9f));
+            }
+            case WARP -> {
+                float out = scene.menuIn();
+                if (out > 0) slidTitle(g, mx, my, delta, out, false);
             }
             case FOCUS -> card(g, mx, my, scene.panelIn(.55f));
             case LAUNCH, LOADING -> {
@@ -113,7 +117,7 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
         boolean worlds = scene.galaxy() == Mode.WORLDS;
         if (in <= 0) return;
         int drop = Math.round((1 - in) * -40);
-        g.textBold(worlds ? Tr.t("Tek oyunculu") : Tr.t("Çok oyunculu"), 14, 12 + drop, Rota.TEXT, true);
+        g.textBold(worlds ? Tr.t("Tek oyunculu") : Tr.t("Çoklu evren"), 14, 12 + drop, Rota.TEXT, true);
         long count = scene.bodies().stream().filter(b -> b.kind == Body.Kind.WORLD || b.kind == Body.Kind.SERVER).count();
         String sub = count == 0 ? (worlds ? Tr.t("Henüz dünya yok") : Tr.t("Henüz sunucu yok"))
                 : worlds ? Tr.t("{0} dünya", count) : Tr.t("{0} sunucu", count);
@@ -130,7 +134,8 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
         boolean all = scene.bodies().size() <= 13;
         // adlar kamera durulunca belirir; üst üste binenlerden kameraya yakın olan kalır
         float names = scene.panelIn(1.75f);
-        if (all && names > .02f) {
+        if (!worlds) serverNames(g, h);
+        else if (all && names > .02f) {
             List<Body> near = new ArrayList<>(scene.bodies());
             near.sort((a, b) -> Float.compare(scene.screenRadius(b), scene.screenRadius(a)));
             List<int[]> taken = new ArrayList<>();
@@ -147,7 +152,7 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
                 g.text(n, tx, ty, Theme.alpha(0xFFFFFFFF, Math.round(0xB4 * names)), true);
             }
         }
-        if (h != null) label(g, h);
+        if (h != null && (worlds || h.kind != Body.Kind.SERVER)) label(g, h);
 
         int by = height - 28 - drop;
         int x = 14;
@@ -158,6 +163,31 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
         else {
             x = chip("direct", Tr.t("Doğrudan bağlan"), Icon.CHEVRON_RIGHT, Kind.GHOST, x, by, () -> WestHud.game.directConnect());
             chip("add", Tr.t("Sunucu ekle"), Icon.PLUS, Kind.PRIMARY, x, by, () -> WestHud.game.addServer());
+        }
+    }
+
+    /** Sunucu adları evrenlerin üstünde, hep açık; üstüne gelinen büyüyüp oyuncu sayısını da gösterir */
+    private void serverNames(Gfx g, Body hovered) {
+        List<Body> order = new ArrayList<>(scene.bodies());
+        order.sort((a, b) -> a == hovered ? 1 : b == hovered ? -1 : Float.compare(scene.screenRadius(a), scene.screenRadius(b)));
+        for (Body b : order) {
+            float in = Math.min(1, (scene.appear(b) - .55f) / .4f);
+            if (in <= 0 || b.dying()) continue;
+            boolean on = b == hovered, add = b.kind != Body.Kind.SERVER;
+            float r = scene.screenRadius(b);
+            int room = Math.max(72, Math.round(r * 5.2f));
+            String name = on ? b.name : ui.fit(b.name, room), info = on ? info(b) : "";
+            int dot = add ? 0 : 8, w = Math.max((on ? g.textBoldWidth(name) : g.textWidth(name)) + dot, info.isEmpty() ? 0 : Rota.smallWidth(g, info)) + 14, h = info.isEmpty() ? 15 : 27;
+            int x = Rota.clamp(Math.round(scene.screenX(b)) - w / 2, 4, width - w - 4), top = Math.round((add ? scene.screenY(b) - r * 1.1f : scene.labelY(b)) - h - 1 + (1 - in) * 6);
+            int y = Math.max(38, top);
+            if (on) g.nextLayer();
+            Ui.round(g, x, y, w, h, 7, Theme.alpha(0xFF141130, Math.round((on ? 0xEE : 0xB8) * in)));
+            Ui.outline(g, x, y, w, h, 7, on ? Theme.alpha(0xFFFF8A4C, Math.round(0xAA * in)) : Theme.alpha(0xFFFFFFFF, Math.round(0x2A * in)));
+            if (!add) Ui.round(g, x + 6, y + 6, 4, 4, 2, Theme.alpha(b.state == 1 ? 0xFF6DFFB0 : b.state == 0 ? 0xFFA9B4FF : b.state == 3 ? 0xFFFFC552 : 0xFFFF6B7A, Math.round(255 * in)));
+            int color = Theme.alpha(0xFFFFFFFF, Math.round((on ? 255 : 0xE6) * in));
+            if (on) g.textBold(name, x + 7 + dot, y + 4, color, false);
+            else g.text(name, x + 7 + dot, y + 4, color, false);
+            if (!info.isEmpty()) Rota.small(g, info, x + 7, y + 16, Rota.MUTED);
         }
     }
 
@@ -316,7 +346,13 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
         scene.filter("");
         rebuild(kind);
         scene.go(kind);
-        WestHud.game.playSound("item.elytra.flying", .25f, 1.6f);
+        if (scene.warping()) portalSound();
+        else WestHud.game.playSound("item.elytra.flying", .25f, 1.6f);
+    }
+
+    private static void portalSound() {
+        WestHud.game.playSound("block.end_portal.spawn", .22f, 1.7f);
+        WestHud.game.playSound("block.portal.travel", .14f, 1.8f);
     }
 
     @Override
@@ -345,7 +381,8 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
             joined = false;
             pendingJoin = () -> WestHud.game.joinServer(server);
             scene.launchInto(b);
-            WestHud.game.playSound("entity.ender_eye.launch", .7f, 1f);
+            if (scene.warping()) portalSound();
+            else WestHud.game.playSound("entity.ender_eye.launch", .7f, 1f);
             return;
         }
         WestHud.game.joinServer(server);
@@ -353,7 +390,10 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
 
     private void back() {
         if (scene.mode() == Mode.FOCUS) scene.go(scene.galaxy());
-        else if (scene.mode() == Mode.WORLDS || scene.mode() == Mode.SERVERS) scene.go(Mode.HOME);
+        else if (scene.mode() == Mode.WORLDS || scene.mode() == Mode.SERVERS) {
+            scene.go(Mode.HOME);
+            if (scene.warping()) portalSound();
+        }
     }
 
     // ───── girdi ─────
@@ -460,7 +500,7 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
     }
 
     // ───── yükleme ekranı ─────
-    /** Minecraft'ın yükleme ekranının yerine: sahne sürer, gezegenin çevresindeki halka dolar */
+    /** Minecraft'ın yükleme ekranının yerine: sahne sürer, altta çubuk dolar. progress < 0: yazıyı ekranın kendisi yazar */
     public static boolean drawLoading(Gfx g, float progress) {
         SpaceScene scene = SpaceScene.get();
         if (!scene.launching()) return false;
@@ -468,7 +508,8 @@ public final class SpaceHome implements WestScreen, TitleHome.Nav {
         scene.progress(progress);
         if (!g.mesh(scene.frame(g.width(), g.height()).finish())) return false;
         g.nextLayer();
-        String s = Tr.t("Dünyaya giriliyor") + (progress > 0 ? "  " + Math.round(progress * 100) + "%" : "");
+        if (progress < 0) return true;
+        String s = (scene.galaxy() == Mode.SERVERS ? Tr.t("Sunucuya giriliyor") : Tr.t("Dünyaya giriliyor")) + (progress > 0 ? "  " + Math.round(progress * 100) + "%" : "");
         g.textBold(s, (g.width() - g.textBoldWidth(s)) / 2, g.height() - 34, Rota.TEXT, true);
         int w = 140, x = (g.width() - w) / 2;
         Ui.round(g, x, g.height() - 19, w, 4, 2, 0x44FFFFFF);
