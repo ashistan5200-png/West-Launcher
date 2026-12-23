@@ -24,7 +24,7 @@ public abstract class Cutscene {
     float time;
     final Fx fx = new Fx();
     final Figure figure = new Figure();
-    final Motion.Spring[] joint = new Motion.Spring[Figure.JOINTS];
+    Clip.Player acting = new Clip.Player(Moves.LEAVE);
     final Matrix4f root = new Matrix4f();
     final Vector3f body = new Vector3f(), eyeAt = new Vector3f(), look = new Vector3f();
     final Vector3f ahead = new Vector3f();
@@ -55,10 +55,6 @@ public abstract class Cutscene {
         ahead.set((float) (-Math.sin(a) * Math.cos(b)), (float) -Math.sin(b), (float) (Math.cos(a) * Math.cos(b)));
         fx.gravity = 11;
         fx.floor = 0;
-        for (int i = 0; i < joint.length; i++) {
-            joint[i] = new Motion.Spring();
-            joint[i].x = Figure.STAND[i];
-        }
     }
 
     /** Sahnenin hangi anında kamera ve bakış noktası nerede (arazi hesaba katılmadan) */
@@ -164,24 +160,11 @@ public abstract class Cutscene {
         z = pz + eyeAt.z;
     }
 
-    /** Eklemler hedefe yayla gider: gövde önde, uçlar geride; hedefi geçip geri otururlar */
-    final void pose(float[] goal, float hz, float damping, float h) {
-        for (int i = 0; i < goal.length; i++) {
-            float lag = i <= Figure.WZ || i == Figure.PX || i == Figure.QX ? 1.15f : i == Figure.RE || i == Figure.LE || i == Figure.HX ? .78f : 1;
-            joint[i].step(goal[i], hz * lag, damping, h);
-        }
-    }
-
-    /** Bedeni yerleştirir; plant: ayaklar (ya da diz) yere değene kadar indirilir */
-    final void place(float height, boolean plant, float lean) {
-        float[] a = new float[joint.length];
-        for (int i = 0; i < a.length; i++) a[i] = joint[i].x;
-        for (int pass = 0; pass < (plant ? 2 : 1); pass++) {
-            root.identity().translate(body.x, height, body.z).rotateY((float) -Math.toRadians(yaw0)).scale(.9375f)
-                    .translate(0, .8f, 0).rotateX(lean).translate(0, -.8f, 0);
-            figure.update(root, a, slim);
-            if (plant) height -= figure.lowest() - .004f;
-        }
+    /** Bedeni ayaklar height yüksekliğinde olacak biçimde yerleştirir */
+    final void place(float height, float lean) {
+        root.identity().translate(body.x, height, body.z).rotateY((float) -Math.toRadians(yaw0)).scale(.9375f)
+                .translate(0, .8f, 0).rotateX(lean).translate(0, -.8f, 0);
+        figure.update(root, acting.pose, slim, acting.time < acting.clip.planted);
     }
 
     final void trail(float h, float want, float scale, Vector3f vel) {

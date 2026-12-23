@@ -67,7 +67,7 @@ public final class SpaceScene {
     private float sunSide = 1;
     private boolean fromWhite, started, dive, wantDive;
     private float diveTime, loadGoal, loadShown;
-    private int acts;
+    private int acts, pokes;
     private final Mesh meshA = new Mesh(), meshB = new Mesh();
     private boolean flip;
     private int width = 480, height = 270;
@@ -133,8 +133,9 @@ public final class SpaceScene {
     }
 
     public void poke() {
-        if (man.flying() || man.act() == Astronaut.Act.FLIP) return;
-        man.act(Astronaut.Act.FLIP);
+        if (man.flying() || (man.act() == Astronaut.Act.FLIP || man.act() == Astronaut.Act.TWIRL) && man.actTime() < 2) return;
+        Astronaut.Act[] list = { Astronaut.Act.FLIP, Astronaut.Act.TWIRL, Astronaut.Act.WAVE };
+        man.act(list[pokes++ % 3]);
         idle = 0;
     }
 
@@ -197,7 +198,7 @@ public final class SpaceScene {
         fx.clear();
         man.place(white ? tmp.set(3.6f, -7.5f, -9) : tmp.set(SUN).add(-1.2f, 1.6f, 3));
         size.snap(white ? .8f : .3f);
-        man.flyTo(HOME, 0, white ? 2.5f : 2.7f, white ? new Vector3f(-2.6f, 1.2f, 0) : new Vector3f(-6.5f, 3.2f, 0), white ? 1 : 0, white ? 0 : -1);
+        man.flyTo(HOME, 0, white ? 2.5f : 2.7f, white ? new Vector3f(-2.6f, 1.2f, 0) : new Vector3f(-6.5f, 3.2f, 0), 1);
         shot(Mode.HOME);
         want[YAW] += white ? -.75f : .62f;
         want[PITCH] += white ? -.22f : .16f;
@@ -274,7 +275,8 @@ public final class SpaceScene {
             case WORLDS, SERVERS -> {
                 galaxy = next;
                 focus = null;
-                land(prev == Mode.HOME ? 2.1f : 1.9f, prev == Mode.HOME ? .42f : .34f, prev == Mode.HOME ? 1 : 0);
+                // gezegenden dönerken önce kamera açılır, karakter genişleyen kadrajın içinden uçar
+                land(prev == Mode.HOME ? 2.1f : 2.2f, prev == Mode.HOME ? .42f : .50f, prev == Mode.HOME ? 1 : 0);
                 hold = prev == Mode.HOME ? .62f : 0;
             }
             default -> {}
@@ -283,6 +285,7 @@ public final class SpaceScene {
 
     /** Yeni durumun durak yerine uç */
     private void land(float length, float wind, float rolls) {
+        boolean back = (mode == Mode.WORLDS || mode == Mode.SERVERS) && rolls == 0;
         shot(mode);
         anchor(mode, spot);
         tmp.set(spot).sub(man.pos);
@@ -290,13 +293,13 @@ public final class SpaceScene {
         Vector3f up = new Vector3f(0, Math.min(1.1f, d * .06f), 0);
         // hedefe yandan bir kavis: düz çizgide gitmez
         tmp.cross(0, 1, 0);
-        if (tmp.lengthSquared() > 1e-4f) up.fma((mode == Mode.HOME ? 1 : -1) * Math.min(1.6f, d * .07f), tmp.normalize());
-        if (animate) man.flyTo(spot, wind, length, up, rolls, 0);
+        if (tmp.lengthSquared() > 1e-4f) up.fma((mode == Mode.HOME ? 1 : back ? 2.5f : -1) * Math.min(1.6f, d * .07f), tmp.normalize());
+        if (animate) man.flyTo(spot, wind, length, up, rolls);
         else {
             man.place(spot);
             rigKnown = false;
         }
-        rigSpeed = 2.2f;
+        rigSpeed = back ? 3.4f : 2.2f;
     }
 
     public void focus(Body b) {
@@ -331,7 +334,7 @@ public final class SpaceScene {
         boolean longWay = d > 9;
         launchLength = longWay ? 3.2f : LAUNCH_SECONDS;
         hold = longWay ? .95f : 0;
-        if (animate) man.flyTo(spot, .46f, longWay ? 2.3f : 1.75f, side.mul(longWay ? .9f : .95f).add(0, longWay ? 1.3f : .75f, 0), 1, 0);
+        if (animate) man.flyTo(spot, .46f, longWay ? 2.3f : 1.75f, side.mul(longWay ? .9f : .95f).add(0, longWay ? 1.3f : .75f, 0), 1);
         else {
             man.place(spot);
             rigKnown = false;
@@ -477,7 +480,7 @@ public final class SpaceScene {
         float n1 = animate ? Motion.noise(clock * .10f, 41) : 0, n2 = animate ? Motion.noise(clock * .083f, 42) : 0, n3 = animate ? Motion.noise(clock * .07f, 43) : 0;
         want[ROLL] = .012f * n3;
         switch (m) {
-            case HOME -> set(HOME.x, HOME.y + .02f, HOME.z, .17f + .05f * n1, -.07f + .025f * n2, 6.0f, .54f, -.12f, 42);
+            case HOME -> set(HOME.x, HOME.y + .02f, HOME.z, .17f + .05f * n1, -.07f + .025f * n2, 6.0f, .54f, -.17f, 42);
             case WORLDS, SERVERS -> {
                 Vector3f c = m == Mode.WORLDS ? SUN : CLUSTER;
                 float d = 5.1f * far * 2.0f + 4.7f;
@@ -579,7 +582,8 @@ public final class SpaceScene {
         rig[YAW].shift(6.28319f * Math.round((want[YAW] - rig[YAW].y) / 6.28319f));
         for (int i = 0; i < rig.length; i++) {
             // dönüş önde gider, yaklaşma arkadan gelir: kanallar aynı anda başlayıp bitmez
-            float k = i == YAW || i == PITCH ? 1.12f : i == DIST ? .92f : i == FOV ? 1.3f : 1;
+            // yola çıkarken bakış noktası önden gider ki karakter kadrajda kalsın
+            float k = mode == Mode.LAUNCH && i <= PZ ? 1.4f : i == YAW || i == PITCH ? 1.12f : i == DIST ? .92f : i == FOV ? 1.3f : 1;
             rig[i].step(want[i], rigSpeed * k, h);
         }
     }
@@ -631,19 +635,21 @@ public final class SpaceScene {
         sway.lerp(tmp.mul(side * w).add(0, up * w, 0), 1 - (float) Math.exp(-3 * h));
         bank = Motion.follow(bank, cruise ? Motion.clamp((Motion.noise(clock * .33f + .25f, 81) - Motion.noise(clock * .33f, 81)) * 1.5f, -.6f, .6f) : 0, 4, h);
         man.bank = -bank;
-        boolean steady = cruise && man.sinceKick() > .2f;
+        boolean steady = cruise && man.past(.5f);
         man.heading(tmp.set(axis).negate(), Motion.follow(man.lean, steady ? 1 : 0, 5, h), h);
         if (animate) man.step(h, spot);
         else {
             man.place(spot);
             man.step(h, spot);
         }
-        if (mode == Mode.HOME && entrance > 4 && aside == 0 && animate) {
+        man.musing = mode == Mode.WORLDS || mode == Mode.SERVERS || mode == Mode.FOCUS;
+        if (mode == Mode.HOME && entrance > 4 && aside == 0 && animate && man.act() == Astronaut.Act.NONE && !man.flying()) {
+            // önce selam verir, sonra aralarda dinlenerek sırayla oyalanır
             idle += h;
-            if (idle > (acts == 0 ? 2.5f : 11)) {
-                Astronaut.Act[] list = { Astronaut.Act.WAVE, Astronaut.Act.LOUNGE, Astronaut.Act.FLIP };
-                man.act(list[acts++ % 3]);
-                idle = man.act() == Astronaut.Act.LOUNGE ? -6 : 0;
+            if (idle > (acts == 0 ? 1.2f : 4.2f)) {
+                Astronaut.Act[] list = { Astronaut.Act.WAVE, Astronaut.Act.JUGGLE, Astronaut.Act.TWIRL, Astronaut.Act.LOUNGE, Astronaut.Act.SCOUT, Astronaut.Act.FLIP, Astronaut.Act.LOTUS, Astronaut.Act.STRETCH };
+                man.act(list[acts++ % list.length]);
+                idle = 0;
             }
         }
     }
@@ -679,9 +685,75 @@ public final class SpaceScene {
                 fx.bit(f.x, f.y, f.z, tmp.x, tmp.y, tmp.z, s * (.022f + .035f * fx.random.nextFloat()), .6f + .5f * fx.random.nextFloat(), 0xFFFFD9A0, true, 2.8f);
             }
         }
+        tricks(h);
         fx.step(h, stream);
         rush = Motion.follow(rush, dive ? 1 : mode == Mode.LAUNCH && man.sinceKick() > 0 ? .55f * Motion.bump(Motion.span(man.sinceKick(), 0, 1.5f)) : 0, 6, h);
         shake = Motion.follow(shake, dive ? 1.1f : mode == Mode.LAUNCH ? .5f * Motion.bump(Motion.span(man.sinceKick(), 0, .9f)) : 0, 9, h);
+    }
+
+    /** Karakterin elinden eline attığı ışıklı küp */
+    private final Vector3f cube = new Vector3f(), thrown = new Vector3f(), cubeVel = new Vector3f(), palm = new Vector3f();
+    private float cubeSize, trickClock;
+    private boolean loose;
+
+    /** Oyalanma hareketlerinin eşyası ve ışıltısı */
+    private void tricks(float h) {
+        Astronaut.Act act = man.act();
+        float t = man.actTime(), s = man.scale;
+        if (act == Astronaut.Act.JUGGLE && t > Moves.SPAWN && t < Moves.LETGO) {
+            loose = false;
+            cubeSize = Motion.follow(cubeSize, 1, 9, h);
+            int last = -1;
+            for (int i = 0; i < Moves.TOSS.length; i++) if (t >= Moves.TOSS[i]) last = i;
+            // çift atışlar sağdan sola
+            boolean from = last % 2 == 0;
+            float u = last < 0 ? 1 : Motion.clamp((t - Moves.TOSS[last]) / Moves.AIR);
+            palm(last < 0 || !from, palm);
+            tmp.set(cube);
+            if (u < 1) {
+                if (t - h < Moves.TOSS[last]) thrown.set(cube);
+                cube.set(thrown).lerp(palm, u).add(0, .72f * s * 4 * u * (1 - u), 0);
+            } else cube.set(palm);
+            cubeVel.set(cube).sub(tmp).div(h);
+            man.gaze.lerp(cube, .8f);
+        } else if (cubeSize > 0) {
+            // yukarı fırlatılan küp uzaklaşıp ışık tozuna dağılır
+            if (!loose) {
+                loose = true;
+                if (act == Astronaut.Act.JUGGLE) cubeVel.set(cam.r).mul(-.5f).fma(3.1f, cam.u).fma(1.2f, cam.f).mul(s);
+                else cubeVel.zero();
+            }
+            cube.fma(h, cubeVel);
+            float before = cubeSize;
+            cubeSize -= h * (act == Astronaut.Act.JUGGLE ? .85f : 3);
+            if (act == Astronaut.Act.JUGGLE) man.gaze.set(cube);
+            if (before > .12f && cubeSize <= .12f) {
+                for (int i = 0; i < 26; i++) fx.bit(cube.x, cube.y, cube.z, fx.spread() * 1.6f * s, fx.spread() * 1.6f * s, fx.spread() * 1.6f * s, s * (.016f + .026f * fx.random.nextFloat()), .6f + .6f * fx.random.nextFloat(), 0xFFFFE2B0, true, 1.8f);
+                cubeSize = 0;
+            }
+        }
+        boolean spinning = act == Astronaut.Act.FLIP && t > .55f && t < 1.6f || act == Astronaut.Act.TWIRL && t > .75f && t < 2;
+        trickClock += h * (spinning ? 46 : cubeSize > 0 && loose ? 30 : 0);
+        while (trickClock > 1) {
+            trickClock--;
+            Vector3f at = !spinning ? cube : fx.random.nextBoolean() ? man.figure.rightHand : man.figure.leftHand;
+            fx.bit(at.x, at.y, at.z, fx.spread() * .35f * s, fx.spread() * .35f * s, fx.spread() * .35f * s, s * (.012f + .02f * fx.random.nextFloat()), .45f + .5f * fx.random.nextFloat(), 0xFFFFE2B0, true, 1.6f);
+        }
+    }
+
+    /** Avucun az üstü */
+    private void palm(boolean right, Vector3f out) {
+        out.set(right ? man.figure.rightHand : man.figure.leftHand).add(0, .24f * man.scale, 0);
+    }
+
+    private void drawCube(Mesh mesh, float[] p) {
+        if (cubeSize <= .02f || !cam.project(cube.x, cube.y, cube.z, p)) return;
+        float half = .085f * man.scale * cubeSize, r = half * cam.scaleAt(p[2]);
+        mesh.object(p[2] - .15f * man.scale);
+        mesh.glow(p[0], p[1], r * 5.5f, r * 5.5f, Motion.argb(.5f * cubeSize, 0xFFA85A));
+        light.key.set(0, 1, 0);
+        Voxels.cube(mesh, cube.x, cube.y, cube.z, half, new Matrix3f().rotateY(clock * 2.6f).rotateX(clock * 1.9f), light, 0xFFFFF0CC, true);
+        mesh.glow(p[0], p[1], r * 2.4f, r * 2.4f, Motion.argb(.55f * cubeSize, 0xFFD9A0));
     }
 
     // ───── çizim ─────
@@ -718,6 +790,7 @@ public final class SpaceScene {
         mesh.object(fig);
         float heat = dive ? Motion.ease(diveTime / (DIVE_SECONDS * .7f)) : entrance < 2 && !fromWhite ? 1 - Motion.ease(entrance / 1.5f) : 0;
         man.figure.draw(mesh, light, 1, heat * .92f, 0xFFF0D2);
+        drawCube(mesh, p);
         fx.drawBits(mesh, light, 1);
         fx.drawDust(mesh, light, stream, 1, low, clock);
         veil(mesh, fig, p);

@@ -4,7 +4,7 @@ import org.joml.Vector3f;
 
 /** Dünyadan ayrılış: kamera gözlerden çıkıp öne dolanır; karakter çömelir, göğe fırlar, ekran beyaza boğulur. */
 public final class Liftoff extends Cutscene {
-    private static final float JUMP = 1.45f, END = 2.65f;
+    private static final float JUMP = Moves.LEAP, END = 2.65f;
     private final Vector3f velocity = new Vector3f();
     private boolean gone;
 
@@ -12,7 +12,7 @@ public final class Liftoff extends Cutscene {
         super(END, x, y, z, yaw, pitch, eye, bright, slim, ray);
         heart = .8f;
         survey();
-        place(0, true, 0);
+        place(0, 0);
     }
 
     private static float height(float t) {
@@ -33,9 +33,8 @@ public final class Liftoff extends Cutscene {
     void act(float h) {
         float t = time - JUMP;
         if (t < 0) {
-            boolean down = time > .74f;
-            pose(down ? Figure.SQUAT : Figure.STAND, down ? 1.7f : 2, .8f, h);
-            place(0, true, 0);
+            acting.step(h);
+            place(0, 0);
             heat = .75f * Motion.ease((time - .9f) / .6f);
             trail(h, 0, 1, velocity);
             shake = .35f * Motion.ease((time - .9f) / .55f);
@@ -47,10 +46,10 @@ public final class Liftoff extends Cutscene {
             burst(52, 4.6f, 3);
         }
         shake = Motion.follow(shake, .25f, 5, h);
-        pose(Figure.RISE, 3.4f, .66f, h);
+        acting.step(h);
         body.y = height(time);
         velocity.set(0, 2.5f + 38 * t, 0);
-        place(body.y, false, 0);
+        place(body.y, 0);
         heat = .75f;
         trail(h, 1, 1.4f, velocity);
     }

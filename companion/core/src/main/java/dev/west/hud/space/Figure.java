@@ -9,40 +9,9 @@ import org.joml.Vector3f;
  * üst üste binme olmaz.
  */
 final class Figure {
-    // eklemler: bel, boyun, omuz+dirsek (sağ/sol), kalça+diz (sağ/sol)
-    static final int WX = 0, WY = 1, WZ = 2, HX = 3, HY = 4, HZ = 5, RX = 6, RY = 7, RZ = 8, RE = 9, LX = 10, LY = 11, LZ = 12, LE = 13,
-            PX = 14, PZ = 15, PK = 16, QX = 17, QZ = 18, QK = 19, JOINTS = 20;
-
     /** Ağırlık merkezi: kök dönüşlerin ekseni (ayaktan piksel) */
     static final float CENTER = 14;
     private static final float U = 1f / 16;
-
-    /** Sağ/sol: oyuncunun sağı. Omuz x&lt;0 öne kaldırır, z dışa açar (sağda eksi, solda artı); dirsek ve diz hep artı. */
-    static float[] pose(float wx, float wy, float wz, float hx, float hy, float hz, float rx, float ry, float rz, float re,
-                        float lx, float ly, float lz, float le, float px, float pz, float pk, float qx, float qz, float qk) {
-        return new float[] { wx, wy, wz, hx, hy, hz, rx, ry, rz, re, lx, ly, lz, le, px, pz, pk, qx, qz, qk };
-    }
-
-    /** Yerçekimsiz duruş: uzuvlar hafif bükük ve asimetrik */
-    static final float[] FLOAT = pose(.10f, 0, 0, -.06f, 0, 0, -.30f, -.35f, -.92f, .62f, -.42f, .25f, .62f, .85f, -.18f, -.16f, .42f, -.52f, .13f, .95f);
-    /** Uzanıp eller başın arkasında */
-    static final float[] LOUNGE = pose(-.06f, 0, 0, .30f, 0, 0, 0, -1.95f, -1.95f, 2.15f, 0, 1.95f, 1.95f, 2.15f, -.55f, -.04f, .55f, -1.0f, .02f, 1.55f);
-    /** El sallama (ön kol dışarıdan yukarı bükülür) */
-    static final float[] WAVE = pose(-.04f, .12f, .10f, -.10f, .10f, .14f, 0, -1.45f, -1.75f, 1.0f, -.25f, .2f, .42f, .5f, -.10f, -.14f, .3f, -.42f, .12f, .8f);
-    /** Kurulma: gövde toplanır, kollar geride, dizler karında */
-    static final float[] COIL = pose(.55f, 0, 0, -.45f, 0, 0, .85f, 0, -.45f, .75f, .85f, 0, .45f, .75f, -1.25f, -.10f, 1.75f, -1.0f, .10f, 1.6f);
-    static final float[] TUCK = pose(.70f, 0, 0, .45f, 0, 0, -.95f, 0, -.12f, 1.5f, -.95f, 0, .12f, 1.5f, -1.75f, -.06f, 2.05f, -1.75f, .06f, 2.05f);
-    /** Uçuş: bir kol ileride, öteki yanda; bacaklar geride */
-    static final float[] FLY = pose(-.22f, 0, 0, -.95f, 0, 0, -3.02f, 0, -.04f, .06f, .28f, .2f, .20f, .32f, .10f, -.05f, .16f, .26f, .05f, .55f);
-    /** Fren: kollar iki yanda, dizler önde */
-    static final float[] BRAKE = pose(-.16f, 0, 0, .10f, 0, 0, -.55f, -.3f, -1.45f, .35f, -.55f, .3f, 1.45f, .35f, -.80f, -.20f, .75f, -.55f, .20f, .9f);
-    static final float[] STAND = pose(0, 0, 0, 0, 0, 0, 0, 0, -.05f, 0, 0, 0, .05f, 0, 0, 0, 0, 0, 0, 0);
-    /** Yere iniş: bir diz ve yumruk yerde */
-    static final float[] LAND = pose(.72f, .22f, 0, .10f, -.2f, 0, -.35f, 0, -.10f, .25f, .75f, .5f, .95f, .35f, -.10f, -.12f, 1.62f, -1.52f, .20f, 1.72f);
-    /** Yerde çömelip sıçramaya hazırlanma */
-    static final float[] SQUAT = pose(.62f, 0, 0, -.30f, 0, 0, .95f, 0, -.35f, .25f, .95f, 0, .35f, .25f, -1.25f, -.08f, 1.85f, -1.25f, .08f, 1.85f);
-    /** Yukarı fırlama */
-    static final float[] RISE = pose(-.18f, 0, 0, -.55f, 0, 0, -3.05f, 0, -.10f, .04f, .15f, 0, .22f, .1f, .06f, -.04f, .08f, .14f, .04f, .3f);
 
     private static final class Part {
         /** Üst ve alt halkanın köşeleri: (-x,+z) (+x,+z) (+x,-z) (-x,-z); sonra katmanlı hâlleri */
@@ -71,7 +40,10 @@ final class Figure {
     private final float[] buf = new float[12];
 
     /** Omuz ve ayakların dünyadaki yeri (iz ve parıltı için) */
-    final Vector3f feet = new Vector3f(), hand = new Vector3f(), middle = new Vector3f();
+    final Vector3f feet = new Vector3f(), middle = new Vector3f(), rightHand = new Vector3f(), leftHand = new Vector3f();
+    private final Matrix4f body = new Matrix4f(), still = new Matrix4f(), inverse = new Matrix4f();
+    private final Vector3f reach = new Vector3f(), pole = new Vector3f(), bone = new Vector3f(), ax = new Vector3f(), az = new Vector3f();
+    private float bend;
 
     Figure() {
         for (int i = 0; i < parts.length; i++) parts[i] = new Part();
@@ -91,8 +63,42 @@ final class Figure {
         p.w = w; p.h = h; p.d = d; p.u0 = u0; p.v0 = v0; p.u1 = u1; p.v1 = v1; p.texFrom = texFrom; p.texH = texH; p.top = top; p.bottom = bottom;
     }
 
-    private void limb(int at, Matrix4f base, float cx, float pivotX, float pivotY, float top, float w, float x, float y, float z, float bend, float u0, float v0, float u1, float v1) {
-        upper.set(base).translate(pivotX * U, pivotY * U, 0).rotateZ(z).rotateY(y).rotateX(x).translate(-pivotX * U, -pivotY * U, 0);
+    /**
+     * Ters kinematik: el ya da ayağın yerinden omuz/kalça yönünü ve dirsek/diz bükümünü bulur; {@link #upper} üst parçanın
+     * matrisi, {@link #bend} büküm olur. Dirsek kolun duruşuna göre doğal yana bakar: kol inikken arkaya, öndeyken aşağıya,
+     * kalkıkken öne; open onu dışa açar.
+     * @param s dışa bakan yön (-1 sağ, 1 sol), a ve b üst ve alt parçanın boyu
+     */
+    private void solve(Matrix4f base, float px, float py, float s, float a, float b, float open, boolean arm) {
+        float len = reach.length();
+        if (len < 1e-3f) { reach.set(0, -1, 0); len = 1; }
+        reach.div(len);
+        float least = (float) Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(2.3f));
+        // kısa mesafeler sertçe kesilmez, en kısa boya yumuşakça oturur
+        float soft = len < least + 1.5f ? least + 1.5f * (float) Math.exp((len - least - 1.5f) / 1.5f) : len;
+        float l = Math.min(soft, a + b - .02f), side = reach.x * reach.x;
+        double o = Motion.clamp(open) * Math.PI / 2;
+        float co = (float) Math.cos(o), so = (float) Math.sin(o);
+        if (arm) pole.set(so * s, co * (-reach.z - .5f * side), co * (reach.y - .5f * side));
+        else pole.set(so * s, co * reach.z, co * (-reach.y + .4f * side));
+        pole.fma(-pole.dot(reach), reach);
+        if (pole.lengthSquared() < 1e-6f) pole.set(0, arm ? -1 : 0, arm ? 0 : 1).fma(-reach.z, reach);
+        pole.normalize();
+        float cos = Motion.clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1), sin = (float) Math.sqrt(1 - cos * cos);
+        bone.set(reach).mul(cos).fma(sin, pole);
+        // üst parça -y boyunca uzanır; alt parça kolda +z'ye, bacakta -z'ye katlanır
+        az.set(pole).mul(arm ? -1 : 1);
+        az.fma(-az.dot(bone), bone).normalize();
+        bone.negate().cross(az, ax);
+        bend = (float) (Math.PI - Math.acos(Motion.clamp((a * a + b * b - l * l) / (2 * a * b), -1, 1)));
+        if (arm) bend = -bend;
+        turn.set(ax.x, ax.y, ax.z, 0, bone.x, bone.y, bone.z, 0, az.x, az.y, az.z, 0, 0, 0, 0, 1);
+        upper.set(base).translate(px * U, py * U, 0).mul(turn).translate(-px * U, -py * U, 0);
+    }
+
+    private final Matrix4f turn = new Matrix4f();
+
+    private void limb(int at, float cx, float top, float w, float u0, float v0, float u1, float v1) {
         float tilt = (float) Math.tan(Motion.clamp(bend / 2, -1.12f, 1.12f)), mid = top - 6;
         Part a = parts[at], b = parts[at + 1];
         ring(upper, a, 0, cx, top, w / 2, 2, 0, .25f, true);
@@ -107,15 +113,36 @@ final class Figure {
         texture(b, w, 12, 4, u0, v0, u1, v1, 6, 6, false, true);
     }
 
-    /** Eklem açılarından köşeleri hesaplar; root: ayakları orijinde olan modelin dünya matrisi */
-    void update(Matrix4f root, float[] a, boolean slim) {
-        chest.set(root).translate(0, 18 * U, 0).rotateZ(a[WZ]).rotateY(a[WY]).rotateX(a[WX]).translate(0, -18 * U, 0);
+    private void arm(int at, float s, float[] p, int hand, float w, float u0, float v0, float u1, float v1, Vector3f tip) {
+        reach.set(s * p[hand], p[hand + 1], p[hand + 2]);
+        solve(chest, s * 5, 22, s, 4, 6, p[hand + 3], true);
+        limb(at, s * (4 + w / 2), 24, w, u0, v0, u1, v1);
+        upper.transformPosition(tip.set(s * (4 + w / 2) * U, 11.5f * U, 0));
+    }
+
+    private void leg(int at, float s, float[] p, int foot, boolean planted, float u0, float v0, float u1, float v1) {
+        reach.set(s * p[foot], p[foot + 1], p[foot + 2]);
+        if (planted) {
+            // ayak yere bağlı: gövde eğilse de yerinden oynamaz
+            still.transformPosition(reach.add(s * 2, 12, 0).mul(U));
+            inverse.transformPosition(reach).mul(16).sub(s * 2, 12, 0);
+        }
+        solve(body, s * 2, 12, s, 6, 6, p[foot + 3], false);
+        limb(at, s * 2, 12, 4, u0, v0, u1, v1);
+    }
+
+    /** Pozdan ({@link Clip} kanalları) köşeleri hesaplar; root: ayakları orijinde olan modelin dünya matrisi. planted: ayaklar yere sabit */
+    void update(Matrix4f root, float[] a, boolean slim, boolean planted) {
+        still.set(root).translate(a[Clip.BX] * U, a[Clip.BY] * U, a[Clip.BZ] * U);
+        body.set(still).translate(0, CENTER * U, 0).rotateY(a[Clip.TY]).rotateX(a[Clip.TX]).rotateZ(a[Clip.TZ]).translate(0, -CENTER * U, 0);
+        if (planted) body.invert(inverse);
+        chest.set(body).translate(0, 18 * U, 0).rotateZ(a[Clip.WZ]).rotateY(a[Clip.WY]).rotateX(a[Clip.WX]).translate(0, -18 * U, 0);
         // gövde: göğüs ve kalça, belde ortak halka
         Part up = parts[0], low = parts[1];
         ring(chest, up, 0, 0, 24, 4, 2, 0, .25f, true);
         ring(chest, up, 4, 0, 18, 4, 2, 0, .25f, false);
-        ring(root, low, 0, 0, 18, 4, 2, 0, .25f, false);
-        ring(root, low, 4, 0, 12, 4, 2, 0, .25f, true);
+        ring(body, low, 0, 0, 18, 4, 2, 0, .25f, false);
+        ring(body, low, 4, 0, 12, 4, 2, 0, .25f, true);
         for (int l = 0; l < 16; l += 8)
             for (int i = 0; i < 4; i++) {
                 up.v[l + 4 + i].lerp(low.v[l + i], .5f);
@@ -123,15 +150,15 @@ final class Figure {
             }
         texture(up, 8, 12, 4, 16, 16, 16, 32, 0, 6, true, false);
         texture(low, 8, 12, 4, 16, 16, 16, 32, 6, 6, false, true);
-        upper.set(chest).translate(0, 24 * U, 0).rotateZ(a[HZ]).rotateY(a[HY]).rotateX(a[HX]).translate(0, -24 * U, 0);
+        upper.set(chest).translate(0, 24 * U, 0).rotateZ(a[Clip.HZ]).rotateY(a[Clip.HY]).rotateX(a[Clip.HX]).translate(0, -24 * U, 0);
         ring(upper, parts[2], 0, 0, 32, 4, 4, 0, .5f, true);
         ring(upper, parts[2], 4, 0, 24, 4, 4, 0, .5f, true);
         texture(parts[2], 8, 8, 8, 0, 0, 32, 0, 0, 8, true, true);
         float w = slim ? 3 : 4;
-        limb(3, chest, -4 - w / 2, -5, 22, 24, w, a[RX], a[RY], a[RZ], -a[RE], 40, 16, 40, 32);
-        limb(5, chest, 4 + w / 2, 5, 22, 24, w, a[LX], a[LY], a[LZ], -a[LE], 32, 48, 48, 48);
-        limb(7, root, -2, -2, 12, 12, 4, a[PX], 0, a[PZ], a[PK], 0, 16, 0, 32);
-        limb(9, root, 2, 2, 12, 12, 4, a[QX], 0, a[QZ], a[QK], 16, 48, 0, 48);
+        arm(3, -1, a, Clip.RH, w, 40, 16, 40, 32, rightHand);
+        arm(5, 1, a, Clip.LH, w, 32, 48, 48, 48, leftHand);
+        leg(7, -1, a, Clip.RF, planted, 0, 16, 0, 32);
+        leg(9, 1, a, Clip.LF, planted, 16, 48, 0, 48);
         for (Part p : parts) {
             p.center.zero();
             for (int i = 0; i < 8; i++) p.center.add(p.v[i]);
@@ -146,7 +173,6 @@ final class Figure {
             }
         }
         feet.set(parts[8].center).lerp(parts[10].center, .5f);
-        hand.set(parts[4].center);
         middle.set(parts[1].center);
     }
 

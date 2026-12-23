@@ -21,13 +21,14 @@ public final class Landing extends Cutscene {
         sky = inside ? Math.max(1.4f, open - .8f) : open;
         survey();
         polar(from, -118, inside ? 0 : 17, inside ? 0 : Math.min(38, sky));
-        for (int i = 0; i < joint.length; i++) joint[i].x = inside ? Figure.TUCK[i] : Figure.FLY[i];
+        acting = new Clip.Player(inside ? Moves.REACH : Moves.FLY);
+        if (!inside) acting.begin(Moves.FLY, .55f, .01f);
     }
 
     @Override
     void path(float t) {
         // iniş: yukarıdan, dolanarak yere yakın üç çeyrek plana
-        float down = Motion.ease(t / 2.35f), turn = Motion.ease(t / 2.7f), round = Motion.ease((t - 2.75f) / 2.15f), in = Motion.ease((t - 3.7f) / 1.65f);
+        float down = Motion.ease(t / 2.35f), turn = Motion.ease(t / 2.7f), round = Motion.ease((t - 3.0f) / 2.0f), in = Motion.ease((t - 3.85f) / 1.5f);
         float high = Math.min(inside ? 2.6f : 11, sky * .6f), far = inside ? 4.6f : 11.5f;
         float a = Motion.lerp(Motion.lerp(angle + (inside ? 58 : 96), angle, turn) - 5 * Motion.span(t, 2, 2), 180, round);
         float r = Motion.lerp(Motion.lerp(far, 2.95f, down), 2.6f, round) * (1 - in);
@@ -42,7 +43,7 @@ public final class Landing extends Cutscene {
             look.add(c);
         }
         look.mul(inside ? 0 : (.42f + .32f * Motion.ease((t - .65f) / .95f)) / 9).add(0, Motion.lerp(.72f, 1.05f, Motion.ease((t - 2.2f) / .9f)), 0);
-        float gaze = Motion.ease((t - 3.25f) / 1.75f);
+        float gaze = Motion.ease((t - 3.45f) / 1.6f);
         look.lerp(new Vector3f(ahead).mul(7).add(0, eye, 0), gaze);
     }
 
@@ -61,8 +62,9 @@ public final class Landing extends Cutscene {
             else comet(time, body);
             velocity.set(body).sub(old).div(h);
             // son anda ayaklar öne gelir
-            pose(inside ? Figure.TUCK : time > IMPACT - .42f ? Figure.BRAKE : Figure.FLY, 2.6f, .8f, h);
-            place(body.y, false, inside ? 0 : 2.35f * (1 - Motion.ease((time - IMPACT + .5f) / .42f)));
+            if (time > IMPACT - .40f) acting.play(Moves.REACH, .22f);
+            acting.step(h);
+            place(body.y, inside ? 0 : 2.35f * (1 - Motion.ease((time - IMPACT + .5f) / .42f)));
             heat = 1;
             trail(h, inside ? 0 : 1, 1.4f, velocity);
             if (inside) gather(h);
@@ -76,9 +78,9 @@ public final class Landing extends Cutscene {
         }
         shake = Motion.follow(shake, 0, 5.5f, h);
         // çarpmanın ağırlığı: hızla çömelir, bekler, sonra doğrulur
-        boolean up = gone > .72f;
-        pose(up ? Figure.STAND : Figure.LAND, up ? 1.05f : 3.6f, up ? .86f : .62f, h);
-        place(0, true, 0);
+        acting.play(Moves.LAND, .07f);
+        acting.step(h);
+        place(0, 0);
         heat = 1 - Motion.ease(gone / 1.05f);
         trail(h, 0, 1, velocity);
         if (heat > .15f && fx.random.nextFloat() < h * 26)
