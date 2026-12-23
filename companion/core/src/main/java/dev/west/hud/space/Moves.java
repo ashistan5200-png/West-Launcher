@@ -47,18 +47,53 @@ final class Moves {
         return o;
     }
 
-    // ───── süzülme: suda gibi, sakin kulaçlar; her kulaç bedeni kaldırır, arada yavaşça iner ─────
-    static final float[] REST = p(h(-.04f, .08f, .05f, .02f, -.04f, -.04f), h(6.2f, -6.4f, 2.6f, .35f), h(6.6f, -5.2f, 2.2f, .45f),
-            h(1.0f, -8.8f, 5.4f, .15f), h(1.2f, -10.4f, -4.4f, .1f), h(0, .8f, 0, .02f, 0, .05f));
+    // ───── kahraman duruşu: göğüs önde, sırt dik, bir diz hafif kırık; ağır ağır yükselip alçalır ─────
+    /** @param up yükseklik, knee kırık dizin payı (1: sol, geride), turn gövdenin dönüşü */
+    private static float[] hero(float[] rh, float[] lh, float up, float knee, float turn, float chin) {
+        return p(h(-.15f - up * .008f, turn * .5f, 0, .10f + chin, turn * .5f, 0), rh, lh,
+                h(.3f, -11.9f, .2f, .05f), h(.5f, -11.0f + knee * 1.3f, -1.6f - knee * 2.6f, .12f), h(0, up, 0, .03f, turn * .4f, 0));
+    }
+
+    private static float[] sides(float up, float turn) { return hero(h(2.9f, -9.2f, -1.4f, .45f), h(3.1f, -9.1f, -1.2f, .45f), up, .6f, turn, 0); }
+
+    private static float[] hips(float up, float turn) { return hero(h(.5f, -7.5f, .9f, 1), h(.5f, -7.5f, .9f, 1), up, .8f, turn, -.03f); }
+
+    private static float[] crossed(float up, float turn, float chin) { return hero(h(-5.0f, -4.4f, 5.4f, .35f), h(-4.6f, -5.4f, 4.2f, .35f), up, .4f, turn, chin); }
+
+    static final float[] REST = sides(0, 0);
+    /** Kollar göğse giderken önden dolanır */
+    private static final float[] FOLD = hero(h(1.6f, -5.0f, 7.0f, .5f), h(1.6f, -5.8f, 6.6f, .5f), .6f, .5f, 0, .04f);
     private static final float[] GATHER = p(h(.20f, -.05f, -.03f, -.12f, .03f, .03f), h(2.6f, -2.2f, 6.8f, .6f), h(2.4f, -3.0f, 6.6f, .6f),
             h(1.4f, -6.6f, 6.4f, .2f), h(1.5f, -8.0f, .8f, .2f), h(0, -2.0f, 0, .10f, 0, -.02f));
-    private static final float[] SWEEP = p(h(-.10f, 0, 0, .02f, 0, 0), h(8.4f, -.6f, 3.4f, .65f), h(8.2f, -.8f, 3.8f, .65f),
-            h(1.6f, -11.0f, 2.2f, .1f), h(1.6f, -11.4f, -1.4f, .1f), h(0, .2f, 0, .0f, 0, 0));
-    private static final float[] PRESS = p(h(-.17f, .02f, .02f, .10f, 0, -.02f), h(5.4f, -7.8f, -1.8f, .3f), h(5.2f, -7.9f, -1.6f, .3f),
-            h(1.1f, -11.0f, -3.4f, .05f), h(1.1f, -11.2f, 2.6f, .05f), h(0, 2.9f, 0, -.07f, 0, -.03f));
 
-    static final Clip FLOAT = new Clip().key(0, REST).key(1.25f, GATHER).key(1.85f, SWEEP).key(2.45f, PRESS)
-            .key(4.2f, mirror(REST)).key(5.45f, mirror(GATHER)).key(6.05f, mirror(SWEEP)).key(6.65f, mirror(PRESS)).key(8.4f, REST).loop(0);
+    static final Clip FLOAT = new Clip().key(0, REST).key(2.2f, sides(1.9f, .05f)).key(4.6f, sides(.1f, .02f))
+            .key(5.2f, hero(h(4.6f, -7.6f, 1.2f, .8f), h(4.6f, -7.6f, 1.2f, .8f), .3f, .7f, 0, .04f)).key(5.8f, hips(.8f, 0)).key(7.6f, hips(2.0f, -.06f)).key(10.0f, hips(.1f, .05f)).key(12.2f, hips(1.9f, .02f))
+            .key(12.9f, FOLD).key(13.6f, crossed(1.0f, 0, .02f)).key(15.4f, crossed(.1f, .06f, 0)).key(17.6f, crossed(1.9f, -.04f, -.04f)).key(19.8f, crossed(.4f, 0, .02f))
+            .key(20.5f, FOLD).key(21.3f, REST).loop(0).loose(.45f);
+
+    // ───── yatay uçuş: öne yatar, yumruk ileride süzülür, hafifçe yatıp döner, ağırca doğrulur ─────
+    private static float[] soar(float up, float roll, float kick) {
+        return p(h(-.24f, roll * .4f, 0, -.74f, .10f - roll * .3f, .06f), h(-1.6f, 8.4f, 5.2f, .1f), h(1.0f, -9.7f, -1.2f, .15f),
+                h(.2f, -11.9f, -.8f + kick, 0), h(.4f, -11.7f, -1.6f - kick, 0), h(0, up, 2, 1.30f, -.20f + roll * .5f, roll));
+    }
+
+    /** Yatay uçuşun başı ve sonu (iz ve akan yıldızlar için) */
+    static final float SOAR_FROM = .70f, SOAR_TO = 6.3f;
+    static final Clip SOAR = new Clip().key(0, REST)
+            .key(.45f, p(h(.30f, 0, 0, -.16f, 0, 0), h(2.0f, -5.4f, -5.6f, .2f), h(2.4f, -7.0f, -5.0f, .2f), h(.8f, -8.4f, 3.4f, .1f), h(.8f, -8.8f, 1.6f, .1f), h(0, -2.8f, -1.5f, -.10f, .10f, 0)))
+            .key(.95f, soar(3.0f, .02f, .4f)).key(1.9f, soar(2.0f, -.12f, -.5f)).key(3.1f, soar(3.4f, .16f, .5f)).key(4.3f, soar(2.2f, .04f, -.5f)).key(5.4f, soar(3.2f, -.12f, .4f)).key(6.3f, soar(2.4f, 0, 0))
+            .key(6.85f, p(h(-.10f, 0, 0, -.10f, 0, 0), h(5.0f, 5.6f, 5.2f, .4f), h(4.0f, -8.0f, .6f, .4f), h(.6f, -10.8f, 3.4f, .05f), h(.8f, -11.0f, 1.8f, .05f), h(0, 1.8f, 0, -.10f, -.16f, 0)))
+            .key(7.4f, sides(.2f, 0)).key(8.2f, sides(1.4f, 0)).key(9.0f, REST).gaze(.25f).loose(.4f);
+
+    // ───── yumruk göğe: çekilir, yükselir, asılı kalır, ağırca iner ─────
+    private static float[] salute(float up, float turn) {
+        return p(h(-.20f, turn, -.06f, -.34f, -turn * .4f, 0), h(-.6f, 9.9f, .8f, .2f), h(.5f, -7.5f, .9f, 1), h(.3f, -12f, -.6f, 0), h(.6f, -8.6f, -1.0f, .1f), h(0, up, 0, .02f, turn * .5f, -.04f));
+    }
+
+    static final Clip SALUTE = new Clip().key(0, REST)
+            .key(.45f, p(h(.26f, -.20f, .04f, -.10f, .16f, 0), h(1.6f, -4.4f, -3.6f, .2f), h(2.2f, -7.4f, 3.6f, .5f), h(.8f, -8.2f, 4.4f, .1f), h(.8f, -9.0f, .6f, .1f), h(0, -3.6f, 0, .10f, -.12f, 0)))
+            .key(.76f, salute(8.2f, .14f)).key(1.05f, salute(7.0f, .10f)).key(2.1f, salute(7.8f, .04f)).key(3.1f, salute(7.0f, .08f))
+            .key(3.7f, hero(h(6.4f, 3.6f, 3.2f, .5f), h(1.0f, -7.8f, .8f, .9f), 4.2f, .7f, .04f, 0)).key(4.5f, hips(.2f, 0)).key(5.6f, hips(.9f, 0)).key(6.5f, REST).gaze(.3f).loose(.4f);
 
     // ───── el sallama ─────
     private static float[] hi(float o, float u, float side) {
@@ -82,7 +117,7 @@ final class Moves {
             .key(1.34f, p(h(.66f, 0, 0, .42f, 0, 0), h(.4f, -5.0f, 7.0f, .4f), h(.4f, -5.0f, 7.0f, .4f), h(1.0f, -4.2f, 4.8f, .2f), h(1.0f, -4.2f, 4.8f, .2f), h(0, 6.4f, 0, -5.05f, 0, 0)))
             .key(1.62f, p(h(-.20f, 0, 0, .05f, 0, 0), h(9.0f, 2.8f, 1.6f, .6f), h(9.0f, 2.8f, 1.6f, .6f), h(3.4f, -10.8f, 2.4f, .1f), h(3.2f, -11.0f, 1.0f, .1f), h(0, 3.0f, 0, -6.52f, 0, 0)))
             .key(2.02f, p(h(.18f, .04f, 0, -.10f, 0, 0), h(7.0f, -4.4f, 4.6f, .5f), h(7.2f, -4.0f, 4.2f, .5f), h(1.6f, -7.6f, 6.0f, .2f), h(1.6f, -8.8f, 2.4f, .2f), h(0, -2.6f, 0, -6.14f, 0, .02f)))
-            .key(2.5f, p(h(-.08f, .06f, .03f, .04f, 0, 0), h(6.0f, -7.2f, .4f, .35f), h(6.2f, -6.6f, .8f, .4f), h(1.0f, -10.2f, 3.6f, .15f), h(1.2f, -10.9f, -2.8f, .1f), h(0, 1.8f, 0, -6.32f, 0, .04f)))
+            .key(2.5f, add(sides(1.7f, 0), TX, -6.28319f))
             .key(3.2f, with(REST, TX, REST[TX] - 6.28319f)).gaze(.35f);
 
     // ───── buz patencisi dönüşü ─────
@@ -94,38 +129,6 @@ final class Moves {
             .key(1.98f, p(h(-.10f, .26f, 0, 0, -.16f, 0), h(9.4f, 1.8f, 1.0f, .5f), h(9.6f, 1.2f, .6f, .5f), h(3.2f, -10.6f, 3.2f, .1f), h(1.8f, -11.2f, -2.8f, .1f), h(0, 2.4f, 0, 0, 12.70f, .05f)))
             .key(2.40f, p(h(.10f, -.12f, .03f, -.04f, .14f, 0), h(7.6f, -4.8f, 3.4f, .5f), h(7.6f, -3.8f, 1.6f, .5f), h(1.4f, -8.2f, 5.6f, .15f), h(1.4f, -10.0f, -3.6f, .1f), h(0, -1.6f, 0, .03f, 12.48f, .05f)))
             .key(3.1f, with(REST, TY, 12.56637f)).gaze(.3f);
-
-    // ───── uzanıp keyif yapma ─────
-    private static float[] lie(float tap, float sway, float headX, float headY) {
-        return p(h(-.10f, 0, sway, .20f + headX, headY, -sway * .8f), h(-2.6f, 6.4f, -4.4f, 1), h(-2.6f, 6.4f, -4.4f, 1),
-                h(.2f, -7.4f, 5.8f, .1f), h(-2.8f, -7.0f + tap * 1.8f, 8.4f + tap * .6f, .55f), h(0, -.5f + sway * 10, -1, -.72f + sway * .4f, .10f, -.16f + sway));
-    }
-
-    static final Clip LOUNGE = new Clip().key(0, REST)
-            .key(.45f, p(h(.14f, 0, 0, -.06f, 0, 0), h(3.6f, -5.0f, 6.4f, .4f), h(3.8f, -4.8f, 6.2f, .4f), h(1.2f, -7.4f, 6.0f, .15f), h(1.2f, -8.4f, 1.6f, .15f), h(0, -1.8f, 0, .10f, 0, 0)))
-            .key(.95f, p(h(-.20f, 0, 0, -.10f, 0, 0), h(6.8f, 6.6f, 2.0f, .8f), h(6.8f, 6.6f, 2.0f, .8f), h(1.0f, -10.6f, 4.4f, .1f), h(1.0f, -10.8f, 2.6f, .1f), h(0, 2.4f, 0, -.34f, .05f, -.06f)))
-            .key(1.50f, lie(0, -.02f, -.10f, 0)).key(2.10f, lie(.2f, .03f, .06f, 0))
-            .key(2.55f, lie(1, .025f, .03f, .05f)).key(2.90f, lie(0, .02f, .06f, .05f)).key(3.25f, lie(1, .01f, .02f, .05f)).key(3.60f, lie(0, 0, .06f, .06f))
-            .key(3.95f, lie(1, -.01f, .02f, .04f)).key(4.30f, lie(0, -.02f, .06f, 0)).key(4.65f, lie(1, -.03f, .02f, -.05f)).key(5.00f, lie(0, -.03f, .05f, -.12f))
-            .key(5.35f, lie(1, -.02f, 0, -.25f)).key(5.70f, lie(0, 0, .02f, -.30f)).key(6.05f, lie(1, .01f, .02f, -.28f)).key(6.45f, lie(0, .02f, .06f, -.05f)).key(7.1f, lie(.3f, -.01f, -.08f, 0))
-            .key(7.60f, p(h(-.08f, 0, 0, 0, 0, 0), h(8.6f, 3.6f, 2.0f, .8f), h(8.6f, 3.2f, 2.0f, .8f), h(1.2f, -8.4f, 7.0f, .1f), h(.4f, -8.2f, 7.4f, .3f), h(0, .4f, 0, -.62f, .06f, -.08f)))
-            .key(8.05f, p(h(.34f, 0, 0, -.16f, 0, 0), h(4.4f, -3.4f, 7.2f, .4f), h(4.4f, -3.4f, 7.2f, .4f), h(1.0f, -10.4f, .8f, .1f), h(1.0f, -10.8f, -2.4f, .1f), h(0, -1.2f, 0, .10f, 0, .02f)))
-            .key(8.55f, PRESS).key(9.5f, REST).gaze(.25f).loose(.5f);
-
-    // ───── havada bağdaş ─────
-    private static float[] lotus(float up, float headX, float headY, float chest) {
-        return p(h(chest, 0, 0, headX, headY, 0), h(3.6f, -7.6f, 4.6f, .55f), h(3.6f, -7.6f, 4.6f, .55f),
-                h(-3.8f, -4.2f, 5.6f, 1), h(-3.2f, -3.0f, 6.6f, 1), h(0, up, 0, .02f, 0, 0));
-    }
-
-    static final Clip LOTUS = new Clip().key(0, REST)
-            .key(.45f, GATHER)
-            .key(.90f, p(h(-.16f, 0, 0, .04f, 0, 0), h(8.8f, 2.4f, 2.2f, .6f), h(8.8f, 2.4f, 2.2f, .6f), h(3.0f, -8.8f, 5.0f, .5f), h(3.0f, -8.8f, 5.4f, .5f), h(0, 4.2f, 0, -.05f, 0, 0)))
-            .key(1.35f, lotus(1.6f, .16f, 0, .12f)).key(1.75f, lotus(-.6f, .20f, 0, .06f))
-            .key(3.05f, lotus(3.2f, .06f, 0, -.08f)).key(4.45f, lotus(-.4f, .22f, 0, .06f)).key(5.75f, lotus(3.4f, .06f, 0, -.09f))
-            .key(6.65f, lotus(1.0f, .20f, 0, .04f)).key(7.05f, lotus(1.4f, -.12f, .28f, -.02f)).key(7.75f, lotus(1.0f, -.10f, .26f, -.02f))
-            .key(8.20f, p(h(.16f, 0, 0, -.05f, 0, 0), h(4.0f, -5.4f, 6.0f, .4f), h(4.0f, -5.4f, 6.0f, .4f), h(.6f, -7.2f, 6.2f, .5f), h(.6f, -6.8f, 6.6f, .5f), h(0, -1.8f, 0, .06f, 0, 0)))
-            .key(8.65f, SWEEP).key(9.15f, PRESS).key(10.2f, REST).gaze(.35f).loose(.45f);
 
     // ───── eli alnında uzaklara bakma ─────
     private static float[] scout(float yaw, float dip) {
@@ -140,19 +143,6 @@ final class Moves {
             .key(4.05f, p(h(.06f, .10f, -.04f, .02f, .10f, .05f), h(5.4f, 6.4f, 5.2f, .7f), h(3.4f, -7.4f, 0, .8f), h(1.1f, -10.4f, 3.6f, .1f), h(1.3f, -9.8f, -4.8f, .1f), h(0, 1.0f, 0, .02f, .10f, 0)))
             .key(4.40f, p(h(.04f, 0, .03f, .04f, 0, 0), h(7.4f, -4.8f, 3.4f, .4f), h(5.6f, -7.0f, 1.0f, .5f), h(1.1f, -9.2f, 4.8f, .15f), h(1.2f, -10.2f, -4.0f, .1f), h(0, -.9f, 0, .04f, 0, .04f)))
             .key(5.2f, REST).gaze(.15f);
-
-    // ───── gerinme ─────
-    private static float[] tall(float side, float up) {
-        return p(h(-.26f, 0, side, -.34f, 0, side * .6f), h(-1.6f, 9.6f, -.6f, .5f), h(-1.6f, 9.6f, -.6f, .5f), h(.5f, -12f, -1.4f, 0), h(.5f, -11.8f, -2.4f, 0), h(0, up, 0, -.06f, 0, side * .5f));
-    }
-
-    static final Clip STRETCH = new Clip().key(0, REST)
-            .key(.50f, p(h(.34f, 0, 0, .20f, 0, 0), h(-2.2f, -5.4f, 6.8f, .5f), h(-2.2f, -5.4f, 6.8f, .5f), h(1.0f, -7.2f, 5.0f, .15f), h(1.0f, -7.8f, 3.2f, .15f), h(0, -2.6f, 0, .10f, 0, 0)))
-            .key(.90f, p(h(.02f, 0, 0, -.10f, 0, 0), h(-1.8f, 2.6f, 8.6f, .7f), h(-1.8f, 2.6f, 8.6f, .7f), h(.8f, -10.8f, 1.8f, .1f), h(.8f, -11.0f, 0, .1f), h(0, .8f, 0, 0, 0, 0)))
-            .key(1.40f, tall(0, 4.4f)).key(1.95f, tall(.16f, 4.9f)).key(2.65f, tall(-.17f, 4.9f)).key(3.05f, tall(0, 4.4f))
-            .key(3.35f, p(h(-.10f, 0, 0, -.05f, 0, 0), h(8.8f, 4.0f, -.8f, .5f), h(8.8f, 4.0f, -.8f, .5f), h(1.2f, -11.4f, 1.0f, .1f), h(1.2f, -11.4f, -1.8f, .1f), h(0, 2.0f, 0, 0, 0, 0)))
-            .key(3.75f, p(h(.18f, 0, 0, .14f, 0, 0), h(5.0f, -8.4f, 1.2f, .3f), h(5.0f, -8.4f, 1.0f, .3f), h(1.2f, -8.2f, 5.0f, .15f), h(1.2f, -9.6f, -1.0f, .15f), h(0, -2.6f, 0, .06f, 0, 0)))
-            .key(4.7f, REST).gaze(.4f);
 
     // ───── ışıklı bir küpü elden ele atma ─────
     private static float[] cup(float r, float l, float side, float headY) {
@@ -201,20 +191,12 @@ final class Moves {
     static final Clip BRAKE = new Clip().key(0, fly(0, 0, .5f))
             .key(.26f, p(h(.10f, 0, 0, -.16f, 0, 0), h(6.0f, 3.6f, 6.6f, .6f), h(6.6f, 1.6f, 6.4f, .6f), h(1.8f, -8.4f, 7.4f, .1f), h(1.8f, -9.2f, 5.8f, .1f), h(0, 0, 1, -.16f, 0, 0)))
             .key(.52f, p(h(-.24f, .06f, 0, .16f, 0, 0), h(9.2f, 2.8f, .6f, .5f), h(9.2f, 2.2f, 1.2f, .5f), h(2.2f, -8.2f, 7.8f, .1f), h(2.0f, -9.8f, 5.0f, .1f), h(0, .6f, -1.6f, -.26f, 0, .02f)))
-            .key(.92f, p(h(.26f, -.05f, .02f, -.14f, 0, 0), h(5.0f, -4.2f, 6.8f, .45f), h(5.4f, -3.4f, 6.8f, .45f), h(1.4f, -9.0f, -1.6f, .1f), h(1.4f, -9.6f, -4.8f, .1f), h(0, -2.0f, 1.2f, .16f, 0, -.02f)))
-            .key(1.36f, p(h(-.12f, .06f, .03f, .06f, 0, 0), h(7.0f, -5.8f, -.6f, .35f), h(7.2f, -4.8f, .2f, .4f), h(1.1f, -9.8f, 4.4f, .15f), h(1.2f, -10.8f, -2.0f, .1f), h(0, 1.6f, 0, -.05f, 0, .04f)))
-            .key(2.1f, REST).gaze(.8f).loose(.7f);
+            .key(.94f, p(h(.14f, -.03f, .01f, -.08f, 0, 0), h(4.2f, -7.4f, 4.2f, .4f), h(4.4f, -7.2f, 4.0f, .4f), h(.6f, -11.0f, -1.6f, .1f), h(.8f, -10.0f, -4.2f, .1f), h(0, -1.6f, 1, .13f, 0, -.01f)))
+            .key(1.42f, sides(1.6f, 0)).key(2.1f, REST).gaze(.8f).loose(.5f);
 
-    // ───── gezegene bakıp düşünme ─────
-    private static float[] muse(float nod, float sway) {
-        return p(h(.08f + nod * .05f, .10f + sway * .05f, .04f + sway * .04f, .04f + nod * .10f, sway * .08f, .10f + sway * .05f), h(-3.4f, .7f + nod * .3f, 6.2f, .1f), h(-4.2f, -4.6f, 5.2f, .3f),
-                h(1.2f, -11.2f, 1.2f, .1f), h(-1.4f, -9.2f, 1.0f + sway, .35f), h(0, sway * .9f, 0, .02f, sway * .06f, sway * .05f));
-    }
-
-    private static final float[] SHOW = p(h(-.08f, -.12f, -.06f, -.04f, .06f, .04f), h(6.6f, .2f, 6.4f, .3f), h(3.0f, -7.4f, 1.0f, .8f), h(1.2f, -11.0f, 2.6f, .1f), h(1.2f, -10.4f, -3.8f, .1f), h(0, 1.4f, 0, -.03f, .06f, -.03f));
-    static final Clip MUSE = new Clip().key(0, REST).key(.40f, GATHER).key(.85f, muse(-.4f, .3f)).key(1.6f, muse(.3f, .8f)).key(2.8f, muse(0, 0)).key(4.0f, muse(.2f, -.9f)).key(4.5f, muse(1.1f, -.8f)).key(4.8f, muse(.1f, -.7f)).key(5.1f, muse(1.0f, -.6f))
-            .key(5.6f, muse(-.2f, -.3f)).key(6.05f, p(h(.14f, .06f, .02f, .06f, 0, 0), h(.6f, -4.8f, 6.8f, .3f), h(0, -5.6f, 6.0f, .4f), h(1.2f, -9.8f, 3.2f, .1f), h(.4f, -9.0f, 0, .2f), h(0, -1.4f, 0, .05f, 0, 0))).key(6.5f, SHOW).key(7.3f, add(SHOW, RH, .4f, .8f, 0)).key(7.9f, SHOW)
-            .key(8.5f, muse(-.2f, .5f)).key(9.35f, muse(.3f, .8f)).loop(1.6f).gaze(.55f).loose(.4f);
+    /** Gezegenlerin karşısında: kollar kavuşuk, sonra eller belde */
+    static final Clip MUSE = new Clip().key(0, REST).key(.7f, FOLD).key(1.3f, crossed(.9f, 0, .02f)).key(3.2f, crossed(.1f, .07f, -.02f)).key(5.4f, crossed(1.8f, -.05f, 0)).key(5.9f, crossed(1.5f, -.05f, .10f)).key(6.4f, crossed(1.1f, -.05f, -.02f)).key(8.4f, crossed(.2f, .02f, 0))
+            .key(9.1f, FOLD).key(9.9f, hips(1.0f, 0)).key(11.8f, hips(1.8f, .07f)).key(14.0f, hips(.1f, -.04f)).key(14.8f, FOLD).key(15.5f, crossed(.9f, 0, .02f)).loop(1.3f).gaze(.7f).loose(.4f);
 
     // ───── yerde: ayaklar dünyaya sabit, kalça onlara göre konur ─────
     /** kalça (x, y, z), sağ ve sol ayak (dışa, ayak yüksekliği, öne) */

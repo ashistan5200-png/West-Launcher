@@ -646,8 +646,8 @@ public final class SpaceScene {
         if (mode == Mode.HOME && entrance > 4 && aside == 0 && animate && man.act() == Astronaut.Act.NONE && !man.flying()) {
             // önce selam verir, sonra aralarda dinlenerek sırayla oyalanır
             idle += h;
-            if (idle > (acts == 0 ? 1.2f : 4.2f)) {
-                Astronaut.Act[] list = { Astronaut.Act.WAVE, Astronaut.Act.JUGGLE, Astronaut.Act.TWIRL, Astronaut.Act.LOUNGE, Astronaut.Act.SCOUT, Astronaut.Act.FLIP, Astronaut.Act.LOTUS, Astronaut.Act.STRETCH };
+            if (idle > (acts == 0 ? 1.2f : acts == 1 ? 4 : 9)) {
+                Astronaut.Act[] list = { Astronaut.Act.WAVE, Astronaut.Act.SOAR, Astronaut.Act.SALUTE, Astronaut.Act.SOAR, Astronaut.Act.FLIP, Astronaut.Act.SOAR, Astronaut.Act.JUGGLE, Astronaut.Act.SOAR, Astronaut.Act.SCOUT, Astronaut.Act.SOAR, Astronaut.Act.TWIRL, Astronaut.Act.SOAR };
                 man.act(list[acts++ % list.length]);
                 idle = 0;
             }
@@ -659,9 +659,15 @@ public final class SpaceScene {
         // seyirde yıldız tozu karakterin üstüne üstüne akar
         float speed = !cruise || man.sinceKick() < 0 ? 0 : dive ? 15 : 6.5f;
         float k = 1 - (float) Math.exp(-2.6f * h);
-        stream.lerp(tmp.set(axis).mul(speed), k);
+        boolean soar = man.act() == Astronaut.Act.SOAR && man.actTime() > Moves.SOAR_FROM && man.actTime() < Moves.SOAR_TO;
+        if (soar) {
+            // yerinde uçar: yıldızlar ve iz yanından akar
+            float a = man.body.pose[Clip.TY];
+            man.turn.q.transform(tmp.set((float) Math.sin(a), .18f, (float) Math.cos(a))).normalize().mul(-6);
+        } else tmp.set(axis).mul(speed);
+        stream.lerp(tmp, k);
         float rel = man.vel.length() / man.scale;
-        float want = !animate ? 0 : cruise && man.sinceKick() > 0 ? 1 : man.flying() && man.sinceKick() > 0 ? Motion.ease((rel - 2.4f) / 5) : 0;
+        float want = !animate ? 0 : soar ? .8f : cruise && man.sinceKick() > 0 ? 1 : man.flying() && man.sinceKick() > 0 ? Motion.ease((rel - 2.4f) / 5) : 0;
         power = Motion.follow(power, want, want > power ? 9 : 5, h);
         man.update(slim);
         Vector3f f = man.figure.feet;

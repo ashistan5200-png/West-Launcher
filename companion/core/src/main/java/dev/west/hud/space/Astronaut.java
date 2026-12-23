@@ -12,7 +12,7 @@ import org.joml.Vector3f;
  */
 final class Astronaut {
     enum Act {
-        NONE(null), WAVE(Moves.WAVE), LOUNGE(Moves.LOUNGE), FLIP(Moves.FLIP), TWIRL(Moves.TWIRL), LOTUS(Moves.LOTUS), SCOUT(Moves.SCOUT), STRETCH(Moves.STRETCH), JUGGLE(Moves.JUGGLE);
+        NONE(null), WAVE(Moves.WAVE), SALUTE(Moves.SALUTE), SOAR(Moves.SOAR), FLIP(Moves.FLIP), TWIRL(Moves.TWIRL), SCOUT(Moves.SCOUT), JUGGLE(Moves.JUGGLE);
 
         final Clip clip;
 
@@ -197,7 +197,7 @@ final class Astronaut {
         pull(12, -az * .3f, 1.6f, h);
         pull(13, -soft(spin.y * .07f), 1.6f, h);
         for (int limb = 0; limb < 4; limb++)
-            for (int c = 0; c < 3; c++) out[RH + limb * 4 + c] += slack * (drag[limb * 3 + c].x + .55f * Motion.noise(clock * (.31f + .023f * c) + limb * 7.3f, limb * 3 + c + 11));
+            for (int c = 0; c < 3; c++) out[RH + limb * 4 + c] += slack * (drag[limb * 3 + c].x + .40f * Motion.noise(clock * (.31f + .023f * c) + limb * 7.3f, limb * 3 + c + 11));
         // nefes
         out[WX] += slack * drag[12].x + .016f * (float) Math.sin(clock * 1.9f);
         out[WY] += slack * drag[13].x;
