@@ -98,14 +98,19 @@ final class Sky {
 
     private static int tone(float v) { return Math.min(255, (int) (255 * (1 - Math.exp(-v / 190)))); }
 
+    /** Evrenler arası: simsiyaha yakın boşlukta kozmik ağ; bakılan yönde altın-pembe bir çekirdek ışır */
+    private static final float[] CORE = { -.26f, -.16f, -.95f };
+
     private static int currents(float x, float y, float z) {
-        // akıntı: gürültüyle bükülmüş gürültü, bu yüzden girdap girdap
-        float wx = fbm(x * 1.5f + 2, y * 1.5f, z * 1.5f, 61) - .5f, wy = fbm(x * 1.5f, y * 1.5f + 8, z * 1.5f, 67) - .5f;
-        float a = fbm(x * 1.7f + 2.4f * wx, y * 2.4f + 2.4f * wy, z * 1.7f, 73), b = fbm(x * 1.3f + 1.8f * wy + 4, y * 1.6f, z * 1.3f + 1.8f * wx, 79);
-        float vein = (float) Math.exp(-Math.pow((a - .5f) * 13, 2)), cloud = Motion.clamp((b - .36f) * 2.2f), cool = Motion.clamp((a - b) * 2.4f + .5f);
-        float m = .16f + .62f * cloud * (.45f + .75f * a) + .30f * vein;
-        float r = 11 + m * Motion.lerp(128, 26, cool) + vein * 26 * (1 - cool), g = 9 + m * Motion.lerp(34, 92, cool) + vein * 20, bl = 34 + m * Motion.lerp(122, 150, cool) + vein * 24;
-        return 0xFF000000 | (Math.min(255, (int) r) << 16) | (Math.min(255, (int) g) << 8) | Math.min(255, (int) bl);
+        float qx = fbm(x * 1.3f + 2, y * 1.3f, z * 1.3f, 61) - .5f, qy = fbm(x * 1.3f, y * 1.3f + 8, z * 1.3f, 67) - .5f, qz = fbm(x * 1.3f + 4, y * 1.3f + 3, z * 1.3f, 69) - .5f;
+        float px = x * 2.1f + 2.8f * qx, py = y * 2.1f + 2.8f * qy, pz = z * 2.1f + 2.8f * qz;
+        float f = fbm(px, py, pz, 73), g = fbm(px * 1.7f + 4, py * 1.7f, pz * 1.7f, 79);
+        // ağın iplikleri: gürültünün orta çizgisi parlar
+        float web = (float) Math.exp(-Math.pow((f - .5f) * 15, 2)), thin = (float) Math.exp(-Math.pow((g - .5f) * 19, 2)), gas = Motion.clamp((f - .44f) * 3);
+        float core = Motion.clamp(x * CORE[0] + y * CORE[1] + z * CORE[2]), near = (float) Math.pow(core, 26), wide = (float) Math.pow(core, 5), cool = Motion.clamp(.5f + qy * 3.2f);
+        float m = .10f + .34f * gas * gas + .42f * web * (.4f + .6f * wide) + .14f * thin;
+        float r = 5 + m * Motion.lerp(150, 22, cool) + 74 * near + 18 * wide + 30 * web * thin, gr = 5 + m * Motion.lerp(36, 96, cool) + 34 * near + 4 * wide + 24 * web * thin, b = 18 + m * Motion.lerp(150, 168, cool) + 52 * near + 24 * wide + 34 * web * thin;
+        return 0xFF000000 | tone(r) << 16 | tone(gr) << 8 | tone(b);
     }
 
     /** Göğün renk çarpanı: bir evrenin içine girilince o evrenin rengine döner */

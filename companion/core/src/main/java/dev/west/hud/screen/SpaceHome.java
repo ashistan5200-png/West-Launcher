@@ -167,6 +167,7 @@ public final class SpaceHome implements WestScreen {
     /** Sunucu adları evrenlerin üstünde, hep açık; üstüne gelinen büyüyüp oyuncu sayısını da gösterir */
     private void serverNames(Gfx g, Body hovered) {
         List<Body> order = new ArrayList<>(scene.bodies());
+        List<int[]> placed = new ArrayList<>();
         order.sort((a, b) -> a == hovered ? 1 : b == hovered ? -1 : Float.compare(scene.screenRadius(a), scene.screenRadius(b)));
         for (Body b : order) {
             float in = Math.min(1, (scene.appear(b) - .55f) / .4f);
@@ -178,6 +179,18 @@ public final class SpaceHome implements WestScreen {
             int dot = add ? 0 : 8, w = Math.max((on ? g.textBoldWidth(name) : g.textWidth(name)) + dot, info.isEmpty() ? 0 : Rota.smallWidth(g, info)) + 14, h = info.isEmpty() ? 15 : 27;
             int x = Rota.clamp(Math.round(scene.screenX(b)) - w / 2, 4, width - w - 4), top = Math.round((add ? scene.screenY(b) - r * 1.1f : scene.labelY(b)) - h - 1 + (1 - in) * 6);
             int y = Math.max(38, top);
+            // iki etiket üst üste binmesin: üstte yer yoksa evrenin altına, orası da doluysa kenara çekil
+            if (!on && (top < 38 || crossing(placed, x, y, w, h) || hides(b, x, y, w, h))) {
+                int under = Math.round(scene.screenY(b) + r * 1.45f), side = Math.round(scene.screenX(b));
+                int[][] spots = { { x, under }, { side + Math.round(r * 1.3f), y + 8 }, { side - Math.round(r * 1.3f) - w, y + 8 }, { x, y - h - 3 } };
+                for (int[] s : spots) if (s[0] >= 4 && s[0] + w <= width - 4 && s[1] >= 38 && s[1] + h < height - 32 && !crossing(placed, s[0], s[1], w, h) && !hides(b, s[0], s[1], w, h)) {
+                    x = s[0];
+                    y = s[1];
+                    break;
+                }
+            }
+            for (int k = 0; on && k < 14 && crossing(placed, x, y, w, h); k++) y++;
+            placed.add(new int[] { x, y, w, h });
             if (on) g.nextLayer();
             Ui.round(g, x, y, w, h, 7, Theme.alpha(0xFF141130, Math.round((on ? 0xEE : 0xB8) * in)));
             Ui.outline(g, x, y, w, h, 7, on ? Theme.alpha(0xFFFF8A4C, Math.round(0xAA * in)) : Theme.alpha(0xFFFFFFFF, Math.round(0x2A * in)));
@@ -187,6 +200,21 @@ public final class SpaceHome implements WestScreen {
             else g.text(name, x + 7 + dot, y + 4, color, false);
             if (!info.isEmpty()) Rota.small(g, info, x + 7, y + 16, Rota.MUTED);
         }
+    }
+
+    /** Etiket başka bir evrenin gezegenini örter mi? */
+    private boolean hides(Body self, int x, int y, int w, int h) {
+        for (Body o : scene.bodies()) {
+            if (o == self || o.dying()) continue;
+            float r = scene.screenRadius(o), dx = scene.screenX(o) - Math.max(x, Math.min(x + w, scene.screenX(o))), dy = scene.screenY(o) - Math.max(y, Math.min(y + h, scene.screenY(o)));
+            if (dx * dx + dy * dy < r * r) return true;
+        }
+        return false;
+    }
+
+    private static boolean crossing(List<int[]> placed, int x, int y, int w, int h) {
+        for (int[] o : placed) if (x < o[0] + o[2] + 3 && o[0] < x + w + 3 && y < o[1] + o[3] + 2 && o[1] < y + h + 2) return true;
+        return false;
     }
 
     private int chip(String key, String text, Icon icon, Kind kind, int x, int y, Runnable run) {

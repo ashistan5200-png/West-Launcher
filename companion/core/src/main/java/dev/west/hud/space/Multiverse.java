@@ -15,7 +15,6 @@ final class Multiverse {
             { 0x2A1470, 0x8B6CFF, 0xFF8AD8 }, { 0x06405E, 0x35C8FF, 0x9CFFE6 }, { 0x5E1238, 0xFF5E9C, 0xFFC07A }, { 0x5A2A08, 0xFF9A4A, 0xFFE59A },
             { 0x0B4A3A, 0x3FE0A0, 0xD6FF8E }, { 0x18246E, 0x5A86FF, 0xB8E2FF }, { 0x4A1060, 0xD86CFF, 0x8CC8FF }, { 0x5A1414, 0xFF6A5A, 0xFFD08A },
     };
-    private static final int RIM = 40;
     /** Tünelin yarıçapı */
     private static final float RADIUS = 3.3f;
 
@@ -349,8 +348,7 @@ final class Multiverse {
             float s = (1.7f + 1.2f * Voxels.hash(id, 2, 0, 31)) * mesh.cam.scaleAt(q[2]), on = Motion.clamp((58 - z) / 20) * Motion.clamp((z - 1.5f) / 3);
             int[] hue = hue(id * 3 + 1);
             mesh.object(q[2] + 60);
-            inside(mesh, q[0], q[1], s, hue, id & 63, clock, on, 1);
-            membrane(mesh, q[0], q[1], s, hue, id & 63, clock, on, 1);
+            Galaxy.distant(mesh, q[0], q[1], s * 1.5f, .45f + .3f * Voxels.hash(id, 3, 0, 31), id, hue, on);
         }
     }
 
@@ -461,101 +459,28 @@ final class Multiverse {
         }
     }
 
-    // ───── evrenlerin zarı ─────
-    /** Zarın arkası: karanlık iç, bulutsu kıvrımlar, küçük yıldızlar */
-    static void inside(Mesh mesh, float x, float y, float r, int[] hue, int seed, float clock, float alpha, float hover) {
-        mesh.glow(x, y, r * 1.55f, r * 1.55f, Motion.argb((.30f + .22f * hover) * alpha, hue[1]));
-        int core = Motion.argb(.62f * alpha, Motion.mix(hue[0], 0x0A0820, .35f)), edge = Motion.argb(.50f * alpha, hue[0]);
-        float px = 0, py = 0;
-        for (int i = 0; i <= RIM; i++) {
-            float ang = i * 6.2832f / RIM, w = r * wobble(ang, clock, seed, hover), nx = x + (float) Math.cos(ang) * w, ny = y + (float) Math.sin(ang) * w;
-            if (i > 0) mesh.quad(x, y, px, py, nx, ny, x, y, core, edge, edge, core, Mesh.COLOR);
-            px = nx;
-            py = ny;
-        }
-        for (int i = 0; i < 5; i++) {
-            float ang = i * 1.2566f + clock * (.10f + .03f * (seed & 3)) + seed, d = r * (.34f + .12f * Motion.noise(clock * .2f + i, seed)), g = r * (.52f + .10f * (i & 1));
-            mesh.glow(x + (float) Math.cos(ang) * d, y + (float) Math.sin(ang) * d * .8f, g, g * .8f, Motion.argb((.30f + .12f * hover) * alpha, i % 2 == 0 ? hue[1] : hue[2]));
-        }
-        float s = Math.max(.6f, r * .018f);
-        for (int i = 0; i < 26; i++) {
-            float ang = Voxels.hash(i, 1, 0, seed) * 6.2832f + clock * .05f, d = r * .92f * (float) Math.sqrt(Voxels.hash(i, 2, 0, seed));
-            float sx = x + (float) Math.cos(ang) * d, sy = y + (float) Math.sin(ang) * d, tw = .55f + .45f * Motion.noise(clock * 1.3f + i, i);
-            mesh.rect(sx - s, sy - s, sx + s, sy + s, Motion.argb(.85f * tw * alpha, 0xFFFFFF), Mesh.ADD);
-        }
-    }
-
-    /** Zarın önü: kenara doğru yoğunlaşan, renk değiştiren sabun köpüğü */
-    static void membrane(Mesh mesh, float x, float y, float r, int[] hue, int seed, float clock, float alpha, float hover) {
-        float[] at = { .70f, .88f, .97f, 1.0f, 1.05f }, al = { 0, .13f, .62f, .90f, 0 };
-        for (int i = 0; i < RIM; i++) {
-            float a0 = i * 6.2832f / RIM, a1 = (i + 1) * 6.2832f / RIM, w0 = r * wobble(a0, clock, seed, hover), w1 = r * wobble(a1, clock, seed, hover);
-            float c0 = (float) Math.cos(a0) * w0, s0 = (float) Math.sin(a0) * w0, c1 = (float) Math.cos(a1) * w1, s1 = (float) Math.sin(a1) * w1;
-            int k0 = film(a0, clock, hue, seed), k1 = film(a1, clock, hue, seed);
-            // sol üstten gelen ışık zarı orada daha parlak gösterir
-            float b0 = (.55f + .45f * (float) Math.cos(a0 + 2.35f)) * alpha * (1 + .5f * hover), b1 = (.55f + .45f * (float) Math.cos(a1 + 2.35f)) * alpha * (1 + .5f * hover);
-            for (int k = 0; k + 1 < at.length; k++)
-                mesh.quad(x + c0 * at[k], y + s0 * at[k], x + c0 * at[k + 1], y + s0 * at[k + 1], x + c1 * at[k + 1], y + s1 * at[k + 1], x + c1 * at[k], y + s1 * at[k],
-                        Motion.argb(al[k] * b0, k0), Motion.argb(al[k + 1] * b0, k0), Motion.argb(al[k + 1] * b1, k1), Motion.argb(al[k] * b1, k1), Mesh.ADD);
-        }
-        // camdaki yansıma: üstte yay, karşısında küçük bir iz
-        for (int i = 0; i < 9; i++) {
-            float t0 = -2.75f + i * .10f, t1 = t0 + .10f, f0 = Motion.bump(i / 9f), f1 = Motion.bump((i + 1) / 9f);
-            arc(mesh, x, y, r * .82f, t0, t1, r * .055f * f0, r * .055f * f1, Motion.argb(.50f * alpha, 0xFFFFFF));
-            arc(mesh, x, y, r * .86f, t0 + 3.35f, t1 + 3.35f, r * .022f * f0, r * .022f * f1, Motion.argb(.35f * alpha, 0xFFFFFF));
-        }
-    }
-
-    private static void arc(Mesh mesh, float x, float y, float r, float t0, float t1, float w0, float w1, int col) {
-        float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0), c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
-        mesh.quad(x + c0 * (r - w0), y + s0 * (r - w0), x + c0 * (r + w0), y + s0 * (r + w0), x + c1 * (r + w1), y + s1 * (r + w1), x + c1 * (r - w1), y + s1 * (r - w1), col, col, col, col, Mesh.ADD);
-    }
-
-    private static int film(float ang, float clock, int[] hue, int seed) {
-        float t = .5f + .5f * (float) Math.sin(ang * 2 + clock * .6f + seed), s = .5f + .5f * (float) Math.sin(ang * 3 - clock * .4f + seed * 2);
-        return Motion.mix(Motion.mix(hue[1], hue[2], t), 0xD8F4FF, .45f * s * s) & 0xFFFFFF;
-    }
-
-    /** Zarın hafifçe dalgalanan kenarı */
-    private static float wobble(float ang, float clock, int seed, float hover) {
-        float k = .012f + .014f * hover;
-        return 1 + k * (float) Math.sin(ang * 3 + clock * 1.4f + seed) + k * .7f * (float) Math.sin(ang * 5 - clock * 1.9f + seed);
-    }
-
     // ───── arka plan ─────
-    /** Sonsuza uzanan öteki evrenler; bakış yönü view boyunca, kadrajın arkasında */
+    /** Sonsuza uzanan öteki gökadalar; bakış yönü yaw boyunca, kadrajın arkasında */
     void beyond(Mesh mesh, Vector3f c, float yaw, float clock, float alpha, boolean low) {
         float sy = (float) Math.sin(yaw), cy = (float) Math.cos(yaw);
         for (int i = 0; i < (low ? 40 : far.length); i++) {
             float[] f = far[i];
             float x = f[0] * f[2] * .75f + .8f * Motion.noise(clock * .06f, i), y = f[1] * f[2] * .62f + .8f * Motion.noise(clock * .05f + 7, i), z = -f[2];
             if (!mesh.cam.project(c.x + x * cy + z * sy, c.y + y, c.z - x * sy + z * cy, p)) continue;
-            float r = f[3] * mesh.cam.scaleAt(p[2]), far = Motion.clamp(1.25f - f[2] / 100) * alpha;
+            float r = f[3] * 1.15f * mesh.cam.scaleAt(p[2]), on = Motion.clamp(1.25f - f[2] / 100) * alpha;
             if (r < .8f || p[0] + r * 2 < 0 || p[0] - r * 2 > mesh.cam.width || p[1] + r * 2 < 0 || p[1] - r * 2 > mesh.cam.height) continue;
             int[] h = HUES[(int) f[4]];
             mesh.object(p[2] + 40);
-            if (r < 1.6f) {
-                mesh.rect(p[0] - r * .6f, p[1] - r * .6f, p[0] + r * .6f, p[1] + r * .6f, Motion.argb(.55f * far, h[2]), Mesh.ADD);
-                continue;
-            }
-            if (r > 5) mesh.glow(p[0], p[1], r * 1.5f, r * 1.5f, Motion.argb(.34f * far, h[1]));
-            mesh.glow(p[0] + r * .2f * (float) Math.sin(f[5]), p[1] + r * .2f * (float) Math.cos(f[5]), r * .55f, r * .45f, Motion.argb(.65f * far, h[2]));
-            int n = r > 9 ? 24 : 14;
-            for (int k = 0; k < n; k++) {
-                float a0 = k * 6.2832f / n, a1 = (k + 1) * 6.2832f / n, c0 = (float) Math.cos(a0) * r, s0 = (float) Math.sin(a0) * r, c1 = (float) Math.cos(a1) * r, s1 = (float) Math.sin(a1) * r;
-                int e0 = Motion.argb(far * (.30f + .28f * (float) Math.cos(a0 + 2.35f)), h[1]), e1 = Motion.argb(far * (.30f + .28f * (float) Math.cos(a1 + 2.35f)), h[1]);
-                mesh.quad(p[0] + c0 * .72f, p[1] + s0 * .72f, p[0] + c0, p[1] + s0, p[0] + c1, p[1] + s1, p[0] + c1 * .72f, p[1] + s1 * .72f, h[1] & 0xFFFFFF, e0, e1, h[1] & 0xFFFFFF, Mesh.ADD);
-            }
+            Galaxy.distant(mesh, p[0], p[1], r, .26f + .5f * Voxels.hash(i, 1, 0, 61), f[5], h, .85f * on);
         }
     }
 
-    /** Evrenleri birbirine bağlayan ışık ipleri; üstlerinde küçük ışıklar gidip gelir */
+    /** Evrenler arasında akan ışık tozu: her evren kendinden öncekilerin en yakınına bağlanır */
     void threads(Mesh mesh, List<Body> list, float clock, float alpha) {
         if (alpha < .02f) return;
         for (int i = 1; i < list.size(); i++) {
             Body to = list.get(i), from = null;
             float best = 1e9f;
-            // her evren kendinden öncekilerin en yakınına bağlanır: tek parça bir ağ
             for (int j = 0; j < i; j++) {
                 float d = list.get(j).pos.distance(to.pos);
                 if (d < best && !list.get(j).dying) { best = d; from = list.get(j); }
@@ -563,22 +488,16 @@ final class Multiverse {
             if (from == null || to.dying) continue;
             float shown = alpha * Motion.clamp(Math.min(from.shown(), to.shown())) * Math.min(from.dim, to.dim);
             if (shown < .03f) continue;
-            int steps = 14;
-            boolean open = false;
-            float ox = 0, oy = 0, pulse = (clock * .22f + i * .37f) % 1;
-            for (int k = 0; k <= steps; k++) {
-                float t = k / (float) steps, arch = 4 * t * (1 - t);
-                v.set(from.pos).lerp(to.pos, t).add(0, arch * (.55f * Motion.noise(clock * .15f, i) - .35f), arch * .5f * Motion.noise(clock * .13f, i + 40));
-                if (!mesh.cam.project(v.x, v.y, v.z, p)) { open = false; continue; }
-                if (k == 0) mesh.object(Math.max(from.depth, to.depth) + 2.5f);
-                float near = Motion.clamp(1 - Math.abs(t - pulse) * 6), w = mesh.cam.scaleAt(p[2]) * (.020f + .035f * near);
+            mesh.object(Math.max(from.depth, to.depth) + 3.2f);
+            for (int k = 0; k < 46; k++) {
+                float h = Voxels.hash(k, i, 1, 63), g = Voxels.hash(k, i, 2, 63), t = (h + clock * (.022f + .030f * g)) % 1, arch = 4 * t * (1 - t), wide = .42f * arch;
+                v.set(from.pos).lerp(to.pos, t).add(wide * (g - .5f), arch * (.55f * Motion.noise(clock * .15f, i) - .45f) + wide * (Voxels.hash(k, i, 3, 63) - .5f), 0);
+                if (!mesh.cam.project(v.x, v.y, v.z, p)) continue;
+                float s = mesh.cam.scaleAt(p[2]) * (.010f + .022f * g * g), al = shown * arch * (.35f + .65f * g);
                 int col = Motion.mix(from.hue()[1], to.hue()[1], t);
-                if (open) mesh.line(ox, oy, p[0], p[1], w, w, Motion.argb(shown * (.38f + .6f * near), col), Motion.argb(shown * (.38f + .6f * near), col), Mesh.ADD);
-                open = true;
-                ox = p[0];
-                oy = p[1];
+                mesh.rect(p[0] - s, p[1] - s, p[0] + s, p[1] + s, Motion.argb(al, Motion.mix(col, 0xFFFFFF, .45f)), Mesh.ADD);
+                if (g > .8f) mesh.glow(p[0], p[1], s * 5, s * 5, Motion.argb(.4f * al, col));
             }
-            v.set(from.pos).lerp(to.pos, pulse);
         }
     }
 }

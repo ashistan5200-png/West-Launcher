@@ -113,8 +113,8 @@ public final class SpaceScene {
     /** Portaldan ya da tünelden geçiliyor */
     public boolean warping() { return mode == Mode.WARP; }
 
-    /** Gezegenin adının duracağı yükseklik (evrenin zarının üstü) */
-    public float labelY(Body b) { return b.sy - b.sr * Body.SHELL * 1.04f; }
+    /** Gezegenin adının duracağı yükseklik (gezegenin hemen üstü) */
+    public float labelY(Body b) { return b.sy - b.sr * 1.30f; }
 
     public float modeTime() { return modeTime; }
 
@@ -280,17 +280,27 @@ public final class SpaceScene {
         orbits(0);
     }
 
+    private static final float[][] CONSTELLATION = { { 0, -.4f }, { -6.6f, 1.9f }, { 6.5f, 1.5f }, { -5.0f, -4.0f }, { 5.2f, -4.1f }, { .4f, 4.6f }, { -11.6f, -1.6f } };
+
     private static void place(Body b, int i, int count, Mode kind) {
         if (kind == Mode.SERVERS) {
-            // petek düzeni: ilk sunucu ortada, ötekiler çevresinde; geniş ekrana uysun diye enine açılır
-            List<float[]> slots = new ArrayList<>();
-            for (int row = -5; row <= 5; row++) for (int col = -8; col <= 8; col++) slots.add(new float[] { (col + ((row & 1) == 0 ? 0 : .5f)) * 4.9f, row * 4.5f });
-            slots.sort((p, q) -> Float.compare(p[0] * p[0] * .30f + p[1] * p[1] + p[0] * .02f - p[1] * .01f, q[0] * q[0] * .30f + q[1] * q[1] + q[0] * .02f - q[1] * .01f));
+            // ilk yedisi elle dizilmiş bir takımyıldız: en son girilen ortada ve önde; fazlası çevredeki boşluklara
+            List<float[]> slots = new ArrayList<>(List.of(CONSTELLATION));
+            if (i >= slots.size()) {
+                List<float[]> more = new ArrayList<>();
+                for (int row = -7; row <= 7; row++) for (int col = -9; col <= 9; col++) {
+                    float x = (col + ((row & 1) == 0 ? 0 : .5f)) * 6.2f, y = row * 5.0f, close = 1e9f;
+                    for (float[] o : CONSTELLATION) close = Math.min(close, (x - o[0]) * (x - o[0]) + (y - o[1]) * (y - o[1]));
+                    if (close > 22) more.add(new float[] { x, y });
+                }
+                more.sort((p, q) -> Float.compare(p[0] * p[0] * .30f + p[1] * p[1] + p[0] * .02f - p[1] * .01f, q[0] * q[0] * .30f + q[1] * q[1] + q[0] * .02f - q[1] * .01f));
+                slots.addAll(more);
+            }
             float[] at = slots.get(Math.min(i, slots.size() - 1));
-            b.slotX = at[0] + .5f * Motion.noise(b.seed * .37f % 97, 3);
-            b.slotY = at[1] + .45f * Motion.noise(b.seed * .53f % 89, 4);
-            b.slotZ = -.05f * (at[0] * at[0] * .4f + at[1] * at[1]) + (i == 0 ? .8f : 1.4f * Motion.noise(b.seed * .71f % 83, 5));
-            b.size = b.add() ? .62f : .86f;
+            b.slotX = at[0] + .35f * Motion.noise(b.seed * .37f % 97, 3);
+            b.slotY = at[1] + .3f * Motion.noise(b.seed * .53f % 89, 4);
+            b.slotZ = -.05f * (at[0] * at[0] * .4f + at[1] * at[1]) + (i == 0 ? 1.9f : 1.6f * Motion.noise(b.seed * .71f % 83, 5) - .6f);
+            b.size = b.add() ? .60f : i == 0 ? 1.18f : .95f;
             return;
         }
         // iç içe halkalar; ilk sıradaki (en son oynanan) dünya kameraya en yakın yerde başlar
@@ -608,7 +618,7 @@ public final class SpaceScene {
         Body best = null;
         for (Body b : bodies()) {
             if (b.dying || b.appear.x < .7f || b.sr <= 0 || !matches(b)) continue;
-            float dx = mx - b.sx, dy = my - b.sy, r = Math.max(8, b.sr * 1.12f);
+            float dx = mx - b.sx, dy = my - b.sy, r = Math.max(8, b.sr * (b.kind == Body.Kind.SERVER ? 1.7f : 1.12f));
             if (dx * dx + dy * dy <= r * r && (best == null || b.depth < best.depth)) best = b;
         }
         return best;
@@ -737,7 +747,7 @@ public final class SpaceScene {
             case HOME -> set(HOME.x, HOME.y + .02f, HOME.z, .23f + .04f * n1, -.02f + .02f * n2, 6.7f, .53f, .06f, 42);
             case WORLDS, SERVERS -> {
                 if (m == Mode.SERVERS) {
-                    set(CLUSTER.x, CLUSTER.y, CLUSTER.z, VIEW[1] + .05f * n1, .07f + .025f * n2, wide * 1.80f + 1.2f, -.11f, -.03f, 45);
+                    set(CLUSTER.x, CLUSTER.y, CLUSTER.z, VIEW[1] + .05f * n1, .07f + .025f * n2, wide * 1.55f + .6f, -.13f, -.04f, 45);
                     return;
                 }
                 Vector3f c = SUN;
@@ -1104,7 +1114,7 @@ public final class SpaceScene {
             b.near = b == focus ? 1 : (1 - .5f * solo) * Math.min(b.aside, Motion.ease((cam.eye.distance(b.pos) - 1.7f - reach - 3 * solo) / 2.4f));
             // ana sayfada yazıların altına giren gezegen küçülüp çekilir
             if (region == 0 && b.sx > 0) b.near *= Motion.lerp(1, Motion.ease((b.sx / width - .43f) / .07f), Motion.clamp(1 - sunk.y));
-            b.draw(mesh, cam, light, clock);
+            b.draw(mesh, cam, light, clock, low);
         }
         if (mode == Mode.HOME && crack > .01f) multi.gate(mesh, gate, gateNormal, .65f, crack, clock, Multiverse.HUES[0], Multiverse.HUES[5]);
         if (mode == Mode.WARP && region != 2) multi.gate(mesh, gate, gateNormal, teased ? 1.55f * gateOpen : 1.55f, teased ? 1 : gateOpen, clock, leaving, Multiverse.HUES[(warpTo == Mode.HOME ? 6 : 5)]);

@@ -682,5 +682,9 @@
  "Giriş sahnesi": "Ankunftsszene",
  "Dünyaya girerken gökten iniş sahnesi.": "Beim Betreten einer Welt landest du vom Himmel.",
  "Çıkış sahnesi": "Abschiedsszene",
- "Dünyadan çıkarken uzaya fırlama sahnesi.": "Beim Verlassen startest du zurück ins All."
+ "Dünyadan çıkarken uzaya fırlama sahnesi.": "Beim Verlassen startest du zurück ins All.",
+  "Kaldığın yerden": "Weiter, wo du warst",
+  "{0} mod yüklü": "{0} Mods installiert",
+  "Dünyaya gir": "Welt betreten",
+  "West Client · {0} {1}": "West Client · {0} {1}"
 }

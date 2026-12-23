@@ -5,7 +5,7 @@ import java.util.Map;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
-/** Gök cismi: dünya (küplerden gezegen), sunucu (zarının içinde bir evren) ya da "yeni ekle" artısı. */
+/** Gök cismi: dünya (küplerden gezegen), sunucu (kendi gökadasının ortasında) ya da "yeni ekle" artısı. */
 public final class Body {
     public enum Kind { WORLD, SERVER, NEW_WORLD, NEW_SERVER }
 
@@ -48,7 +48,7 @@ public final class Body {
 
     private static final Map<Integer, Voxels> CACHE = new HashMap<>();
     private static Voxels plus;
-    /** Evrenin zarı: gezegenin kaç katı; içine girilirken büyüyüp kamerayı da içine alır */
+    /** Evrenin sınırı: gezegenin kaç katı; içine girilirken büyüyüp kamerayı da içine alır */
     static final float SHELL = 2.1f;
     float shell = 1, burst;
 
@@ -156,7 +156,7 @@ public final class Body {
         spin += dt * (.16f + .05f * Math.floorMod(seed, 5) / 5f) * (1 + 1.5f * Math.max(0, hover.x));
     }
 
-    void draw(Mesh mesh, Cam cam, Voxels.Light light, float clock) {
+    void draw(Mesh mesh, Cam cam, Voxels.Light light, float clock, boolean low) {
         float s = size * shown() * near * swell;
         float[] p = new float[3];
         sr = 0;
@@ -182,43 +182,25 @@ public final class Body {
                 if (formed < 1) mesh.glow(sx, sy, sr * 2.4f, sr * 2.4f, Motion.argb(.42f * (1 - formed) * dim, 0xFF9A52));
             }
             case SERVER -> {
-                // bir evren: zarın içinde kendi bulutsusu, gezegeni ve onu saran küpler; ulaşılamayan sönük durur
+                // bir evren: gezegeni saran sarmal gökada; ulaşılamayan sönük durur
                 int[] h = hue();
-                float r = sr * SHELL * shell, live = reachable() ? 1 : Motion.lerp(.5f, 1, burst), on = dim * live * (1 - burst), lit = (.30f + .70f * dim + .12f * hv) * live;
-                if (on > .01f) {
-                    mesh.object(depth + s * SHELL);
-                    Multiverse.inside(mesh, sx, sy, r, h, seed & 63, clock, on, hv);
-                }
+                int id = seed & 1023;
+                float live = reachable() ? 1 : Motion.lerp(.42f, 1, burst), on = dim * live * (1 - burst), lit = (.34f + .70f * dim + .12f * hv) * live, grow = 1 + (shell - 1) * .55f;
+                Galaxy.disc(mesh, pos, s, grow, h, id, clock, on, hv, false, low);
                 if (burst > 0) mesh.glow(sx, sy, sr * 2.6f, sr * 2.6f, Motion.argb(.45f * burst * dim, h[1]));
-                orbit(mesh, light, s * .92f, clock, h[2], true, lit);
+                Galaxy.moons(mesh, pos, s, h, id, clock, light, lit, false);
                 mesh.object(depth);
-                model(Math.floorMod(seed, 6)).draw(mesh, pos, s * 1.05f, rot, light, lit, 1, 1.05f, Motion.span(sr, 9, 14));
-                orbit(mesh, light, s * .92f, clock, h[2], false, lit);
-                if (on > .01f) {
-                    mesh.object(depth - s * SHELL * .9f);
-                    Multiverse.membrane(mesh, sx, sy, r, h, seed & 63, clock, on, hv);
-                }
+                float lx = light.key.dot(cam.r), ly = -light.key.dot(cam.u);
+                mesh.limb(sx, sy, sr * .86f, lx, ly, Motion.argb(.95f * dim * live, Motion.mix(h[1], 0xFFFFFF, .35f)));
+                model(Math.floorMod(seed, 6)).draw(mesh, pos, s * 1.18f, rot, light, lit, 1, 1.05f, Motion.span(sr, 9, 14));
+                Galaxy.moons(mesh, pos, s, h, id, clock, light, lit, true);
+                Galaxy.disc(mesh, pos, s, grow, h, id, clock, on, hv, true, low);
             }
             default -> {
                 mesh.glow(sx, sy, sr * 2.3f, sr * 2.3f, Motion.argb((.34f + .3f * hv) * dim, tint));
                 rot.rotationY((float) Math.atan2(-cam.f.x, -cam.f.z) + (float) Math.sin(clock * .5f + seed) * .45f + hover.x * .35f).rotateZ(.12f * Motion.noise(clock * .3f, seed));
                 plus().draw(mesh, pos, s * .82f, rot, light, .4f + .6f * dim, 1, .95f + .1f * hv, 1);
             }
-        }
-    }
-
-    /** Sunucunun gezegeninin halkası: gezegenin arkasındakiler önce, önündekiler sonra çizilir */
-    private void orbit(Mesh mesh, Voxels.Light light, float s, float clock, int tint, boolean behind, float dim) {
-        Matrix3f tilt = new Matrix3f().rotateZ(.42f).rotateX(.35f), own = new Matrix3f();
-        Vector3f q = new Vector3f();
-        for (int i = 0; i < 28; i++) {
-            float a = i * 6.2832f / 28 + spin * 2.2f, r = s * (1.72f + .05f * Motion.noise(clock * .4f + i * 3, i));
-            tilt.transform(q.set((float) Math.cos(a) * r, 0, (float) Math.sin(a) * r)).add(pos);
-            float d = mesh.cam.depthOf(q);
-            if ((d > depth) != behind) continue;
-            mesh.object(d);
-            int c = Motion.mix(0xFF000000 | tint, 0xFFFFFFFF, i % 4 == 0 ? .7f : .2f);
-            Voxels.cube(mesh, q.x, q.y, q.z, s * (i % 4 == 0 ? .085f : .048f), own.rotationY(a * 2).rotateX(a), light, Motion.lit(c, dim, dim, dim), i % 4 == 0);
         }
     }
 }
