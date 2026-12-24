@@ -67,6 +67,7 @@ public final class Cinema implements WestScreen {
         }
         if (diving) {
             SpaceScene space = SpaceScene.get();
+            SpaceHome.sounds();
             boolean drawn = g.mesh(space.frame(w, h).finish());
             if (!drawn || space.diveDone()) {
                 space.reset();
@@ -74,7 +75,13 @@ public final class Cinema implements WestScreen {
                 fading = !film;
                 clock.tick();
             }
-            if (drawn) return;
+            if (drawn) {
+                if (diving) {
+                    g.nextLayer();
+                    SpaceHome.layers(g, space);
+                }
+                return;
+            }
         }
         if (fading) {
             fade += clock.tick();

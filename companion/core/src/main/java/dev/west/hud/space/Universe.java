@@ -116,8 +116,8 @@ final class Universe {
         Cam cam = mesh.cam;
         float depth = cam.depthOf(c);
         if (depth < .3f || !cam.project(c.x, c.y, c.z, p)) return;
-        int kind = kind(b.index), id = b.seed & 1023;
-        int[] hue = hue(b.index);
+        int kind = kind(b.realm), id = b.seed & 1023;
+        int[] hue = hue(b.realm);
         float unit = cam.scaleAt(p[2]), sx = p[0], sy = p[1], roll = -.30f + .60f * Voxels.hash(id, 1, 0, 51), power = on * (1 + .35f * hover);
         boolean small = low || r * unit < (crowd > 8 ? 34 : 9);
         mesh.object(depth + r * 4);
@@ -550,6 +550,16 @@ final class Universe {
         }
     }
 
+    /** Patlayınca küplerine ayrılacak model */
+    static Voxels rubble(Body b) {
+        return switch (kind(b.realm)) {
+            case RINGED -> giant(b, hue(b.realm));
+            case CRYSTAL -> cluster(b, hue(b.realm));
+            case ISLES -> isle(b);
+            default -> crust(b, hue(b.realm));
+        };
+    }
+
     // ───── küp modeller (bir kez kurulur) ─────
     private static final Map<Integer, Voxels> MODELS = new HashMap<>();
 
@@ -561,8 +571,8 @@ final class Universe {
     }
 
     /** Kuşak kuşak gaz devi; bir yanında dev fırtına */
-    private static Voxels giant(Body b, int[] hue) {
-        return model(1, turn(b.index), 24, (x, y, z) -> {
+    static Voxels giant(Body b, int[] hue) {
+        return model(1, turn(b.realm), 24, (x, y, z) -> {
             float px = x - 11.5f, py = y - 11.5f, pz = z - 11.5f, l = (float) Math.sqrt(px * px + py * py + pz * pz) + 1e-4f, p4 = (float) Math.sqrt(Math.sqrt(px * px * px * px + py * py * py * py + pz * pz * pz * pz));
             if (.55f * p4 + .45f * l > 9.1f) return 0;
             float ux = px / l, uy = py / l, uz = pz / l, wave = uy + .07f * (Voxels.noise(ux * 2.5f + 3, uy * 6, uz * 2.5f, 771) - .5f) * 2, band = Voxels.noise(wave * 6.5f + 20, 0, 0, 772);
@@ -573,13 +583,13 @@ final class Universe {
         });
     }
 
-    private static Voxels cluster(Body b, int[] hue) {
+    static Voxels cluster(Body b, int[] hue) {
         float[][] dir = new float[14][5];
         for (int i = 0; i < dir.length; i++) {
             float yy = 1 - 2 * (i + .5f) / dir.length, rr = (float) Math.sqrt(1 - yy * yy), a = i * 2.39996f;
             dir[i] = new float[] { (float) Math.cos(a) * rr, yy, (float) Math.sin(a) * rr, 8.0f + 5.6f * Voxels.hash(i, 1, 0, 64), 1.35f + 1.15f * Voxels.hash(i, 2, 0, 64) };
         }
-        return model(2, turn(b.index), 29, (x, y, z) -> {
+        return model(2, turn(b.realm), 29, (x, y, z) -> {
             float px = x - 14, py = y - 14, pz = z - 14, l = (float) Math.sqrt(px * px + py * py + pz * pz);
             for (float[] d : dir) {
                 float t = px * d[0] + py * d[1] + pz * d[2], o = (float) Math.sqrt(Math.max(0, l * l - t * t)), u = t / d[3];
@@ -593,22 +603,22 @@ final class Universe {
     }
 
     private static Voxels shard(Body b, int[] hue) {
-        return model(3, turn(b.index), 9, (x, y, z) -> {
+        return model(3, turn(b.realm), 9, (x, y, z) -> {
             float o = Math.abs(x - 4) + Math.abs(z - 4), h = Math.abs(y - 4) / 4.6f;
             return o > 2.3f * (1 - h) + .1f ? 0 : h > .6f ? 0xFE000000 | Motion.mix(hue[2], 0xFFFFFF, .5f) & 0xFFFFFF : tone(Motion.mix(hue[1], 0xFFFFFF, .15f), x, y, z, 7, .08f);
         });
     }
 
     private static Voxels spark(Body b, int[] hue) {
-        return model(4, turn(b.index), 13, (x, y, z) -> {
+        return model(4, turn(b.realm), 13, (x, y, z) -> {
             float px = x - 6, py = y - 6, pz = z - 6, l = (float) Math.sqrt(px * px + py * py + pz * pz);
             return l > 5.6f ? 0 : 0xFE000000 | Motion.mix(Motion.mix(hue[1], hue[2], .20f), 0xFFFFFF, Motion.clamp(Voxels.noise(x * .6f, y * .6f, z * .6f, 774) * 2.8f - .9f)) & 0xFFFFFF;
         });
     }
 
     /** Lav damarlı kara kabuk; bir yanı kopmuş, içindeki kor çekirdek görünür */
-    private static Voxels crust(Body b, int[] hue) {
-        return model(5, turn(b.index), 24, (x, y, z) -> {
+    static Voxels crust(Body b, int[] hue) {
+        return model(5, turn(b.realm), 24, (x, y, z) -> {
             float px = x - 11.5f, py = y - 11.5f, pz = z - 11.5f, l = (float) Math.sqrt(px * px + py * py + pz * pz) + 1e-4f, p4 = (float) Math.sqrt(Math.sqrt(px * px * px * px + py * py * py * py + pz * pz * pz * pz)), rad = .60f * p4 + .40f * l;
             float ux = px / l, uy = py / l, uz = pz / l, bite = ux * BITE.x + uy * BITE.y + uz * BITE.z + .22f * (Voxels.noise(ux * 4, uy * 4, uz * 4, 775) - .5f);
             float land = Voxels.noise(ux * 3 + 4, uy * 3, uz * 3 + 2, 776), top = bite > .66f ? 5.4f + 7.5f * Math.max(0, .80f - bite) : land > .6f ? 9.3f : 8.5f;
@@ -622,8 +632,8 @@ final class Universe {
     }
 
     /** Ana ada: çimen, ağaçlar, ışıklı kulübe, gölden dökülen şelale ve altta sivrilen kaya */
-    private static Voxels isle(Body b) {
-        return model(6, turn(b.index), 27, (x, y, z) -> {
+    static Voxels isle(Body b) {
+        return model(6, turn(b.realm), 27, (x, y, z) -> {
             float px = x - 13, pz = z - 13, d = (float) Math.sqrt(px * px + pz * pz) + 4.2f * (Voxels.noise(x * .28f, 0, z * .28f, 781) - .5f);
             // göl ve kenardan dökülen su
             float lake = (float) Math.sqrt((x - 18) * (x - 18) + (z - 9) * (z - 9) * 1.4f);
@@ -665,8 +675,8 @@ final class Universe {
         return a <= wide && c <= wide && a + c < wide * 2 + (wide == 1 ? 0 : 0) ? tone(Voxels.hash(x, y, z, 19) > .6f ? light : leaf, x, y, z, 20, .06f) : 0;
     }
 
-    private static Voxels islet(Body b, int variant) {
-        return model(7 + variant, turn(b.index), 13, (x, y, z) -> {
+    static Voxels islet(Body b, int variant) {
+        return model(7 + variant, turn(b.realm), 13, (x, y, z) -> {
             float px = x - 6, pz = z - 6, d = (float) Math.sqrt(px * px + pz * pz) + 2.6f * (Voxels.noise(x * .4f + variant * 9, 0, z * .4f, 785) - .5f);
             if (y == 7 && d < 5.6f) return tone(variant == 1 ? 0xF2F6FC : variant == 2 ? 0xE6CC86 : 0x6CBB48, x, y, z, 21, .07f);
             if (y < 7 && y > 0 && d < 5.4f * (float) Math.pow(y / 6.5f, .8)) return tone(y == 6 ? variant == 2 ? 0xD0AC68 : 0x8A6040 : 0x7A7584, x, y, z, 22, .09f);
@@ -679,7 +689,7 @@ final class Universe {
         });
     }
 
-    private static Voxels cloud(Body b) {
+    static Voxels cloud(Body b) {
         return model(11, 0, 11, (x, y, z) -> {
             float px = (x - 5) / 5.2f, py = (y - 5) / 1.5f, pz = (z - 5) / 3.4f;
             return px * px + py * py + pz * pz < .72f + .75f * (Voxels.noise(x * .5f, y * .5f, z * .5f, 786) - .4f) ? 0xFFF1F6FF : 0;

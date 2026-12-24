@@ -433,13 +433,16 @@ public final class Game121 implements Game {
         var parent = m.screen;
         m.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
             if (yes) {
+                boolean gone = false;
                 try (var access = m.getLevelSource().createAccess(id)) {
                     access.deleteLevel();
+                    gone = true;
                 } catch (Exception e) {
                     WestHud.LOG.warn("Dünya silinemedi: {}", e.toString());
                 }
                 worldCache = null;
                 dev.west.hud.space.SpaceScene.get().go(dev.west.hud.space.SpaceScene.Mode.WORLDS);
+                if (gone) dev.west.hud.space.SpaceScene.get().explode(dev.west.hud.space.SpaceScene.Mode.WORLDS, id);
                 m.setScreen(menu());
             } else m.setScreen(parent);
         }, net.minecraft.network.chat.Component.translatable("selectWorld.deleteQuestion"),
@@ -465,6 +468,45 @@ public final class Game121 implements Game {
             }
             m.setScreen(parent);
         }, data));
+    }
+
+    @Override
+    public void editServer(int index) {
+        Minecraft m = mc();
+        var parent = m.screen;
+        var list = serverList();
+        if (index < 0 || index >= list.size()) return;
+        ServerData data = list.get(index), copy = new ServerData(data.name, data.ip, ServerData.Type.OTHER);
+        copy.copyFrom(data);
+        m.setScreen(new net.minecraft.client.gui.screens.ManageServerScreen(parent, net.minecraft.network.chat.Component.translatable("manageServer.edit.title"), ok -> {
+            if (ok) {
+                data.name = copy.name;
+                data.ip = copy.ip;
+                data.copyFrom(copy);
+                list.save();
+            }
+            m.setScreen(parent);
+        }, copy));
+    }
+
+    @Override
+    public void deleteServer(int index, String name) {
+        Minecraft m = mc();
+        var parent = m.screen;
+        m.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+            if (yes) {
+                var list = serverList();
+                if (index >= 0 && index < list.size() && list.get(index).name.equals(name)) {
+                    list.remove(list.get(index));
+                    list.save();
+                }
+                dev.west.hud.space.SpaceScene.get().go(dev.west.hud.space.SpaceScene.Mode.SERVERS);
+                m.setScreen(menu());
+            } else m.setScreen(parent);
+        }, net.minecraft.network.chat.Component.translatable("selectServer.deleteQuestion"),
+                net.minecraft.network.chat.Component.translatable("selectServer.deleteWarning", name),
+                net.minecraft.network.chat.Component.translatable("selectServer.deleteButton"),
+                net.minecraft.network.chat.CommonComponents.GUI_CANCEL));
     }
 
     @Override

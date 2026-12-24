@@ -23,6 +23,13 @@ public final class Body {
     /** Evrenler arasındaki yeri (kameranın ekseninde) */
     float slotX, slotY, slotZ;
     boolean dying;
+    /** Evrenin türü: sunucuya bağlıdır, öteki sunucular silinse de değişmez (-1: daha seçilmedi) */
+    int realm = -1;
+    /** Patlamak üzere */
+    Boom boom;
+    /** Listede yeri değişince eski yerinden süzülür */
+    final Vector3f shift = new Vector3f();
+    float shiftSpan;
     final Motion.Spring appear = new Motion.Spring(), hover = new Motion.Spring();
     float dim = 1, spin;
     /** Kameranın yolundaki gezegen kenara çekilir: kadrajı kaplamasın */
@@ -64,7 +71,11 @@ public final class Body {
 
     public boolean add() { return kind == Kind.NEW_WORLD || kind == Kind.NEW_SERVER; }
 
-    private int climate() {
+    static int climate(int climate, int what) { return CLIMATES[climate][what]; }
+
+    Voxels rubble() { return planet(climate(), seed, N); }
+
+    int climate() {
         if (look >= 0) return look;
         if (hardcore) return look = 6;
         if (icon == null) return look = Math.floorMod(seed, 6);
@@ -134,7 +145,7 @@ public final class Body {
     }
 
     /** Sunucunun evreninin renkleri */
-    int[] hue() { return kind == Kind.SERVER ? Universe.hue(index) : Multiverse.hue(4); }
+    int[] hue() { return kind == Kind.SERVER ? Universe.hue(realm) : Multiverse.hue(4); }
 
     boolean reachable() { return state < 2; }
 
@@ -150,7 +161,7 @@ public final class Body {
 
     void step(float dt, boolean hovered, float wantDim, float want) {
         appearDelay -= dt;
-        appear.step(dying || appearDelay > 0 ? 0 : want, 1.15f, .62f, dt);
+        appear.step(dying && boom == null || appearDelay > 0 ? 0 : want, 1.15f, .62f, dt);
         hover.step(hovered ? 1 : 0, 2.6f, .55f, dt);
         dim = Motion.follow(dim, wantDim, 3.2f, dt);
         spin += dt * (.16f + .05f * Math.floorMod(seed, 5) / 5f) * (1 + 1.5f * Math.max(0, hover.x));

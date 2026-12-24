@@ -35,6 +35,10 @@ public final class SpaceHome implements WestScreen {
     private Runnable pendingJoin;
     private final String[] signature = { "", "" };
     private double pressX, pressY;
+    /** Çift tık: ilk tıklamanın gövdesi, yeri ve anı */
+    private Body tapped;
+    private double tapX, tapY;
+    private long tapTime;
     private int waited, empty;
 
     public SpaceHome() {
@@ -70,6 +74,7 @@ public final class SpaceHome implements WestScreen {
             return;
         }
         g.nextLayer();
+        sounds();
 
         float time = (System.nanoTime() - opened) / 1e9f;
         anim.frame();
@@ -116,7 +121,7 @@ public final class SpaceHome implements WestScreen {
         if (in <= 0) return;
         int drop = Math.round((1 - in) * -40);
         g.textBold(worlds ? Tr.t("Tek oyunculu") : Tr.t("Çoklu evren"), 14, 12 + drop, Rota.TEXT, true);
-        long count = scene.bodies().stream().filter(b -> b.kind == Body.Kind.WORLD || b.kind == Body.Kind.SERVER).count();
+        long count = scene.bodies().stream().filter(b -> !b.add() && !b.dying()).count();
         String sub = count == 0 ? (worlds ? Tr.t("Henüz dünya yok") : Tr.t("Henüz sunucu yok"))
                 : worlds ? Tr.t("{0} dünya", count) : Tr.t("{0} sunucu", count);
         g.text(sub, 14, 24 + drop, Rota.MUTED, true);
@@ -295,7 +300,7 @@ public final class SpaceHome implements WestScreen {
             return;
         }
         boolean world = b.kind == Body.Kind.WORLD;
-        int w = Rota.clamp(Math.round(width * .34f), 170, 240), h = world ? 126 : 100;
+        int w = Rota.clamp(Math.round(width * .34f), 170, 240), h = 126;
         int x = 14 - Math.round((1 - in) * (w + 30)), y = (height - h) / 2;
         Ui.round(g, x, y, w, h, 14, 0xE4141130);
         Ui.outline(g, x, y, w, h, 14, Rota.LINE_STRONG);
@@ -307,15 +312,17 @@ public final class SpaceHome implements WestScreen {
             start(b);
         }
         by += 30;
-        if (world) {
+        {
             int half = (w - 26) / 2;
             if (Rota.button(ui, anim, "cedit", Tr.t("Düzenle"), Icon.GEAR, Kind.GHOST, x + 10, by, half, 20, true)) {
                 WestHud.game.click();
-                WestHud.game.editWorld(b.key);
+                if (world) WestHud.game.editWorld(b.key);
+                else WestHud.game.editServer(b.index);
             }
             if (Rota.button(ui, anim, "cdel", Tr.t("Sil"), Icon.EXIT, Kind.DANGER, x + 16 + half, by, half, 20, true)) {
                 WestHud.game.click();
-                WestHud.game.deleteWorld(b.key, b.name);
+                if (world) WestHud.game.deleteWorld(b.key, b.name);
+                else WestHud.game.deleteServer(b.index, b.name);
             }
             by += 26;
         }
@@ -436,9 +443,22 @@ public final class SpaceHome implements WestScreen {
                 WestHud.game.click();
                 if (b.kind == Body.Kind.NEW_WORLD) WestHud.game.open(Game.Target.CREATE_WORLD);
                 else if (b.kind == Body.Kind.NEW_SERVER) WestHud.game.addServer();
-                else scene.focus(b);
+                else {
+                    tapped = b;
+                    tapX = x;
+                    tapY = y;
+                    tapTime = System.nanoTime();
+                    scene.focus(b);
+                }
             }
             case FOCUS -> {
+                // çift tık: kart açılmadan doğrudan içeri
+                if (tapped != null && tapped == scene.focused() && System.nanoTime() - tapTime < 450_000_000L && Math.hypot(x - tapX, y - tapY) < 8) {
+                    tapped = null;
+                    WestHud.game.click();
+                    start(scene.focused());
+                    return;
+                }
                 ui.click((int) x, (int) y, button);
                 // odaktaki gezegene bir daha tıklamak da oynatır
                 Body b = scene.pick((float) x, (float) y);
@@ -521,7 +541,33 @@ public final class SpaceHome implements WestScreen {
         return g.mesh(SpaceScene.get().backdrop(g.width(), g.height()).finish());
     }
 
+    /** Sahnenin patlama ve kat delme sesleri */
+    static void sounds() {
+        Game game = WestHud.game;
+        int c = SpaceScene.get().crossed(), b = SpaceScene.get().banged();
+        if (c == 1) game.playSound("block.deepslate.break", .9f, .7f);
+        if (c == 2) game.playSound("block.amethyst_cluster.break", .9f, .8f);
+        if (c == 3) game.playSound("entity.phantom.flap", .7f, .8f);
+        if (c == 4) game.playSound("block.beacon.power_select", .5f, 1.5f);
+        if (b > 0) game.playSound("entity.generic.explode", b == 1 ? .55f : .8f, b == 1 ? .8f : .55f);
+        if (b == 1) game.playSound("block.deepslate.break", 1f, .5f);
+        if (b == 2) game.playSound("entity.firework_rocket.large_blast_far", 1f, .5f);
+        if (b == 3) game.playSound("entity.lightning_bolt.thunder", .8f, .6f);
+    }
+
     // ───── yükleme ekranı ─────
+    /** Geçilen katın adı ve beş katın göstergesi */
+    static void layers(Gfx g, SpaceScene scene) {
+        String name = scene.layerName();
+        if (name == null || scene.layer() < 0) return;
+        String s = Tr.t(name);
+        int n = SpaceScene.layers(), w = n * 14 - 4, x = (g.width() - w) / 2, y = 14;
+        int pw = Math.max(w, g.textBoldWidth(s)) + 20;
+        Ui.round(g, (g.width() - pw) / 2, y - 6, pw, 28, 10, 0xB0141130);
+        for (int i = 0; i < n; i++) Ui.round(g, x + i * 14, y, 10, 3, 1, i == scene.layer() ? 0xFFFF8A4C : i < scene.layer() ? 0xCCFFFFFF : 0x55FFFFFF);
+        g.textBold(s, (g.width() - g.textBoldWidth(s)) / 2, y + 8, Rota.TEXT, true);
+    }
+
     /** Minecraft'ın yükleme ekranının yerine: sahne sürer, altta çubuk dolar. progress < 0: yazıyı ekranın kendisi yazar */
     public static boolean drawLoading(Gfx g, float progress) {
         SpaceScene scene = SpaceScene.get();
@@ -530,6 +576,8 @@ public final class SpaceHome implements WestScreen {
         scene.progress(progress);
         if (!g.mesh(scene.frame(g.width(), g.height()).finish())) return false;
         g.nextLayer();
+        sounds();
+        layers(g, scene);
         if (progress < 0) return true;
         String s = (scene.galaxy() == Mode.SERVERS ? Tr.t("Sunucuya giriliyor") : Tr.t("Dünyaya giriliyor")) + (progress > 0 ? "  " + Math.round(progress * 100) + "%" : "");
         g.textBold(s, (g.width() - g.textBoldWidth(s)) / 2, g.height() - 34, Rota.TEXT, true);

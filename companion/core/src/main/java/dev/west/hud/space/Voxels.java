@@ -60,6 +60,9 @@ final class Voxels {
                 }
     }
 
+    /** Küpün açıkta kalan yüzü var mı */
+    boolean open(int i) { return faces[i] != 0; }
+
     private int id(int x, int y, int z) { return (x * n + y) * n + z; }
 
     static float hash(int x, int y, int z, int seed) {

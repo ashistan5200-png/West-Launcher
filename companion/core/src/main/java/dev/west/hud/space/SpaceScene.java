@@ -24,8 +24,10 @@ public final class SpaceScene {
     private static final float LAUNCH_SECONDS = 2.35f;
     /** Yükleme bitince gezegene dalış */
     public static final float DIVE_SECONDS = 1.0f;
+    /** Gövdenin içindeyken kalan katların delinip çekirdeğe varılması */
+    private float core = 1.45f;
 
-    private static final Vector3f HOME = new Vector3f(0, 0, 0), SUN = new Vector3f(-12.1f, -2.4f, -25), CLUSTER = new Vector3f(-400, 60, 0), TUNNEL = new Vector3f(0, -400, 0);
+    private static final Vector3f HOME = new Vector3f(0, 0, 0), SUN = new Vector3f(-12.1f, -2.4f, -25), CLUSTER = new Vector3f(-400, 60, 0), TUNNEL = new Vector3f(0, -400, 0), DEEP = new Vector3f(0, -900, 0);
     /** Seyir uçuşunda karakter küçülür: kamera gezegene yaklaşırken uzaklık ve büyüklük duygusu */
     private static final float TINY = .42f;
     /** Kümelere bakış yönü (dünyalar, sunucular) ve yörünge düzleminin kameraya doğru eğimi */
@@ -45,7 +47,7 @@ public final class SpaceScene {
     private final float[] want = new float[10];
     private float rigSpeed = 3, hold, launchLength = 2.35f;
     private boolean rigKnown;
-    private float shake, lookX, lookY, mouseX, mouseY;
+    private float jolt, shake, lookX, lookY, mouseX, mouseY;
 
     private final Astronaut man = new Astronaut();
     private final Motion.Smooth size = new Motion.Smooth(1);
@@ -74,6 +76,12 @@ public final class SpaceScene {
     private final Voxels.Light light = new Voxels.Light();
     private final Vector3f tmp = new Vector3f(), axis = new Vector3f(0, 0, 1);
 
+    private final Passage passage = new Passage();
+    private final List<Boom> booms = new ArrayList<>();
+    /** Silindi ama listede bir süre daha görünebilir (disk yeniden okunana dek) */
+    private String doomed = "";
+    private float doomTime, enterTime;
+    private int bang, crossed;
     private final List<Body> worlds = new ArrayList<>(), servers = new ArrayList<>();
     private Body focus, hovered;
     /** En son girilen dünya ya da sunucu */
@@ -93,7 +101,7 @@ public final class SpaceScene {
 
     // ── evrenler arası geçiş: portal açılır, karakter dalar, tünel akar, öbür uçtan çıkılır ──
     private static final float DIVE_IN = 1.80f;
-    /** Karakter hangi uzayda: 0 dünyaların olduğu, 1 evrenler arası, 2 tünel */
+    /** Karakter hangi uzayda: 0 dünyaların olduğu, 1 evrenler arası, 2 tünel, 3 gövdenin içi (yükleme) */
     private int region;
     private Mode warpTo = Mode.SERVERS;
     private Body warpInto;
@@ -122,7 +130,7 @@ public final class SpaceScene {
     public boolean warping() { return mode == Mode.WARP; }
 
     /** Gezegenin adının duracağı yükseklik (gezegenin hemen üstü) */
-    public float labelY(Body b) { return b.sy - b.sr * (b.kind == Body.Kind.SERVER ? Universe.tall(b.index) : 1.30f); }
+    public float labelY(Body b) { return b.sy - b.sr * (b.kind == Body.Kind.SERVER ? Universe.tall(b.realm) : 1.30f); }
 
     public float modeTime() { return modeTime; }
 
@@ -266,6 +274,7 @@ public final class SpaceScene {
         helm = clockwork.built = 0;
         warpInto = null;
         gateOpen = flash = inner = 0;
+        enterTime = jolt = 0;
         for (Body b : servers) b.shell = 1 + (b.burst = 0);
         worlds.removeIf(b -> b.formed < 1 || b.key.startsWith("#fresh"));
     }
@@ -305,13 +314,16 @@ public final class SpaceScene {
     public void setBodies(Mode kind, List<Body> list) {
         List<Body> mine = kind == Mode.SERVERS ? servers : worlds, old = new ArrayList<>(mine);
         mine.clear();
+        if (!doomed.isEmpty() && kind == Mode.WORLDS) list.removeIf(b -> b.key.equals(doomed));
+        List<Body> before = new ArrayList<>();
+        for (Body b : list) before.add(earlier(b, list, old));
+        if (kind == Mode.SERVERS) realms(list, before);
         int fresh = 0;
         for (int i = 0; i < list.size(); i++) {
             Body b = list.get(i);
             b.index = i;
             place(b, i, list.size(), kind);
-            Body was = null;
-            for (Body o : old) if (o.key.equals(b.key)) was = o;
+            Body was = before.get(i);
             if (was != null) {
                 b.appear.x = was.appear.x;
                 b.appear.v = was.appear.v;
@@ -319,18 +331,59 @@ public final class SpaceScene {
                 b.spin = was.spin;
                 b.dim = was.dim;
                 b.pos.set(was.pos);
+                b.shell = was.shell;
                 if (was == focus) focus = b;
                 if (was == hovered) hovered = b;
                 old.remove(was);
             } else b.appearDelay = old.isEmpty() && !started ? 0 : .10f * fresh++;
             mine.add(b);
         }
-        // silinenler küçülerek kaybolur
-        for (Body o : old) if (!o.dying && o.kind == Body.Kind.WORLD && o.appear.x > .3f) {
-            o.dying = true;
-            mine.add(o);
+        // silinenler patlar; adı ya da adresi değişen (yerine yenisi gelen) sessizce yenilenir
+        for (Body o : old) {
+            if (!o.dying && !o.add() && fresh == 0 && o.appear.x > .3f && mode == kind) explode(o);
+            if (o.boom != null && !o.boom.blown) mine.add(o);
         }
+        List<Vector3f> was = new ArrayList<>();
+        for (Body b : mine) was.add(new Vector3f(b.pos).sub(b.shift));
+        for (Body b : mine) b.shift.zero();
         orbits(0);
+        // yeri değişenler eski yerinden süzülerek gider
+        if (animate && started) for (int i = 0; i < mine.size(); i++) {
+            Body b = mine.get(i);
+            if (b.appear.x > .3f && b.boom == null) b.shiftSpan = b.shift.set(was.get(i)).sub(b.pos).length();
+        }
+    }
+
+    private void explode(Body o) {
+        if (!animate) return;
+        o.dying = true;
+        o.boom = new Boom(o, o.pos);
+        booms.add(o.boom);
+    }
+
+    /** Gövdenin önceki hali: aynı anahtar; yoksa, adresi düzenlendiyse, listede aynı yerde duran */
+    private static Body earlier(Body b, List<Body> list, List<Body> old) {
+        for (Body o : old) if (o.key.equals(b.key) && !o.dying) return o;
+        int i = list.indexOf(b);
+        long live = old.stream().filter(o -> !o.dying).count();
+        if (b.kind != Body.Kind.SERVER || live != list.size() || i >= old.size()) return null;
+        Body o = old.get(i);
+        for (Body n : list) if (n.key.equals(o.key)) return null;
+        return o.dying || o.kind != b.kind ? null : o;
+    }
+
+    /** Her sunucuya kendi evreni: türü adresinden gelir, yedi tür bitmeden ikincisi verilmez */
+    private static void realms(List<Body> list, List<Body> before) {
+        java.util.Set<Integer> taken = new java.util.HashSet<>();
+        for (int i = 0; i < list.size(); i++) {
+            Body o = before.get(i);
+            if (o != null && o.realm >= 0 && taken.add(o.realm)) list.get(i).realm = o.realm;
+        }
+        for (Body b : list) if (!b.add() && b.realm < 0) {
+            int first = Math.floorMod(b.key.hashCode() * 31 >>> 7, 7), k = 0;
+            while (!taken.add(first)) first = ++k % 7 == 0 ? first / 7 * 7 + 7 + Math.floorMod(first + 1, 7) : first / 7 * 7 + (first + 1) % 7;
+            b.realm = first;
+        }
     }
 
     private static final float[][] CONSTELLATION = { { 0, -.4f }, { -6.6f, 1.9f }, { 6.5f, 1.5f }, { -5.4f, -3.6f }, { 5.6f, -3.6f }, { .4f, 4.6f }, { -11.0f, -1.4f } };
@@ -373,6 +426,12 @@ public final class SpaceScene {
 
     public void go(Mode next) {
         if (next == mode || mode == Mode.WARP) return;
+        if (region == 3) {
+            // yükleme yarıda kaldı: karakter gövdeden geri çıkar
+            beginReturn(next == Mode.SERVERS || next != Mode.WORLDS && galaxy == Mode.SERVERS ? Mode.SERVERS : Mode.WORLDS, true);
+            returning = false;
+            return;
+        }
         Mode prev = mode;
         // öteki evrenler başka bir uzayda: oraya da oradan da portaldan geçilir
         int there = next == Mode.SERVERS ? 1 : next == Mode.HOME || next == Mode.WORLDS ? 0 : region;
@@ -655,17 +714,107 @@ public final class SpaceScene {
     public void dive() {
         if (dive) return;
         loadGoal = 1;
-        // çok hızlı yüklenen dünyada önce seyre geçmesi beklenir
-        if (animate && mode == Mode.LAUNCH && modeTime < launchLength * .92f) {
+        // çok hızlı yüklenen dünyada önce gövdenin içine girmesi beklenir
+        if (animate && (mode == Mode.LAUNCH && modeTime < launchLength * .92f || layered() && (region != 3 || passage.time < 1.3f))) {
             wantDive = true;
             return;
         }
         wantDive = false;
+        // ne kadar çok kat kaldıysa o kadar uzun: hiçbiri göz açıp kapayana dek geçmesin
+        core = 1.15f + .32f * (Passage.LAYERS - 1 - passage.layer());
         dive = true;
         diveTime = 0;
     }
 
-    public boolean diveDone() { return dive && diveTime >= DIVE_SECONDS; }
+    public boolean diveDone() { return dive && diveTime >= (region == 3 ? core : DIVE_SECONDS); }
+
+    /** Yükleme gövdenin katmanlarında geçer (yeni kurulan dünya dışında: o küp küp oluşur) */
+    private boolean layered() { return animate && launching() && focus != null && focus.formed >= 1; }
+
+    /** Gövdenin içindeyken katın adı, yoksa null */
+    public String layerName() { return region == 3 ? passage.name() : null; }
+
+    public int layer() { return region == 3 ? passage.layer() : -1; }
+
+    public static int layers() { return Passage.LAYERS; }
+
+    /** Bir kat delindiyse sesi (1 taş, 2 cam, 3 bulut, 4 enerji), yoksa 0; okuyunca sıfırlanır */
+    public int crossed() {
+        int c = crossed;
+        crossed = 0;
+        return c;
+    }
+
+    /** Patlama olduysa türü (1 parçalanma, 2 süpernova, 3 hipernova), yoksa 0; okuyunca sıfırlanır */
+    public int banged() {
+        int b = bang;
+        bang = 0;
+        return b;
+    }
+
+    /** Seyirden gövdenin içine */
+    private void descend() {
+        region = 3;
+        passage.enter(focus, focus.kind == Body.Kind.WORLD ? focus.climate() : 0, DEEP);
+        flash = 1;
+        flashColor = Motion.mix(focus.tint(), 0xFFFFFF, .62f);
+        fx.clear();
+        stream.zero();
+        axis.set(0, 0, 1);
+        sway.zero();
+        man.place(DEEP);
+        man.lean = 1;
+        shot(mode);
+        for (int i = 0; i < rig.length; i++) rig[i].snap(want[i]);
+        rig[DIST].snap(want[DIST] + 1.8f);
+        rig[FOV].snap(want[FOV] + 24);
+        rigSpeed = 2.4f;
+    }
+
+    /** Dünya ya da sunucu silindi: gövdesi patlar */
+    public void explode(Mode kind, String key) {
+        if (!animate) return;
+        for (Body b : kind == Mode.SERVERS ? servers : worlds) if (b.key.equals(key) && !b.dying && !b.add()) {
+            b.dying = true;
+            b.boom = new Boom(b, b.pos);
+            booms.add(b.boom);
+            if (kind == Mode.WORLDS) {
+                doomed = key;
+                doomTime = 4;
+            }
+            return;
+        }
+    }
+
+    private void explosions(float h) {
+        doomTime -= h;
+        if (doomTime < 0) doomed = "";
+        for (Boom b : booms) {
+            // kamera galaksiye açılana dek fitil bekler ki patlama kadrajda olsun
+            if (region > 1 || mode == Mode.FOCUS || !b.blown && modeTime < 1.1f) continue;
+            b.t += h;
+            if (b.blown || b.t < b.fuse) continue;
+            b.blown = true;
+            bang = b.style + 1;
+            // sabit dursun: gövdenin yerini artık kimse güncellemez
+            worlds.remove(b.body);
+            servers.remove(b.body);
+            float power = b.style == Boom.SHATTER ? 1 : 1.7f;
+            for (int i = 0; i < (low ? 60 : 150); i++) {
+                tmp.set(fx.spread(), fx.spread(), fx.spread()).normalize().mul((1.5f + 6.5f * fx.random.nextFloat()) * power);
+                fx.bit(b.pos.x, b.pos.y, b.pos.z, tmp.x, tmp.y, tmp.z, .02f + .06f * fx.random.nextFloat(), 1 + 1.8f * fx.random.nextFloat(), 0xFF000000 | Motion.mix(b.body.tint(), 0xFFF0D0, fx.random.nextFloat()) & 0xFFFFFF, true, .9f);
+            }
+        }
+        booms.removeIf(Boom::over);
+    }
+
+    /** Patlama sönene dek komşular boşalan yere kaymaz */
+    private boolean settled() {
+        for (Boom b : booms) if (b.t < b.fuse + (b.style == Boom.SHATTER ? 1.5f : 2.2f)) return false;
+        return true;
+    }
+
+    private Boom explosion() { return booms.isEmpty() || booms.get(0).t > booms.get(0).fuse + 2.2f ? null : booms.get(0); }
 
     public Body pick(float mx, float my) {
         Body best = null;
@@ -712,8 +861,23 @@ public final class SpaceScene {
         modeTime += h;
         away += h;
         entrance += h;
-        if (wantDive) dive();
+        if (wantDive) {
+            if (mode == Mode.LAUNCH && modeTime >= launchLength * .92f) loading();
+            dive();
+        }
         if (dive) diveTime += h;
+        if (mode == Mode.LOADING && region < 2 && layered() && !dive && (enterTime += h) >= .75f) descend();
+        if (mode != Mode.LOADING) enterTime = 0;
+        if (region == 3 && passage.step(h, loadGoal, dive ? Math.max(0, core - diveTime) : -1, fx)) {
+            crossed = passage.voice() + 1;
+            jolt = 1;
+            if (flash < .5f) {
+                flash = .5f;
+                flashColor = Motion.mix(passage.tint(passage.layer()), 0xFFFFFF, .35f);
+            }
+        }
+        jolt = Motion.follow(jolt, 0, 3.2f, h);
+        explosions(h);
         loadShown = Motion.follow(loadShown, loadGoal, 1.6f, h);
         lookX = Motion.follow(lookX, mouseX, 3.2f, h);
         lookY = Motion.follow(lookY, mouseY, 3.2f, h);
@@ -781,6 +945,11 @@ public final class SpaceScene {
                     float t = orbit * .22f, x = b.slotX + .20f * Motion.noise(t + b.index * 3.1f, 11), y = b.slotY + .26f * Motion.noise(t * 1.1f + b.index * 1.7f, 12);
                     b.pos.set(c.x + x * cv + b.slotZ * sv, c.y + y, c.z - x * sv + b.slotZ * cv);
                 }
+                b.pos.add(b.shift);
+                // yer değiştirenler birbirinin içinden değil önünden arkasından geçsin
+                if (b.shiftSpan > .1f) b.pos.z += (Math.floorMod(b.index * 2, 5) - 2) * 1.7f * Motion.bump(1 - Math.min(1, b.shift.length() / b.shiftSpan));
+                if (settled()) b.shift.mul((float) Math.exp(-2.4f * h));
+                for (Boom o : booms) if (o.body != b) o.push(b.pos, b.pos);
                 boolean on = b == focus;
                 float was = b.shell;
                 b.shell = Motion.follow(b.shell, on && region == 1 && launching() && man.past(arriveLong ? .58f : .30f) ? 9 : 1, 2.6f, h);
@@ -797,8 +966,8 @@ public final class SpaceScene {
                     clear = g == 1 ? 1 - Motion.ease(inner * 1.3f) : Motion.ease((tmp.fma(-along, aim2).length() - 1.7f) / 2.2f);
                 }
                 b.aside = Motion.follow(b.aside, clear, 4, h);
-                b.swell = Motion.follow(b.swell, on && launching() ? 1.25f + .65f * loadShown : 1, 1.8f, h);
-                b.step(h, b == hovered, focus != null && !on && l == bodies() ? .35f : matches(b) ? 1 : .25f, matches(b) ? 1 : .5f);
+                b.swell = b.boom != null ? b.boom.swell() : Motion.follow(b.swell, on && launching() ? 1.25f + .65f * loadShown : 1, 1.8f, h);
+                b.step(h, b == hovered, b.boom != null ? 1 : focus != null && !on && l == bodies() ? .35f : matches(b) ? 1 : .25f, matches(b) ? 1 : .5f);
             }
         }
     }
@@ -877,8 +1046,14 @@ public final class SpaceScene {
             }
             default -> {
                 Body b = focus;
+                if (region == 3) {
+                    float end = dive ? Motion.ease((diveTime - core * .45f) / (core * .55f)) : 0;
+                    set(DEEP.x, DEEP.y + .15f, DEEP.z - 1.8f, .40f * Motion.noise(clock * .36f, 44), .30f + .14f * n2, 4.1f - .8f * end - .5f * jolt, 0, .02f, 62 + 16 * end + 9 * jolt + (dive ? 8 : 0));
+                    want[ROLL] = .24f * Motion.noise(passage.travel * .012f, 5) + .10f * n3;
+                    return;
+                }
                 anchor(m, aim);
-                float close = Motion.ease(diveTime / DIVE_SECONDS), d = dive ? close : 0;
+                float close = Motion.ease(diveTime / DIVE_SECONDS), d = dive ? close : .55f * Motion.in(enterTime / .75f);
                 float yaw = (float) Math.atan2(axis.x, axis.z), pitch = (float) Math.asin(axis.y);
                 // karakterin arkasında, biraz yukarıda ve yanda
                 float ahead = Motion.lerp(.42f, 1, d);
@@ -923,6 +1098,10 @@ public final class SpaceScene {
                 else ideal.screenPoint(.72f, -.40f, 6.6f, out);
             }
             default -> {
+                if (region == 3) {
+                    out.set(DEEP).add(sway);
+                    return;
+                }
                 float d = Motion.lerp(4.7f, 3.5f, Motion.ease(loadShown));
                 Vector3f side = tmp.set(axis).cross(0, 1, 0).normalize();
                 out.set(focus.pos).fma(d, axis).fma(-.10f, side).add(0, -.10f, 0).add(sway);
@@ -995,7 +1174,7 @@ public final class SpaceScene {
 
     // ───── karakter ─────
     private void astronaut(float h) {
-        boolean tunnel = region == 2, cruise = launching() || tunnel;
+        boolean tunnel = region >= 2, cruise = launching() || tunnel;
         anchor(mode, spot);
         size.step(tunnel ? .74f : cruise ? TINY * (dive ? 1 - .75f * Motion.ease(diveTime / DIVE_SECONDS) : 1) : 1, cruise ? 5.2f : entrance < 4 ? 3.4f : 4, h);
         man.scale = size.y;
@@ -1021,7 +1200,7 @@ public final class SpaceScene {
                 if (crack > .01f) man.gaze.lerp(tmp.set(cam.eye).fma(5, cam.f).fma(-6, cam.r).fma(1.2f, cam.u), crack);
             }
             case WORLDS, SERVERS, FOCUS -> {
-                Vector3f at = hovered != null ? hovered.pos : focus != null ? focus.pos : mode == Mode.SERVERS ? CLUSTER : SUN;
+                Vector3f at = explosion() != null ? explosion().pos : hovered != null ? hovered.pos : focus != null ? focus.pos : mode == Mode.SERVERS ? CLUSTER : SUN;
                 aim.lerp(at, 1 - (float) Math.exp(-5 * h));
                 tmp.set(aim).sub(man.pos).normalize();
                 // yüzü biraz kameraya açık dursun: tam sırt yerine üç çeyrek
@@ -1039,7 +1218,8 @@ public final class SpaceScene {
             }
             default -> {
                 man.face.set(axis).negate();
-                man.gaze.set(focus.pos);
+                if (region == 3) man.gaze.set(DEEP).add(0, 0, -20);
+                else man.gaze.set(focus.pos);
             }
         }
         // seyir: yanlara salınır, salındığı yana yatar
@@ -1070,9 +1250,9 @@ public final class SpaceScene {
     }
 
     private void effects(float h) {
-        boolean cruise = launching() || region == 2;
+        boolean cruise = launching() || region >= 2;
         // seyirde yıldız tozu karakterin üstüne üstüne akar
-        float speed = !cruise || man.sinceKick() < 0 ? 0 : dive ? 15 : region == 2 ? 13 : 6.5f;
+        float speed = !cruise || region != 3 && man.sinceKick() < 0 ? 0 : region == 3 ? passage.speed * .8f : dive ? 15 : region == 2 ? 13 : 6.5f;
         float k = 1 - (float) Math.exp(-2.6f * h);
         boolean soar = man.act() == Astronaut.Act.SOAR && man.actTime() > Moves.SOAR_FROM && man.actTime() < Moves.SOAR_TO;
         if (soar) {
@@ -1082,7 +1262,7 @@ public final class SpaceScene {
         } else tmp.set(axis).mul(speed);
         stream.lerp(tmp, k);
         float rel = man.vel.length() / man.scale;
-        float want = !animate ? 0 : soar ? .8f : cruise && man.sinceKick() > 0 ? 1 : man.flying() && man.sinceKick() > 0 ? Motion.ease((rel - 2.4f) / 5) : 0;
+        float want = !animate ? 0 : soar ? .8f : region == 3 || cruise && man.sinceKick() > 0 ? 1 : man.flying() && man.sinceKick() > 0 ? Motion.ease((rel - 2.4f) / 5) : 0;
         power = Motion.follow(power, want, want > power ? 9 : 5, h);
         man.update(slim);
         Vector3f f = man.figure.feet;
@@ -1108,8 +1288,10 @@ public final class SpaceScene {
         }
         tricks(h);
         fx.step(h, stream);
-        rush = Motion.follow(rush, dive ? 1 : region == 2 ? .8f : mode == Mode.WARP ? Motion.ease((warp - .9f) / .6f) : mode == Mode.LAUNCH && man.sinceKick() > 0 ? .55f * Motion.bump(Motion.span(man.sinceKick(), 0, 1.5f)) : 0, 6, h);
-        shake = Motion.follow(shake, dive ? 1.1f : mode == Mode.WARP ? region == 2 ? .55f : .7f * Motion.ease((warp - .8f) / .6f) : mode == Mode.LAUNCH ? .5f * Motion.bump(Motion.span(man.sinceKick(), 0, .9f)) : 0, 9, h);
+        rush = Motion.follow(rush, region == 3 ? dive ? 1 : .25f + .5f * jolt : enterTime > 0 ? .8f : dive ? 1 : region == 2 ? .8f : mode == Mode.WARP ? Motion.ease((warp - .9f) / .6f) : mode == Mode.LAUNCH && man.sinceKick() > 0 ? .55f * Motion.bump(Motion.span(man.sinceKick(), 0, 1.5f)) : 0, 6, h);
+        float blast = 0;
+        for (Boom b : booms) blast = Math.max(blast, b.shake());
+        shake = Math.max(blast, Motion.follow(shake, region == 3 ? .18f + 1.5f * jolt + (dive ? .7f : 0) : dive ? 1.1f : mode == Mode.WARP ? region == 2 ? .55f : .7f * Motion.ease((warp - .8f) / .6f) : mode == Mode.LAUNCH ? .5f * Motion.bump(Motion.span(man.sinceKick(), 0, .9f)) : 0, 9, h));
     }
 
     /** Karakterin elinden eline attığı ışıklı küp */
@@ -1194,7 +1376,8 @@ public final class SpaceScene {
             here.lens[1] = p[1];
             here.lens[2] = Math.min(height * 1.5f, mouth * cam.scaleAt(p[2]));
         }
-        if (region == 2) {
+        if (region == 3) passage.draw(mesh, clock, low, dive ? Motion.ease(diveTime / core) : 0);
+        else if (region == 2) {
             currents.tint[0] = currents.tint[1] = currents.tint[2] = 1;
             currents.draw(mesh, cam, clock, low, .8f, rush, cx, cy);
             float left = warp - DIVE_IN - tunnelLength;
@@ -1223,7 +1406,7 @@ public final class SpaceScene {
                 clockwork.draw(mesh, light, clock, low);
             }
         }
-        if (region != 2) for (Body b : region == 0 ? worlds : servers) {
+        if (region < 2) for (Body b : region == 0 ? worlds : servers) {
             if (region == 0) lightFrom(SUN, b.pos, .85f);
             else lightFrom(lamp(b.pos), b.pos, .85f);
             float reach = region == 1 ? 1.2f : 0;
@@ -1231,6 +1414,11 @@ public final class SpaceScene {
             // ana sayfada yazıların altına giren gezegen küçülüp çekilir
             if (region == 0 && b.sx > 0) b.near *= Motion.lerp(1, Motion.ease((b.sx / width - .43f) / .07f), Motion.clamp(1 - sunk.y));
             b.draw(mesh, cam, light, clock, low);
+        }
+        if (region < 2) for (Boom b : booms) if ((b.body.kind == Body.Kind.SERVER) == (region == 1)) {
+            if (region == 0) lightFrom(SUN, b.pos, .85f);
+            else lightFrom(lamp(b.pos), b.pos, .85f);
+            b.draw(mesh, light, clock, low);
         }
         if (mode == Mode.HOME && crack > .01f) multi.gate(mesh, gate, gateNormal, .65f, crack, clock, Multiverse.HUES[0], Multiverse.HUES[5]);
         if (mode == Mode.WARP && region != 2) multi.gate(mesh, gate, gateNormal, teased ? 1.55f * gateOpen : 1.55f, teased ? 1 : gateOpen, clock, leaving, Multiverse.HUES[(warpTo == Mode.HOME ? 6 : 5)]);
@@ -1246,6 +1434,11 @@ public final class SpaceScene {
             light.rim.set(0, .25f, -1).normalize();
             light.rimPower = 1.5f;
             light.rimColor = multi.glow;
+        }
+        if (region == 3) {
+            light.rim.set(0, .25f, -1).normalize();
+            light.rimPower = 1.4f;
+            light.rimColor = passage.glow;
         }
         if (clockwork.built > 0 && region == 0) {
             // makinenin sıcak ışığı karakterin arkasında parlar ki dişlilerin önünde seçilsin
@@ -1270,20 +1463,20 @@ public final class SpaceScene {
         float fig = cam.depthOf(man.pos);
         boolean away = man.turn.q.transform(tmp.set(0, 1, 0)).dot(cam.f) > 0;
         mesh.object(fig + (away ? -.6f : .6f) * man.scale);
-        fx.drawTrail(mesh, man.scale * (region == 2 ? .55f : 1), region == 2 ? .16f : launching() ? .42f : .95f, 0xFFFFE9C4, 0xFFFF6E3A);
+        fx.drawTrail(mesh, man.scale * (region == 2 ? .55f : 1), region == 2 ? .16f : region == 3 ? .15f : launching() ? .42f : .95f, 0xFFFFE9C4, 0xFFFF6E3A);
         if (power > .02f && cam.project(man.figure.feet.x, man.figure.feet.y, man.figure.feet.z, p)) {
             float r = cam.scaleAt(p[2]) * man.scale * .62f;
             mesh.glow(p[0], p[1], r, r, Motion.argb(.55f * power, 0xFFC78A));
         }
         mesh.object(fig);
-        float heat = dive ? Motion.ease(diveTime / (DIVE_SECONDS * .7f)) : entrance < 2 && mode == Mode.HOME ? 1 - Motion.ease(entrance / 1.5f) : 0;
+        float heat = region == 3 ? Math.max(.35f * jolt, dive ? Motion.ease((diveTime - .5f) / .8f) : 0) : dive ? Motion.ease(diveTime / (DIVE_SECONDS * .7f)) : entrance < 2 && mode == Mode.HOME ? 1 - Motion.ease(entrance / 1.5f) : 0;
         // portalın ışığı karakteri sarar
         if (mode == Mode.WARP) heat = Math.max(heat, region == 2 ? .10f : .75f * Motion.ease((warp - 1.05f) / .4f));
         if (!gone) man.figure.draw(mesh, light, 1, heat * .92f, 0xFFF0D2);
         drawCube(mesh, p);
         if (helm > .02f) clockwork.wheel(mesh, light, man.figure.rightHand, man.figure.leftHand, man.turn.q.transform(tmp.set(0, 0, 1)), man.scale, helm);
         fx.drawBits(mesh, light, 1);
-        fx.drawDust(mesh, light, stream, 1, low, clock);
+        if (region != 3) fx.drawDust(mesh, light, stream, 1, low, clock);
         veil(mesh, fig, p);
         return mesh;
     }
@@ -1372,7 +1565,12 @@ public final class SpaceScene {
 
     /** En üstteki ışık: açılış karanlığı, dönüşteki beyaz, dalıştaki parlama */
     private void veil(Mesh mesh, float fig, float[] p) {
-        if (dive) {
+        if (region == 3) {
+            // çekirdek yaklaşır, beyaza boğulur
+            if (dive) mesh.cover(Motion.argb(Motion.ease((diveTime / core - .70f) / .28f), 0xFFFFFF));
+        } else if (enterTime > 0) mesh.cover(Motion.argb(Motion.ease((enterTime - .50f) / .25f), Motion.mix(focus.tint(), 0xFFFFFF, .62f)));
+        if (region < 2) for (Boom b : booms) if ((b.body.kind == Body.Kind.SERVER) == (region == 1)) b.veil(mesh);
+        if (dive && region != 3) {
             float k = diveTime / DIVE_SECONDS;
             if (cam.project(focus.pos.x, focus.pos.y, focus.pos.z, p)) {
                 mesh.object(Math.max(.05f, fig - 1));

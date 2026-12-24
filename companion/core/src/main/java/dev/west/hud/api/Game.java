@@ -104,6 +104,11 @@ public interface Game {
 
     default void addServer() {}
 
+    default void editServer(int index) {}
+
+    /** Onay sorar, onaylanırsa sunucuyu listeden siler */
+    default void deleteServer(int index, String name) {}
+
     default void directConnect() {}
 
     /** Oyuncunun skini ince kollu mu */

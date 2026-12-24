@@ -6,7 +6,7 @@ import org.joml.Vector3f;
 
 /** Karakterin ışık izi, savrulan küçük küpler ve kameranın çevresindeki uzay tozu (derinlik ve hız duygusu). */
 final class Fx {
-    static final int TRAIL = 110, BITS = 260, DUST = 240;
+    static final int TRAIL = 110, BITS = 420, DUST = 240;
     private static final float BOX = 11;
 
     private final float[][] trail = new float[TRAIL][5]; // x y z güç yaş
