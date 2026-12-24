@@ -14,8 +14,8 @@ public final class Landing extends Cutscene {
     private final Vector3f from = new Vector3f(), velocity = new Vector3f(), old = new Vector3f();
     private boolean landed;
 
-    public Landing(double x, double y, double z, float yaw, float pitch, float eye, float bright, boolean slim, Ray ray) {
-        super(END, x, y, z, yaw, pitch, eye, bright, slim, ray);
+    public Landing(double x, double y, double z, float yaw, float pitch, float eye, float bright, boolean slim, int view, Ray ray) {
+        super(END, x, y, z, yaw, pitch, eye, bright, slim, view, ray);
         float open = ceiling(46);
         inside = open < 9;
         sky = inside ? Math.max(1.4f, open - .8f) : open;
@@ -31,9 +31,9 @@ public final class Landing extends Cutscene {
         float down = Motion.ease(t / 2.35f), turn = Motion.ease(t / 2.7f), round = Motion.ease((t - 3.0f) / 2.0f), in = Motion.ease((t - 3.85f) / 1.5f);
         float high = Math.min(inside ? 2.6f : 11, sky * .6f), far = inside ? 4.6f : 11.5f;
         float a = Motion.lerp(Motion.lerp(angle + (inside ? 58 : 96), angle, turn) - 5 * Motion.span(t, 2, 2), 180, round);
-        float r = Motion.lerp(Motion.lerp(far, 2.95f, down), 2.6f, round) * (1 - in);
-        float h = Motion.lerp(Motion.lerp(Motion.lerp(high, low, down), eye + .45f, round), eye, in);
-        polar(eyeAt, a, r, h);
+        float r = Motion.lerp(Motion.lerp(far, 2.95f, down), 2.6f, round);
+        float h = Motion.lerp(Motion.lerp(high, low, down), eye + .45f, round);
+        polar(eyeAt, a, r, h).lerp(own, in);
         // önce gökyüzündeki ışığa, sonra karaktere, en sonda onun baktığı yere
         // (bakış ışığın kısa bir ortalamasını izler: çarpma anında kamera birden durmaz)
         Vector3f c = new Vector3f();
@@ -44,7 +44,7 @@ public final class Landing extends Cutscene {
         }
         look.mul(inside ? 0 : (.42f + .32f * Motion.ease((t - .65f) / .95f)) / 9).add(0, Motion.lerp(.72f, 1.05f, Motion.ease((t - 2.2f) / .9f)), 0);
         float gaze = Motion.ease((t - 3.45f) / 1.6f);
-        look.lerp(new Vector3f(ahead).mul(7).add(0, eye, 0), gaze);
+        look.lerp(sight, gaze);
     }
 
     private void comet(float t, Vector3f out) {

@@ -383,6 +383,9 @@ public final class Game121 implements Game {
     @Override
     public boolean supportsSpaceMenu() { return true; }
 
+    @Override
+    public int perspective() { return mc().options.getCameraType().ordinal(); }
+
     private static final java.util.Map<String, int[]> ICON_COLORS = new java.util.HashMap<>();
 
     @Override

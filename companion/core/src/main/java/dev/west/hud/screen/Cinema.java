@@ -45,14 +45,17 @@ public final class Cinema implements WestScreen {
         blind = 0;
         if (scene == null) {
             Cutscene.Ray ray = game::clip;
-            scene = leaving ? new Liftoff(game.x(), game.y(), game.z(), game.yaw(), game.pitch(), game.eyeHeight(), game.brightness(), game.slimSkin(), ray)
-                    : new Landing(game.x(), game.y(), game.z(), game.yaw(), game.pitch(), game.eyeHeight(), game.brightness(), game.slimSkin(), ray);
+            scene = leaving ? new Liftoff(game.x(), game.y(), game.z(), game.yaw(), game.pitch(), game.eyeHeight(), game.brightness(), game.slimSkin(), game.perspective(), ray)
+                    : new Landing(game.x(), game.y(), game.z(), game.yaw(), game.pitch(), game.eyeHeight(), game.brightness(), game.slimSkin(), game.perspective(), ray);
         }
         // uzaydan dalış sürerken film ilk karesinde bekler: o sırada arazi yüklenir
         float dt = clock.tick();
         scene.advance(diving ? 0 : dt);
         return scene;
     }
+
+    /** Karakteri sahne çiziyor: oyunun kendi karakteri aynı yerde ikinci kez görünmesin */
+    public boolean staged() { return film && !done && !fading; }
 
     @Override
     public void render(Gfx g, int mx, int my, float delta) {

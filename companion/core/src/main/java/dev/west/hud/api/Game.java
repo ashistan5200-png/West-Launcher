@@ -91,6 +91,9 @@ public interface Game {
     /** Sürüm adaptörü uzay menüsünü çizebiliyor mu */
     default boolean supportsSpaceMenu() { return false; }
 
+    /** F5 bakış açısı: 0 gözden, 1 arkadan, 2 önden */
+    default int perspective() { return 0; }
+
     /** Dünya simgesinin 16×16 küçültülmüş renkleri (RGB); yoksa null */
     default int[] iconColors(String iconPath) { return null; }
 

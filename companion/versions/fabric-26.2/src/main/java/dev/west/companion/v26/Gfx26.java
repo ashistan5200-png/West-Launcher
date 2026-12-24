@@ -102,7 +102,8 @@ public final class Gfx26 implements Gfx {
         if (tex == null) {
             try (var in = java.nio.file.Files.newInputStream(java.nio.file.Path.of(iconPath))) {
                 var img = com.mojang.blaze3d.platform.NativeImage.read(in);
-                tex = net.minecraft.client.gui.screens.FaviconTexture.forWorld(Minecraft.getInstance().getTextureManager(), id);
+                // kendi adımızla: Minecraft dünya listesini kapatırken aynı adlı resmi siler
+                tex = net.minecraft.client.gui.screens.FaviconTexture.forWorld(Minecraft.getInstance().getTextureManager(), "west-home/" + id);
                 tex.upload(img);
                 ICONS.put(id, tex);
             } catch (Exception e) {

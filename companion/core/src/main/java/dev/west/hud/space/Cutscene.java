@@ -18,6 +18,8 @@ public abstract class Cutscene {
     final double px, py, pz;
     final float yaw0, pitch0, eye, bright;
     final boolean slim;
+    /** Oyuncunun kendi kamerası göze göre nerede (F5) ve ne yana bakıyor: sahne oradan başlar, orada biter */
+    final Vector3f own = new Vector3f(), sight = new Vector3f();
     private final Ray ray;
     final float end;
 
@@ -40,7 +42,7 @@ public abstract class Cutscene {
     float heat, shake, power;
     private float bits;
 
-    Cutscene(float end, double px, double py, double pz, float yaw, float pitch, float eye, float bright, boolean slim, Ray ray) {
+    Cutscene(float end, double px, double py, double pz, float yaw, float pitch, float eye, float bright, boolean slim, int view, Ray ray) {
         this.end = end;
         this.px = px;
         this.py = py;
@@ -53,6 +55,8 @@ public abstract class Cutscene {
         this.ray = ray;
         double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
         ahead.set((float) (-Math.sin(a) * Math.cos(b)), (float) -Math.sin(b), (float) (Math.cos(a) * Math.cos(b)));
+        own.set(ahead).mul(view == 0 ? 0 : view == 1 ? -4 : 4).add(0, eye, 0);
+        sight.set(ahead).mul(view == 2 ? -7 : 7).add(0, eye, 0);
         fx.gravity = 11;
         fx.floor = 0;
     }

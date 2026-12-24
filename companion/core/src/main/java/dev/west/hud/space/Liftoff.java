@@ -8,8 +8,8 @@ public final class Liftoff extends Cutscene {
     private final Vector3f velocity = new Vector3f();
     private boolean gone;
 
-    public Liftoff(double x, double y, double z, float yaw, float pitch, float eye, float bright, boolean slim, Ray ray) {
-        super(END, x, y, z, yaw, pitch, eye, bright, slim, ray);
+    public Liftoff(double x, double y, double z, float yaw, float pitch, float eye, float bright, boolean slim, int view, Ray ray) {
+        super(END, x, y, z, yaw, pitch, eye, bright, slim, view, ray);
         heart = .8f;
         survey();
         place(0, 0);
@@ -23,9 +23,9 @@ public final class Liftoff extends Cutscene {
     @Override
     void path(float t) {
         float back = Motion.ease((t + .06f) / 1.15f), round = Motion.ease((t - .08f) / 1.45f), sink = Motion.ease((t - .3f) / 1.15f);
-        polar(eyeAt, Motion.lerp(180, angle, round), 3.5f * back, Motion.lerp(eye + .35f * back, low, sink) + .10f * height(t - .1f));
+        polar(eyeAt, Motion.lerp(180, angle, round), 3.5f, Motion.lerp(eye + .35f, low, sink) + .10f * height(t - .1f)).lerp(own, 1 - back);
         // karakter fırlayınca bakış biraz gecikerek peşinden kalkar
-        look.set(ahead).mul(7).add(0, eye, 0).lerp(new Vector3f(0, .95f, 0), Motion.ease(t / 1.05f));
+        look.set(sight).lerp(new Vector3f(0, .95f, 0), Motion.ease(t / 1.05f));
         look.y += .92f * height(t - .07f);
     }
 

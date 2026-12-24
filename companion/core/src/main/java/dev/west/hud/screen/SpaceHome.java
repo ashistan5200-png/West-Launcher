@@ -39,6 +39,7 @@ public final class SpaceHome implements WestScreen {
 
     public SpaceHome() {
         if (scene.launching()) scene.reset();
+        scene.arrived();
         scene.filter("");
         rebuild(Mode.WORLDS);
         rebuild(Mode.SERVERS);
@@ -54,6 +55,7 @@ public final class SpaceHome implements WestScreen {
         Game game = WestHud.game;
         width = g.width();
         height = g.height();
+        scene.arrived();
         scene.slim = game.slimSkin();
         scene.low = WestHud.config.data.performanceMode;
         scene.animate = WestHud.config.data.animations;
@@ -168,7 +170,7 @@ public final class SpaceHome implements WestScreen {
     private void serverNames(Gfx g, Body hovered) {
         List<Body> order = new ArrayList<>(scene.bodies());
         List<int[]> placed = new ArrayList<>();
-        order.sort((a, b) -> a == hovered ? 1 : b == hovered ? -1 : Float.compare(scene.screenRadius(a), scene.screenRadius(b)));
+        order.sort((a, b) -> a == hovered ? 1 : b == hovered ? -1 : a.add() != b.add() ? a.add() ? 1 : -1 : Float.compare(scene.screenRadius(a), scene.screenRadius(b)));
         for (Body b : order) {
             float in = Math.min(1, (scene.appear(b) - .55f) / .4f);
             if (in <= 0 || b.dying()) continue;
@@ -179,15 +181,18 @@ public final class SpaceHome implements WestScreen {
             int dot = add ? 0 : 8, w = Math.max((on ? g.textBoldWidth(name) : g.textWidth(name)) + dot, info.isEmpty() ? 0 : Rota.smallWidth(g, info)) + 14, h = info.isEmpty() ? 15 : 27;
             int x = Rota.clamp(Math.round(scene.screenX(b)) - w / 2, 4, width - w - 4), top = Math.round((add ? scene.screenY(b) - r * 1.1f : scene.labelY(b)) - h - 1 + (1 - in) * 6);
             int y = Math.max(38, top);
-            // iki etiket üst üste binmesin: üstte yer yoksa evrenin altına, orası da doluysa kenara çekil
-            if (!on && (top < 38 || crossing(placed, x, y, w, h) || hides(b, x, y, w, h))) {
-                int under = Math.round(scene.screenY(b) + r * 1.45f), side = Math.round(scene.screenX(b));
-                int[][] spots = { { x, under }, { side + Math.round(r * 1.3f), y + 8 }, { side - Math.round(r * 1.3f) - w, y + 8 }, { x, y - h - 3 } };
-                for (int[] s : spots) if (s[0] >= 4 && s[0] + w <= width - 4 && s[1] >= 38 && s[1] + h < height - 32 && !crossing(placed, s[0], s[1], w, h) && !hides(b, s[0], s[1], w, h)) {
-                    x = s[0];
-                    y = s[1];
-                    break;
-                }
+            // iki etiket üst üste binmesin: üstte yer yoksa evrenin altına, orası da doluysa kenara çekil.
+            // Bulduğu yerde kalır; yukarı ancak orası bolca boşalınca döner, yoksa etiket zıplayıp durur
+            if (!on) {
+                int under = Math.round(scene.screenY(b) + r * 1.45f), side = Math.round(scene.screenX(b)), was = spots.getOrDefault(b, 0);
+                int[][] all = { { x, y }, { x, under }, { side + Math.round(r * 1.3f), y + 8 }, { side - Math.round(r * 1.3f) - w, y + 8 }, { x, y - h - 3 } };
+                int pick = top >= (was == 0 ? 36 : 42) && open(placed, b, x, y, w, h, was == 0 ? 0 : 5) ? 0 : -1;
+                if (pick < 0 && was > 0 && fits(placed, b, all[was], w, h)) pick = was;
+                for (int k = 1; pick < 0 && k < all.length; k++) if (fits(placed, b, all[k], w, h)) pick = k;
+                if (pick < 0) pick = 0;
+                spots.put(b, pick);
+                x = all[pick][0];
+                y = all[pick][1];
             }
             for (int k = 0; on && k < 14 && crossing(placed, x, y, w, h); k++) y++;
             placed.add(new int[] { x, y, w, h });
@@ -201,6 +206,12 @@ public final class SpaceHome implements WestScreen {
             if (!info.isEmpty()) Rota.small(g, info, x + 7, y + 16, Rota.MUTED);
         }
     }
+
+    private final java.util.Map<Body, Integer> spots = new java.util.WeakHashMap<>();
+
+    private boolean fits(List<int[]> placed, Body b, int[] s, int w, int h) { return s[0] >= 4 && s[0] + w <= width - 4 && s[1] >= 38 && s[1] + h < height - 32 && open(placed, b, s[0], s[1], w, h, 0); }
+
+    private boolean open(List<int[]> placed, Body b, int x, int y, int w, int h, int gap) { return !crossing(placed, x - gap, y - gap, w + gap * 2, h + gap * 2) && !hides(b, x, y, w, h); }
 
     /** Etiket başka bir evrenin gezegenini örter mi? */
     private boolean hides(Body self, int x, int y, int w, int h) {
@@ -531,11 +542,23 @@ public final class SpaceHome implements WestScreen {
     /** Minecraft'ın kısa ileti ekranı ("hazırlanıyor", "kaydediliyor"): siyah kutu yerine sahnenin altında yazı */
     public static boolean drawMessage(Gfx g, String text) {
         SpaceScene scene = SpaceScene.get();
-        if (scene.launching() || scene.returning()) return true;
+        if (scene.launching() || scene.returning() && scene.modeTime() < 4) return true;
         if (!WestHud.spaceMenu() || WestHud.game.inWorld()) return false;
         g.nextLayer();
         g.textBold(text, (g.width() - g.textBoldWidth(text)) / 2, g.height() - 34, Rota.TEXT, true);
         return true;
+    }
+
+    /**
+     * Dünyadan ya da sunucudan ayrılınıyor: uzay menüsü ana sayfada değil, dünyaların ya da evrenlerin başında açılsın
+     * @param film çıkış sahnesi oynadı; karakter gezegenden havalanarak döner
+     */
+    public static void leave(boolean singleplayer, boolean film) {
+        SpaceScene scene = SpaceScene.get();
+        if (!WestHud.spaceMenu() || scene.returning()) return;
+        scene.slim = WestHud.game.slimSkin();
+        scene.animate = WestHud.config.data.animations;
+        scene.beginReturn(singleplayer ? Mode.WORLDS : Mode.SERVERS, film);
     }
 
     /** Dünyadan çıkılırken (kaydediliyor ekranının yerine) */

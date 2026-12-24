@@ -5,7 +5,7 @@ import java.util.Map;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
-/** Gök cismi: dünya (küplerden gezegen), sunucu (kendi gökadasının ortasında) ya da "yeni ekle" artısı. */
+/** Gök cismi: dünya (küplerden gezegen), sunucu (başlı başına bir evren) ya da "yeni ekle" artısı. */
 public final class Body {
     public enum Kind { WORLD, SERVER, NEW_WORLD, NEW_SERVER }
 
@@ -62,7 +62,7 @@ public final class Body {
 
     public boolean dying() { return dying; }
 
-    boolean add() { return kind == Kind.NEW_WORLD || kind == Kind.NEW_SERVER; }
+    public boolean add() { return kind == Kind.NEW_WORLD || kind == Kind.NEW_SERVER; }
 
     private int climate() {
         if (look >= 0) return look;
@@ -120,7 +120,7 @@ public final class Body {
     }
 
     /** Ekranda büyüyünce küpleri incelir */
-    private Voxels model(int climate) {
+    Voxels model(int climate) {
         if (sr > 17 && formed >= 1) return fine != null ? fine : (fine = planet(climate, seed, FINE));
         return model != null ? model : (model = planet(climate, seed, N));
     }
@@ -134,7 +134,7 @@ public final class Body {
     }
 
     /** Sunucunun evreninin renkleri */
-    int[] hue() { return Multiverse.hue(kind == Kind.SERVER ? index * 3 : 4); }
+    int[] hue() { return kind == Kind.SERVER ? Universe.hue(index) : Multiverse.hue(4); }
 
     boolean reachable() { return state < 2; }
 
@@ -182,19 +182,10 @@ public final class Body {
                 if (formed < 1) mesh.glow(sx, sy, sr * 2.4f, sr * 2.4f, Motion.argb(.42f * (1 - formed) * dim, 0xFF9A52));
             }
             case SERVER -> {
-                // bir evren: gezegeni saran sarmal gökada; ulaşılamayan sönük durur
-                int[] h = hue();
-                int id = seed & 1023;
+                // başlı başına bir evren; ulaşılamayan sönük durur
                 float live = reachable() ? 1 : Motion.lerp(.42f, 1, burst), on = dim * live * (1 - burst), lit = (.34f + .70f * dim + .12f * hv) * live, grow = 1 + (shell - 1) * .55f;
-                Galaxy.disc(mesh, pos, s, grow, h, id, clock, on, hv, false, low);
-                if (burst > 0) mesh.glow(sx, sy, sr * 2.6f, sr * 2.6f, Motion.argb(.45f * burst * dim, h[1]));
-                Galaxy.moons(mesh, pos, s, h, id, clock, light, lit, false);
-                mesh.object(depth);
-                float lx = light.key.dot(cam.r), ly = -light.key.dot(cam.u);
-                mesh.limb(sx, sy, sr * .86f, lx, ly, Motion.argb(.95f * dim * live, Motion.mix(h[1], 0xFFFFFF, .35f)));
-                model(Math.floorMod(seed, 6)).draw(mesh, pos, s * 1.18f, rot, light, lit, 1, 1.05f, Motion.span(sr, 9, 14));
-                Galaxy.moons(mesh, pos, s, h, id, clock, light, lit, true);
-                Galaxy.disc(mesh, pos, s, grow, h, id, clock, on, hv, true, low);
+                if (burst > 0) mesh.glow(sx, sy, sr * 2.6f, sr * 2.6f, Motion.argb(.45f * burst * dim, hue()[1]));
+                Universe.draw(mesh, this, pos, s, grow, clock, on, lit, hv, light, low);
             }
             default -> {
                 mesh.glow(sx, sy, sr * 2.3f, sr * 2.3f, Motion.argb((.34f + .3f * hv) * dim, tint));
