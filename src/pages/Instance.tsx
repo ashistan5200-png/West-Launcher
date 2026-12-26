@@ -369,7 +369,7 @@ function CompanionCard({ instanceId }: { instanceId: string }) {
     <section className="card ix-sec">
       <h3>{tx("West Companion")} <span className="muted tiny">{tx("oyun içi")}</span></h3>
       {!info.compatible ? (
-        <p className="muted small">{tx("West Companion şimdilik Fabric 26.2, Fabric 1.21.11 ve 1.21.1 (Fabric/NeoForge) instance'larında çalışır. Diğer sürümler sırayla ekleniyor.")}</p>
+        <p className="muted small">{tx("West Companion şimdilik Fabric 26.3, 26.2, 1.21.11 ve 1.21.1 (Fabric/NeoForge) instance'larında çalışır. Diğer sürümler sırayla ekleniyor.")}</p>
       ) : !info.enabled ? (
         <p className="muted small">{tx("Ayarlar'dan \"West Companion\" kapatılmış.")}</p>
       ) : (

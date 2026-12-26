@@ -320,7 +320,7 @@ function GameTab() {
         <Row title={tx("Tam ekran başlat")} desc={tx("Oyun doğrudan tam ekran açılır (F11 ile değiştirilebilir).")}>
           <Toggle label={tx("Tam ekran başlat")} on={g.fullscreen} onChange={(fullscreen) => setG({ fullscreen })} />
         </Row>
-        <Row title={tx("West Companion")} desc={tx("Oyun içi West menüsü (Sağ Shift), düzenlenebilir HUD ve FullBright. Fabric 26.2 ve 1.21.11.")}>
+        <Row title={tx("West Companion")} desc={tx("Oyun içi West menüsü (Sağ Shift), düzenlenebilir HUD ve FullBright. Fabric 26.3, 26.2 ve 1.21.11.")}>
           <Toggle label={tx("West Companion")} on={settings.companionEnabled} onChange={(v) => void update({ companionEnabled: v })} />
         </Row>
       </Group>

@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.west.companion.v263.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["OptionInstanceMixin", "ButtonSkinMixin", "SliderTrackMixin", "SliderHandleMixin", "EditBoxSkinMixin", "TabSkinMixin", "TooltipSkinMixin", "ListSkinMixin", "ScrollSkinMixin", "WorldEntrySkinMixin", "LoadingSkinMixin", "PlayerSkinWidgetAccessor", "MusicManagerMixin", "FramerateMixin", "ChatCaptureMixin", "PipTextureAccessor", "PlayerIdentityMixin", "TitleRedirectMixin", "WindowTitleMixin", "SpaceCameraMixin", "SpaceLoadingMixin", "SpaceBackdropMixin", "SpaceConnectMixin", "SpaceExitMixin", "SpaceStandInMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

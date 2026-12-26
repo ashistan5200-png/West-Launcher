@@ -1,5 +1,5 @@
 //! West Companion oyun içi modunun launcher tarafı:
-//! - uyumlu instance'lara (26.2 / 1.21.11 Fabric, 1.21.1 Fabric/NeoForge) doğru sürümü kurar, uyumsuzlardan kaldırır
+//! - uyumlu instance'lara (26.3 / 26.2 / 1.21.11 Fabric, 1.21.1 Fabric/NeoForge) doğru sürümü kurar, uyumsuzlardan kaldırır
 //! - Fabric'te gerekli Fabric API'yi yoksa kurar
 //! - offline hesabın skinini `west/skin.png` olarak yazar
 //! - `config/west-companion.json`'u launcher'dan okuyup yazar (oyun canlı okur)
@@ -20,6 +20,7 @@ pub const JAR_PREFIX: &str = "west-companion";
 /// Minecraft sürümü + yükleyici → paketlenmiş mod dosyası. Her sürüm ayrı derlenir.
 pub fn jar_name(mc: &str, kind: LoaderKind) -> Option<&'static str> {
     Some(match (kind, mc) {
+        (LoaderKind::Fabric, "26.3") => "west-companion-fabric-26.3.jar",
         (LoaderKind::Fabric, "26.2") => "west-companion-fabric-26.2.jar",
         (LoaderKind::Fabric, "1.21.11") => "west-companion-fabric-1.21.11.jar",
         (LoaderKind::Fabric, "1.21.1") => "west-companion-fabric.jar",
@@ -425,6 +426,7 @@ mod tests {
 
     #[test]
     fn jars_per_version() {
+        assert_eq!(jar_name("26.3", LoaderKind::Fabric), Some("west-companion-fabric-26.3.jar"));
         assert_eq!(jar_name("26.2", LoaderKind::Fabric), Some("west-companion-fabric-26.2.jar"));
         assert_eq!(jar_name("1.21.11", LoaderKind::Fabric), Some("west-companion-fabric-1.21.11.jar"));
         assert!(jar_name("26.2", LoaderKind::NeoForge).is_none());

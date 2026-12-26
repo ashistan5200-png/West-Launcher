@@ -473,7 +473,7 @@ pub fn build(tab: &str, c: &Ctx) -> Vec<(String, Vec<R>)> {
                     vec![
                         choice("resolution", &tr("Pencere boyutu"), &tr("Instance'ın kendi ayarı yoksa oyun bu boyutta açılır."), &res_key(s), &res_opts),
                         toggle("fullscreen", &tr("Tam ekran başlat"), &tr("Oyun doğrudan tam ekran açılır (F11 ile değiştirilebilir)."), s.game.fullscreen),
-                        toggle("companion", &tr("West Companion"), &tr("Oyun içi West menüsü (Sağ Shift), düzenlenebilir HUD ve FullBright. Fabric 26.2 ve 1.21.11."), s.companion_enabled),
+                        toggle("companion", &tr("West Companion"), &tr("Oyun içi West menüsü (Sağ Shift), düzenlenebilir HUD ve FullBright. Fabric 26.3, 26.2 ve 1.21.11."), s.companion_enabled),
                     ],
                 ),
                 (
