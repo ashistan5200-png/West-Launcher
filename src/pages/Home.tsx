@@ -263,6 +263,7 @@ export function HomePage() {
       </header>
 
       <WrappedBanner />
+      <JoinConsent />
 
       {/* ── Sahne: devam et ── */}
       <section className={clsx("hx-hero ux-card", heroRunning && "live")}>
@@ -622,5 +623,22 @@ function PacksCard({ onHide }: { onHide: () => void }) {
         </ul>
       )}
     </Card>
+  );
+}
+
+/** "Birlikte oyna" mod listesini ve sunucu adresini paylaşır; bir kez sorulur, izin verilmeden çalışmaz */
+function JoinConsent() {
+  const { settings, loaded, update } = useSettings();
+  if (!loaded || !settings.onboardingDone || !settings.discordRpc || settings.discordJoinAsked) return null;
+  const answer = (discordJoin: boolean) => void update({ discordJoin, discordJoinAsked: true });
+  return (
+    <section className="join-ask">
+      <div className="grow">
+        <b>{tx("Arkadaşların Discord'dan tek tıkla katılsın mı?")}</b>
+        <p>{tx("Oynarken paketinin mod listesi ve sunucu adresi 7 günlük bir davetle paylaşılır. Ayarlar'dan istediğin an kapatırsın.")}</p>
+      </div>
+      <button className="btn btn-ghost" onClick={() => answer(false)}>{tx("Hayır")}</button>
+      <button className="btn btn-primary" onClick={() => answer(true)}>{tx("İzin ver")}</button>
+    </section>
   );
 }

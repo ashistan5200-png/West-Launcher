@@ -7,7 +7,27 @@
 - [ ] GitHub hesabında iki adımlı doğrulama açık olsun (SignPath şart koşuyor).
 - [ ] `src/assets/west_lobby.mp3` müziğinin kaynağını ve lisansını yaz. Kurulum dosyasında açık lisanslı olmayan parça bulunamaz; lisansı belli değilse müziği değiştirmemiz gerekir.
 - [ ] Bu değişiklikler yayında olsun: sitedeki "Code signing policy" bölümü başvuruda aranıyor.
+- [ ] GitHub'da deponun açıklamasını ve site adresini doldur (Settings yanındaki dişli: "A free, open source Minecraft launcher", https://westclient.app); şu an ikisi de boş.
 - [ ] Başvuru: https://signpath.org/apply
+
+## Koşullar: durum
+
+| SignPath'in şartı | Durum |
+|---|---|
+| Açık kaynak lisansı (MIT), tüm kütüphaneler açık lisanslı | Tamam (npm ve Rust paketleri tarandı) |
+| Kurulumda gizlilik bilgisi, veri gönderimi kapatılabilir | Tamam (kurulum sayfası; "Birlikte oyna" ve hata raporu izinle açılır) |
+| Kaldırma programı, yayınlanmış sürüm, otomatik derleme | Tamam |
+| Sitede "Code signing policy" | Yayınlanınca tamam |
+| Müziğin lisansı | **Belirsiz** |
+| İki adımlı doğrulama | **Sende** |
+| Bilinirlik ("a certain verifiable reputation") | **Zayıf:** depo yeni, 1 yıldız, sürüm başına en çok 26 indirme |
+
+Bilinirlik yüzünden reddedilme ihtimali yüksek. Başvuru ücretsiz; reddedilirse yıldız ve indirme artınca yeniden denenir.
+
+## Reddedilirse
+
+1. **Certum Open Source Code Signing:** ücretli (mağazada 69 €'dan başlıyor, 1 yıl), kimlik doğrulaması ister, bireylere verilir. İmzada "Open Source Developer" ve gerçek adın görünür. https://shop.certum.eu/open-source-code-signing-on-simplysign.html
+2. **Microsoft Store:** bireysel kayıt ücretsiz; MSIX paketini Microsoft imzalar. Ayrı bir paket biçimi ve mağaza incelemesi gerekir.
 
 ## Forma yazılacaklar
 
@@ -27,7 +47,7 @@
 
 **Description:**
 
-> West Client is a free, open source Minecraft launcher for Windows and Linux, built with Tauri (Rust) and React. It installs and runs isolated game profiles with Vanilla, Fabric, Quilt, Forge and NeoForge, finds mods on Modrinth and CurseForge, explains crashes, and backs up worlds. It includes an open source companion mod that adds an in-game menu and HUD. There are no ads and no usage analytics; crash reports are off by default.
+> West Client is a free, open source Minecraft launcher for Windows and Linux, built with Tauri (Rust) and React. It installs and runs isolated game profiles with Vanilla, Fabric, Quilt, Forge and NeoForge, finds mods on Modrinth and CurseForge, explains crashes, and backs up worlds. It includes an open source companion mod that adds an in-game menu and HUD. There are no ads and no usage analytics; crash reports and invite sharing are off unless the user turns them on.
 
 **What will be signed:** The Windows installer (`West-Client-Setup.exe`, NSIS, per-user install with an uninstaller). It is built only from this repository by GitHub Actions. The build runs automated tests and then installs, upgrades, starts and uninstalls the result before anything is published.
 

@@ -2485,5 +2485,9 @@
  "Oyun ya da launcher çökünce hatanın türü ve kod satırları bize gelir; sorunu daha çabuk buluruz. Adın, hesabın, dosya yolların, dünya ve sunucu adların gönderilmez.": "Wenn das Spiel oder der Launcher abstürzt, erhalten wir Fehlertyp und Codezeilen und finden das Problem schneller. Name, Konto, Dateipfade, Welt- und Servernamen werden nie gesendet.",
  "Minecraft'ın yeni rotası.": "Minecrafts neue Route.",
  "West Client'a hoş geldin, ben Ashi. Hesabını bağlayalım, eski paketlerini taşıyalım; sonra yola çıkarız.": "Willkommen bei West Client, ich bin Ashi. Verbinden wir dein Konto und holen deine alten Pakete, dann geht es los.",
- "West Client'a hoş geldin": "Willkommen bei West Client"
+ "West Client'a hoş geldin": "Willkommen bei West Client",
+ "Arkadaşların Discord'dan tek tıkla katılsın mı?": "Dürfen Freunde per Klick über Discord beitreten?",
+ "Oynarken paketinin mod listesi ve sunucu adresi 7 günlük bir davetle paylaşılır. Ayarlar'dan istediğin an kapatırsın.": "Während du spielst, werden Modliste und Serveradresse deines Pakets über eine 7 Tage gültige Einladung geteilt. In den Einstellungen kannst du das jederzeit abschalten.",
+ "Hayır": "Nein",
+ "İzin ver": "Erlauben"
 }

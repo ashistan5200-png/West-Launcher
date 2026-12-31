@@ -98,6 +98,8 @@ export interface Settings {
   crashReports: boolean;
   /** Discord durumunda "Birlikte oyna" düğmesi */
   discordJoin: boolean;
+  /** "Birlikte oyna" izni soruldu mu (ana sayfadaki kart) */
+  discordJoinAsked: boolean;
   /** Oyun kapanınca paketi ve değişen dünyaları buluta yedekle */
   cloudBackupAuto: boolean;
   discordClientId: string | null;

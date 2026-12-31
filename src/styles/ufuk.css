@@ -699,3 +699,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
   .set-nav h2, .set-nav .set-search { flex: 1 1 100%; }
 }
 .skn { display: flex; flex-direction: column; gap: 22px; }
+
+/* Ana sayfa: "Birlikte oyna" izni (bir kez sorulur) */
+.join-ask { display: flex; align-items: center; gap: 12px; padding: 16px 18px 16px 22px; border-radius: 20px; background: var(--glass, rgb(255 255 255 / 0.05)); border: 1px solid rgb(255 255 255 / 0.1); }
+.join-ask .grow { flex: 1; min-width: 0; }
+.join-ask p { margin: 4px 0 0; color: var(--text-2, rgb(255 255 255 / 0.7)); font-size: 13px; max-width: 64ch; }
+.join-ask .btn { flex: none; }

@@ -189,7 +189,7 @@ function GeneralTab() {
         </Row>
         {settings.discordRpc && (
           <Row title={tx("\"Birlikte oyna\" düğmesi")} desc={tx("Oynarken Discord profilinde bir düğme çıkar; arkadaşın tıklayınca aynı paketi kurar ve aynı sunucuya katılır. Paketin mod listesi ve sunucu adresi bunun için 7 günlük bir davetle paylaşılır.")}>
-            <Toggle label={tx("\"Birlikte oyna\" düğmesi")} on={settings.discordJoin} onChange={(v) => void update({ discordJoin: v })} />
+            <Toggle label={tx("\"Birlikte oyna\" düğmesi")} on={settings.discordJoin} onChange={(v) => void update({ discordJoin: v, discordJoinAsked: true })} />
           </Row>
         )}
       </Group>

@@ -1,0 +1,47 @@
+﻿West Client ücretsiz ve açık kaynaktır (MIT lisansı).
+
+GİZLİLİK
+- Reklam ve kullanım istatistiği yoktur.
+- Mod, oyun ve güncelleme dosyaları Mojang, Modrinth, CurseForge ve GitHub'dan indirilir.
+- Discord açıksa ne oynadığın Discord profilinde görünür. Ayarlar'dan kapatabilirsin.
+- "Birlikte oyna" ve hata raporu kapalıdır. Yalnızca sen açarsan veri gönderir.
+- West hesabı isteğe bağlıdır.
+Tamamı: https://westclient.app/gizlilik.html
+Kaldırmak için: Windows Ayarları > Uygulamalar > West Client.
+
+----------------------------------------
+
+West Client is free and open source (MIT License).
+
+PRIVACY
+- No ads and no usage analytics.
+- Mods, game files and updates are downloaded from Mojang, Modrinth, CurseForge and GitHub.
+- If Discord is running, your Discord profile shows what you are playing. You can turn this off in Settings.
+- "Play together" invites and crash reports are off. They send data only if you turn them on.
+- A West account is optional.
+Full policy: https://westclient.app/gizlilik.html
+To uninstall: Windows Settings > Apps > West Client.
+
+----------------------------------------
+
+MIT License
+
+Copyright (c) 2026 ashistan5200-png
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

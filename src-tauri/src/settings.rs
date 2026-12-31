@@ -130,6 +130,8 @@ pub struct Settings {
     pub crash_reports: bool,
     /// Discord durumunda "Birlikte oyna" düğmesi (paketin mod listesi ve sunucu adresi davetle paylaşılır)
     pub discord_join: bool,
+    /// "Birlikte oyna" için izin soruldu mu; sorulmadan hiçbir davet hazırlanmaz
+    pub discord_join_asked: bool,
     /// Yeni sürüm bulununca arka planda indir (kurulum yine kullanıcı onayıyla)
     pub auto_update: bool,
     /// West arka plan müziği (launcher'da ve oyunun menülerinde)
@@ -171,7 +173,8 @@ impl Default for Settings {
             companion_enabled: true,
             discord_rpc: true,
             discord_client_id: None,
-            discord_join: true,
+            discord_join: false,
+            discord_join_asked: false,
             crash_reports: false,
             auto_update: true,
             music: true,
@@ -205,6 +208,10 @@ impl Settings {
                     s.launch_behavior = "minimize".into();
                     s.close_on_launch = false;
                 }
+                // 1.2 ve öncesinde "Birlikte oyna" sormadan açıktı: izin verilene kadar kapalı say
+                if !s.discord_join_asked {
+                    s.discord_join = false;
+                }
                 if !["keep", "minimize", "hide"].contains(&s.launch_behavior.as_str()) {
                     s.launch_behavior = "keep".into();
                 }
@@ -234,6 +241,12 @@ mod load_tests {
         s.accessibility.perf_mods = false;
         s.save(&path).unwrap();
         assert!(!Settings::load(&path).accessibility.perf_mods, "kullanıcının kapalı seçimi korunmalı");
+
+        // Eski sürümden kalan, sorulmadan açılmış "Birlikte oyna" kapanır; izin verilmişse açık kalır
+        std::fs::write(&path, r#"{"discordJoin":true}"#).unwrap();
+        assert!(!Settings::load(&path).discord_join);
+        std::fs::write(&path, r#"{"discordJoin":true,"discordJoinAsked":true}"#).unwrap();
+        assert!(Settings::load(&path).discord_join);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
