@@ -82,12 +82,12 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NOTES: ${{ github.event.head_commit.message || 'West Client güncellemesi' }}
         run: |
           set -euo pipefail
           TAG="v$(node -p "require('./package.json').version")"
           ls -l dist-kurulum
-          printf '%s\n' "$NOTES" > notes.md
+          # Sürüm notu: son commit mesajı, imza satırları olmadan (elle başlatınca da aynı)
+          git log -1 --format=%B | sed -E '/^(Co-Authored-By|Claude-Session):/d' > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "West Client $TAG" --notes-file notes.md --draft=false
           else

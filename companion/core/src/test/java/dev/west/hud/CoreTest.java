@@ -9,6 +9,7 @@ import dev.west.hud.screen.SpaceHome;
 import dev.west.hud.screen.TitleHome;
 import dev.west.hud.screen.WestScreen;
 import dev.west.hud.share.PlayerIdentity;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,6 +34,12 @@ class CoreTest {
     @BeforeEach
     void start() {
         WestHud.init(Fake.game(dir));
+    }
+
+    /** İstatistikler arka planda yazılır: geçici klasör silinmeden önce yazma bitmeli */
+    @AfterEach
+    void finishWriting() throws Exception {
+        Stats.WRITER.submit(() -> {}).get(10, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     // ───── ayar dosyası ─────
@@ -67,7 +74,7 @@ class CoreTest {
 
     // ───── oynama süresi ─────
     @Test
-    void statsCountSecondsPerWorldAndServer() {
+    void statsCountSecondsPerWorldAndServer() throws Exception {
         play("Kale", true, 60);
         play("oyun.example.com", false, 5);
         Stats s = WestHud.stats;
@@ -77,6 +84,9 @@ class CoreTest {
         assertEquals(2, s.data.sessions);
         assertEquals(60, s.data.longestSession);
         assertEquals(1, s.streak());
+        finishWriting();
+        WestHud.init(Fake.game(dir));
+        assertEquals(65, WestHud.stats.total(), "istatistikler diske yazılmalı");
     }
 
     @Test

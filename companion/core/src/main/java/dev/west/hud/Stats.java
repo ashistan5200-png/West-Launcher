@@ -75,7 +75,8 @@ public final class Stats {
         if (System.currentTimeMillis() - dirtySince > 30_000) save();
     }
 
-    private static final java.util.concurrent.ExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+    /** Testler yazmanın bitmesini bekleyebilsin diye paket içine açık */
+    static final java.util.concurrent.ExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "West stats writer");
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY);
