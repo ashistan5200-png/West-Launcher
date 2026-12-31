@@ -48,17 +48,21 @@ pub struct HomeSummary {
 
 /// Oturum kaydı (playlog.json): ana sayfadaki "bu hafta" için
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct PlayEntry {
-    at: i64,
-    secs: u64,
-    id: String,
+pub(crate) struct PlayEntry {
+    pub at: i64,
+    pub secs: u64,
+    pub id: String,
 }
 
 fn playlog_path(paths: &Paths) -> std::path::PathBuf {
     paths.config().join("playlog.json")
 }
 
-/// Biten oturumu kaydeder; 60 günden eski kayıtlar silinir.
+pub(crate) fn playlog(paths: &Paths) -> Vec<PlayEntry> {
+    std::fs::read(playlog_path(paths)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// Biten oturumu kaydeder; yıllık özet (Wrapped) için iki yıldan uzun saklanır.
 pub fn log_session(paths: &Paths, id: &str, secs: u64) {
     if secs < 30 {
         return;
@@ -66,7 +70,7 @@ pub fn log_session(paths: &Paths, id: &str, secs: u64) {
     let p = playlog_path(paths);
     let mut log: Vec<PlayEntry> = std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let now = chrono::Utc::now().timestamp();
-    log.retain(|e| now - e.at < 60 * 86400);
+    log.retain(|e| now - e.at < 800 * 86400);
     log.push(PlayEntry { at: now, secs, id: id.to_string() });
     if let Ok(b) = serde_json::to_vec(&log) {
         let _ = std::fs::write(p, b);
@@ -74,7 +78,7 @@ pub fn log_session(paths: &Paths, id: &str, secs: u64) {
 }
 
 fn week(paths: &Paths, insts: &[Instance]) -> WeekPlay {
-    let log: Vec<PlayEntry> = std::fs::read(playlog_path(paths)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let log = playlog(paths);
     // Yerel saatle gün sınırları
     let today = chrono::Local::now().date_naive();
     let mut days = vec![0u64; 7];

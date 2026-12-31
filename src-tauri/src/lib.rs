@@ -23,6 +23,7 @@ pub mod skins;
 pub mod state;
 pub mod updater;
 pub mod util;
+mod wrapped;
 pub mod i18n;
 pub mod livemods;
 pub mod restorepoints;
@@ -179,6 +180,7 @@ pub fn run() {
             commands::features::diagnose_stutter,
             commands::features::apply_stutter_fix,
             commands::features::home_summary,
+            commands::features::wrapped,
             commands::features::pack_sync_publish,
             commands::features::pack_sync_join,
             commands::features::pack_sync_status,

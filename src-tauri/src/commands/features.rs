@@ -84,6 +84,13 @@ pub async fn home_summary(state: State<'_, AppState>) -> Result<crate::home::Hom
     tokio::task::spawn_blocking(move || crate::home::summary(&paths)).await.map_err(|e| AppError::msg(e.to_string()))
 }
 
+/// Wrapped: yılın oyun özeti (yıl verilmezse bu yıl, ocakta geçen yıl)
+#[tauri::command]
+pub async fn wrapped(state: State<'_, AppState>, year: Option<i32>, lang: String) -> Result<crate::wrapped::Wrapped> {
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || crate::wrapped::build(&paths, year, &lang)).await.map_err(|e| AppError::msg(e.to_string()))
+}
+
 // ───────── Arkadaşla paket senkronu ─────────
 
 #[tauri::command]

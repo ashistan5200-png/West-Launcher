@@ -268,6 +268,8 @@ impl<'a> InstanceManager<'a> {
         i.last_played = Some(Utc::now());
         i.total_play_secs += secs;
         crate::home::log_session(self.paths, id, secs);
-        self.save(&i)
+        self.save(&i)?;
+        crate::wrapped::snapshot(self.paths);
+        Ok(())
     }
 }
