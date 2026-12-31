@@ -115,6 +115,11 @@ public final class WestHud {
     /** Bir HUD/menü hatası oyunu asla çökertmesin; hatayı bir kez günlüğe yaz. */
     private static final java.util.Set<String> reported = new java.util.HashSet<>();
 
+    /** Bu oturumda hata veren parçalar (testler bunun boş kaldığını denetler) */
+    public static java.util.Set<String> failures() {
+        return java.util.Collections.unmodifiableSet(reported);
+    }
+
     public static void safe(String where, Runnable r) {
         try {
             r.run();

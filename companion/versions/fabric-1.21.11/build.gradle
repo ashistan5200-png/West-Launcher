@@ -37,3 +37,5 @@ java {
 loom {
     accessWidenerPath = file("src/main/resources/west_companion.accesswidener")
 }
+
+apply from: "../../gametest/gametest.gradle"

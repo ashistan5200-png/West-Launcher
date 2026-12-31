@@ -1,0 +1,118 @@
+# Bütün denetimler ve kurulum dosyaları. Dallara her gönderimde çalışır; release.yml de yayından önce bunu çağırır:
+# buradaki tek bir hata yayını durdurur.
+name: Testler
+
+on:
+  push:
+    branches-ignore: [main]
+    paths-ignore: ["site/**", "bot/**", "**.md"]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  LINUX_DEPS: libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libssl-dev pkg-config patchelf libfuse2 file xdg-utils
+
+jobs:
+  launcher:
+    name: Launcher testleri
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - name: Eksik çeviri var mı
+        run: node scripts/check-i18n.mjs
+      - name: Arayüz
+        run: npm ci && npm run build
+      - name: Çekirdek
+        run: cargo test --locked -p west-launcher
+
+  mod-core:
+    name: Oyun içi mod (çekirdek)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ../versions/fabric-26.3/gradlew test
+        working-directory: companion/core
+
+  mod-game:
+    name: Gerçek oyun
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [fabric-26.3, fabric-26.2, fabric-1.21.11]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers
+      - run: companion/test-game.sh ${{ matrix.version }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oyun-${{ matrix.version }}
+          path: |
+            companion/versions/${{ matrix.version }}/build/run/clientGameTest/screenshots
+            companion/versions/${{ matrix.version }}/build/run/clientGameTest/logs
+          if-no-files-found: ignore
+
+  package:
+    name: Kurulum dosyaları
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, platform: windows }
+          - { os: ubuntu-22.04, platform: linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - name: Derle
+        shell: bash
+        run: scripts/package.sh ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist-kurulum/West-*
+          if-no-files-found: error
+      - name: Kur, güncelle, aç, kaldır (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          # Yan yana iki uygulama taşıyan son sürüm: güncelleme en çok burada bozulabilir
+          Invoke-WebRequest https://github.com/${{ github.repository }}/releases/download/v1.2.1/West-Client-Setup.exe -OutFile old-setup.exe
+          ./scripts/test-installer.ps1 -Setup dist-kurulum/West-Client-Setup.exe -Old old-setup.exe
+          ./scripts/test-installer.ps1 -Setup dist-kurulum/West-Client-Setup.exe
+      - name: Kur, güncelle, aç, kaldır (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get install -y xvfb
+          curl -sfL -o old.deb https://github.com/${{ github.repository }}/releases/download/v1.2.1/West-Client-Linux.deb
+          sudo apt-get install -y ./old.deb
+          sudo dpkg -i dist-kurulum/West-Client-Linux.deb
+          test ! -e /usr/bin/west-client
+          code=0; timeout 15 xvfb-run -a west-launcher || code=$?
+          test "$code" = 124  # 15 saniye boyunca açık kaldı
+          sudo apt-get remove -y west-client
+          test ! -e /usr/bin/west-launcher

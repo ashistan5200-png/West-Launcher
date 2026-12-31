@@ -5,6 +5,7 @@ import dev.west.hud.WestHud;
 import dev.west.hud.api.Game;
 import dev.west.hud.api.Gfx;
 import dev.west.hud.space.Body;
+import dev.west.hud.space.Pace;
 import dev.west.hud.space.SpaceScene;
 import dev.west.hud.space.SpaceScene.Mode;
 import dev.west.hud.ui.Icons.Icon;
@@ -40,6 +41,9 @@ public final class SpaceHome implements WestScreen {
     private double tapX, tapY;
     private long tapTime;
     private int waited, empty;
+    /** Oyun boyunca tek ölçüm: ekran yeniden açılınca baştan başlamaz */
+    private static final Pace PACE = new Pace();
+    private long lastFrame;
 
     public SpaceHome() {
         if (scene.launching()) scene.reset();
@@ -61,7 +65,11 @@ public final class SpaceHome implements WestScreen {
         height = g.height();
         scene.arrived();
         scene.slim = game.slimSkin();
-        scene.low = WestHud.config.data.performanceMode;
+        long now = System.nanoTime();
+        boolean was = PACE.low();
+        scene.low = PACE.frame(lastFrame == 0 ? 0 : (now - lastFrame) / 1e9f) || WestHud.config.data.performanceMode;
+        lastFrame = now;
+        if (PACE.low() && !was) WestHud.LOG.info("Uzay menüsü yavaş çalışıyor; sahne sadeleştirildi");
         scene.animate = WestHud.config.data.animations;
         scene.pointer(mx * 2f / width - 1, 1 - my * 2f / height);
         if (++tick % 40 == 0 && !scene.launching() && !scene.warping()) rebuild(scene.mode() != Mode.HOME ? scene.galaxy() : tick % 80 == 0 ? Mode.WORLDS : Mode.SERVERS);

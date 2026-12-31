@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "west_companion_test",
+  "version": "1.0.0",
+  "name": "West Companion testleri",
+  "environment": "client",
+  "entrypoints": { "fabric-client-gametest": ["dev.west.test.WestClientTest"] },
+  "depends": { "west_companion": "*" }
+}

@@ -1,0 +1,24 @@
+// Modun Minecraft'a dokunmayan çekirdeğinin testleri. Oyuna giren jar'lar versions/ altında derlenir;
+// buradaki derleme ayrıca çekirdeğe yanlışlıkla Minecraft sınıfı karışmadığını da denetler.
+//   cd companion/core && ../versions/fabric-26.3/gradlew test
+plugins { id 'java' }
+
+repositories { mavenCentral() }
+
+dependencies {
+    // Oyunun kendisinin getirdiği kütüphaneler
+    compileOnly 'org.slf4j:slf4j-api:2.0.17'
+    compileOnly 'com.google.code.gson:gson:2.13.1'
+    compileOnly 'org.joml:joml:1.10.8'
+    testImplementation 'org.slf4j:slf4j-simple:2.0.17'
+    testImplementation 'com.google.code.gson:gson:2.13.1'
+    testImplementation 'org.joml:joml:1.10.8'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.13.4'
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.encoding = 'UTF-8' }
+test {
+    useJUnitPlatform()
+    testLogging { events 'failed', 'skipped'; exceptionFormat 'full' }
+}

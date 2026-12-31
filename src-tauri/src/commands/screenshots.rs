@@ -89,7 +89,8 @@ pub fn export_screenshot(state: State<'_, AppState>, path: String, dest: String)
 #[tauri::command]
 pub fn delete_screenshot(state: State<'_, AppState>, path: String) -> Result<()> {
     let p = guard(&state.paths, &path)?;
-    trash::delete(&p).or_else(|_| std::fs::remove_file(&p)).map_err(|e| AppError::msg(format!("silinemedi: {e}")))
+    // Çöp Kutusu kullanılamıyorsa dosya kalıcı silinmez; hata bildirilir
+    trash::delete(&p).map_err(|e| AppError::msg(crate::i18n::tf("Çöp Kutusu'na taşınamadı, dosya silinmedi: {0}", &[&e])))
 }
 
 #[tauri::command]

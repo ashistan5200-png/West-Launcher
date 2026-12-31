@@ -1,0 +1,13 @@
+// Gerçek oyun testi: Minecraft açılır, West ana menüsü gelir, dünya kurulur, HUD ve West menüsü çizilir.
+// Üç sürüm de aynı testi çalıştırır:  cd companion/versions/fabric-26.3 && ./gradlew runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "west_companion_test"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+sourceSets.gametest.java.srcDir "../../gametest/java"
+sourceSets.gametest.resources.srcDir "../../gametest/resources"

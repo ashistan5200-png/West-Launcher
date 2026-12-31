@@ -128,7 +128,13 @@ impl Paths {
         p
     }
 
+    /// Veri klasörü; taşıma işleri süreç başına bir kez yapılır (sık çağrılabilir)
     pub fn default_root() -> PathBuf {
+        static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        ROOT.get_or_init(Self::resolve_root).clone()
+    }
+
+    fn resolve_root() -> PathBuf {
         let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
         let root = base.join("WestLauncher");
         // Eski "ShardLauncher" geliştirme verisini bir kereliğine taşı

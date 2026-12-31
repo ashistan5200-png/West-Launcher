@@ -2,24 +2,18 @@ package dev.west.hud;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.west.hud.api.Game;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /**
  * Oynama istatistikleri. Yalnızca bu bilgisayarda (config/west-stats.json) tutulur:
- * günlere, dünyalara ve sunuculara göre süre ve oturumlar. Yürüme, zıplama gibi toplamlar
- * Minecraft'ın her dünyada tuttuğu kendi istatistik dosyalarından toplanır.
+ * günlere, dünyalara ve sunuculara göre süre ve oturumlar.
  */
 public final class Stats {
     public static final class Data {
@@ -137,42 +131,5 @@ public final class Stats {
         LocalDate d = LocalDate.now();
         for (int i = 0; i < 7; i++) out[6 - i] = data.days.getOrDefault(d.minusDays(i).toString(), 0L);
         return out;
-    }
-
-    // ───── Minecraft'ın kendi istatistikleri (tüm dünyalar) ─────
-
-    private Map<String, Long> vanilla = new HashMap<>();
-    private long vanillaAt;
-
-    /** walk_one_cm, sprint_one_cm, jump, deaths, mob_kills, play_time … tüm dünyaların toplamı */
-    public Map<String, Long> vanilla(Path gameDir) {
-        if (System.currentTimeMillis() - vanillaAt < 15_000) return vanilla;
-        vanillaAt = System.currentTimeMillis();
-        Map<String, Long> sum = new HashMap<>();
-        Path saves = gameDir.resolve("saves");
-        try (Stream<Path> worlds = Files.list(saves)) {
-            for (Path w : (Iterable<Path>) worlds::iterator) {
-                Path dir = w.resolve("stats");
-                if (!Files.isDirectory(dir)) continue;
-                try (Stream<Path> files = Files.list(dir)) {
-                    for (Path f : (Iterable<Path>) files::iterator) {
-                        if (!f.toString().endsWith(".json")) continue;
-                        JsonObject o = JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject();
-                        JsonObject stats = o.getAsJsonObject("stats");
-                        if (stats == null) continue;
-                        JsonObject custom = stats.getAsJsonObject("minecraft:custom");
-                        if (custom == null) continue;
-                        for (Map.Entry<String, JsonElement> e : custom.entrySet()) {
-                            String k = e.getKey().replace("minecraft:", "");
-                            sum.merge(k, e.getValue().getAsLong(), Long::sum);
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-            // saves klasörü yoksa ya da bir dosya bozuksa: elde olanla devam
-        }
-        vanilla = sum;
-        return sum;
     }
 }

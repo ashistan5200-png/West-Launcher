@@ -94,7 +94,7 @@ pub async fn start_game(app: &AppHandle, id: &str, auth: AuthSession, join_serve
         inst.version_id = Some(vid);
         mgr.save(&inst)?;
     }
-    let version_id = inst.version_id.clone().unwrap();
+    let version_id = inst.version_id.clone().ok_or_else(|| AppError::msg(crate::i18n::t("Sürüm kimliği belirlenemedi")))?;
 
     // 3) Birleşik sürüm + dosyalar
     let version = resolve_version(&state.http, &state.paths, &version_id).await?;
@@ -487,6 +487,12 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
                     tracing::warn!("oyun sonrası komut: {e}");
                 }
             });
+        }
+        // Oyun açıkken ertelenen klasör yeniden adlandırması şimdi yapılır (oyun sonrası komut varsa çalışma klasörü bozulmasın diye sonraya kalır)
+        if !relaunching && post.is_empty() {
+            if let Ok(inst) = mgr.get(&exit_id) {
+                mgr.rename_folder(&exit_id, &inst.name);
+            }
         }
         // "Gizle" seçiliyse oyun kapanınca launcher geri gelir
         if mode == LaunchMode::Play && !relaunching && st.running.lock().is_empty() && st.settings.read().launch_behavior == "hide" {

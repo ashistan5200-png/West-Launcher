@@ -359,7 +359,6 @@
  "Bu bir veri paketi değil: pack.mcmeta bulunamadı.": "Das ist kein Datapaket: pack.mcmeta nicht gefunden.",
  "\"{0}\" zaten ekli.": "\"{0}\" ist bereits hinzugefügt.",
  "Bu sürümde indirilecek dosya yok.": "Diese Version hat keine herunterladbare Datei.",
- "Rust sürümü bu uygulamanın yanında kurulu değil.": "Die Rust-Version ist nicht neben dieser App installiert.",
  "Henüz yeterli ölçüm yok. Bu paketle dünyaya girip en az bir dakika oyna, sonra tekrar dene.": "Noch nicht genug Messdaten. Spiele mindestens eine Minute in einer Welt mit dieser Instanz und versuche es erneut.",
  "Oyun ayrılan belleğin neredeyse tamamını kullanıyor; çöp toplayıcı sık çalışıp oyunu durduruyor.": "Das Spiel nutzt fast den gesamten zugewiesenen Speicher; die Speicherbereinigung läuft oft und hält das Spiel an.",
  "Bellek tepe noktası %{0} ({1} MB ayrılmış)": "Speicherspitze {0} % ({1} MB zugewiesen)",
@@ -386,5 +385,11 @@
  "Sodium/Embeddium kurulu değil": "Sodium/Embeddium ist nicht installiert",
  "FPS paketini kur": "FPS-Paket installieren",
  "Belirgin bir neden bulunamadı. Eldeki ölçümler yetersiz olabilir; birkaç oturum daha oynayıp tekrar dene.": "Keine eindeutige Ursache gefunden. Die Messdaten reichen eventuell nicht; spiele ein paar weitere Sitzungen und versuche es erneut.",
- "{0} olası neden bulundu, en olası olanı üstte.": "{0} mögliche Ursachen gefunden, die wahrscheinlichste oben."
+ "{0} olası neden bulundu, en olası olanı üstte.": "{0} mögliche Ursachen gefunden, die wahrscheinlichste oben.",
+ "Güncellemenin doğrulama özeti yok; güvenlik için kurulmadı": "Das Update hat keine Prüfsumme; aus Sicherheitsgründen nicht installiert",
+ "Sürüm kimliği belirlenemedi": "Versions-ID konnte nicht ermittelt werden",
+ "Çöp Kutusu'na taşınamadı, dosya silinmedi: {0}": "Konnte nicht in den Papierkorb verschoben werden, Datei wurde nicht gelöscht: {0}",
+ "Oyun açıkken dosya düzenlenemez; önce oyunu kapat": "Dateien können nicht bearbeitet werden, während das Spiel läuft; schließe zuerst das Spiel",
+ "geçersiz sürüm": "ungültige Version",
+ "Java {0}, {1} MB heap → oyuna göre ayarlı G1GC": "Java {0}, {1} MB Heap → für das Spiel abgestimmtes G1GC"
 }

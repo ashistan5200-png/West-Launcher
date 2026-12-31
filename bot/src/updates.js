@@ -33,7 +33,6 @@ export function releaseMessage(rel, pingRole) {
     .setTimestamp(new Date(rel.published_at ?? Date.now()));
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Windows").setEmoji("🪟").setURL(DL("West-Client-Setup.exe")),
-    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("macOS").setEmoji("🍎").setURL(DL("West-Client-macOS.dmg")),
     new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Linux").setEmoji("🐧").setURL(DL("West-Client-Linux.AppImage")),
     new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Site").setEmoji("🌐").setURL(CONFIG.site),
   );

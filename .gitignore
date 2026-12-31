@@ -11,5 +11,4 @@ site-onizleme.jpg
 companion/versions/*/config/
 /target
 
-/dist-rust/
-Packager.generated.toml
+/dist-kurulum/

@@ -130,7 +130,7 @@ pub fn extract_natives(archives: &[PathBuf], dest: &Path) -> Result<PathBuf> {
             if os_arch() == "arm64" && (name.contains("/x64/") || name.contains("x86_64")) {
                 continue;
             }
-            let file_name = Path::new(&name).file_name().unwrap().to_owned();
+            let Some(file_name) = Path::new(&name).file_name().map(|f| f.to_owned()) else { continue };
             let mut buf = Vec::with_capacity(entry.size() as usize);
             entry.read_to_end(&mut buf)?;
             let out = dest.join(file_name);

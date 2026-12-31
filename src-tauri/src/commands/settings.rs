@@ -1,4 +1,4 @@
-use crate::error::{AppError, Result};
+use crate::error::Result;
 use crate::java::jvm::{hardware, Hardware};
 use crate::settings::Settings;
 use crate::state::AppState;
@@ -124,26 +124,4 @@ pub fn reset_settings(state: State<'_, AppState>) -> Result<Settings> {
     s.save(&state.paths.settings_file())?;
     *state.settings.write() = s.clone();
     Ok(s)
-}
-
-/// Rust sürümü bu uygulamanın yanında kurulu mu (geçiş düğmesi yalnızca o zaman görünür)
-#[tauri::command]
-pub fn rust_available() -> bool {
-    let name = if cfg!(windows) { "west-client.exe" } else { "west-client" };
-    std::env::current_exe().map(|me| me.with_file_name(name).exists()).unwrap_or(false)
-}
-
-/// Yan yana kurulu Rust sürümünü açar ve bu launcher'ı kapatır (veriler ortak, kayıp olmaz)
-#[tauri::command]
-pub fn switch_launcher(app: tauri::AppHandle) -> Result<()> {
-    let me = std::env::current_exe()?;
-    let name = if cfg!(windows) { "west-client.exe" } else { "west-client" };
-    let other = me.with_file_name(name);
-    if !other.exists() {
-        return Err(AppError::msg(crate::i18n::t("Rust sürümü bu uygulamanın yanında kurulu değil.")));
-    }
-    // --stay: Rust sürümü bu kez klasiğe dönmeden açık kalsın
-    std::process::Command::new(other).arg("--stay").spawn()?;
-    app.exit(0);
-    Ok(())
 }

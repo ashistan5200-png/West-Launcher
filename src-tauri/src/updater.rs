@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 
 pub const REPO: &str = "ashistan5200-png/West-Launcher";
+/// Sürüm tek kaynaktan gelir: kök `Cargo.toml` içindeki `[workspace.package] version`
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Deserialize)]
@@ -125,6 +126,9 @@ pub async fn check_against(http: &Http, current: &str) -> Result<Option<UpdateIn
 
 /// Kurulum dosyasını indirir ve doğrular. Aynı sürüm zaten indirilmişse tekrar indirmez.
 pub async fn download(http: &Http, dir: &Path, info: &UpdateInfo, on_progress: impl Fn(u64, u64)) -> Result<PathBuf> {
+    if info.sha256.is_none() {
+        return Err(AppError::msg(crate::i18n::t("Güncellemenin doğrulama özeti yok; güvenlik için kurulmadı")));
+    }
     tokio::fs::create_dir_all(dir).await?;
     let target = dir.join(format!("{}-{}", info.version, info.asset_name));
     if let Some(expected) = &info.sha256 {

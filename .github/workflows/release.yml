@@ -1,13 +1,12 @@
-# main dalına gönderimde (veya elle) West Client'ı (Rust) Windows ve Linux için derler ve
-# package.json'daki sürümle (örn. v0.9.0) GitHub Releases'e yayınlar. Sürüm notu = son commit mesajı.
-# Dosya adları sabittir; 0.8.x güncelleyicisi West-Launcher-* adlarını arar, bu yüzden her dosya iki adla yüklenir.
+# main dalına gönderimde (veya elle) testleri çalıştırır, kurulum dosyalarını derler (ci.yml) ve hepsi geçerse
+# package.json'daki sürümle (örn. v1.2.0) GitHub Releases'e yayınlar. Sürüm notu = son commit mesajı.
+# Dosya adları sabittir; uygulamanın güncelleyicisi West-Launcher-* adlarını arar, bu yüzden her dosya iki adla yüklenir.
 name: Sürüm yayınla
 
 on:
   push:
     branches: [main]
     paths:
-      - "crates/**"
       - "src/**"
       - "src-tauri/**"
       - "scripts/**"
@@ -24,49 +23,11 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows
-          - os: ubuntu-22.04
-            platform: linux
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Linux bağımlılıkları
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev libgl1-mesa-dev libssl-dev pkg-config \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libfuse2 file xdg-utils
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-
-      - uses: swatinem/rust-cache@v2
-
-      - name: Kurulum dosyalarını derle
-        shell: bash
-        run: scripts/package-rust.sh ${{ matrix.platform }}
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-${{ matrix.platform }}
-          path: dist-rust/West-*
-          if-no-files-found: error
+  ci:
+    uses: ./.github/workflows/ci.yml
 
   publish:
-    needs: build
+    needs: ci
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +35,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: dist-*
-          path: dist-rust
+          path: dist-kurulum
           merge-multiple: true
 
       - name: Sürümü yayınla
@@ -85,12 +46,12 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v$(node -p "require('./package.json').version")"
-          ls -l dist-rust
+          ls -l dist-kurulum
           printf '%s\n' "$NOTES" > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "West Client $TAG" --notes-file notes.md --draft=false
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --title "West Client $TAG" --notes-file notes.md
           fi
-          gh release upload "$TAG" dist-rust/West-* --clobber
+          gh release upload "$TAG" dist-kurulum/West-* --clobber
           echo "Yayınlandı: $TAG"
