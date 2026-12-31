@@ -51,7 +51,7 @@ export function Splash() {
             </motion.h1>
           </div>
           <motion.span className="splash-sub" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: reduce ? 0 : 1.5 }}>
-            {tx("Minecraft, kendi tarzında.")}
+            {tx("Minecraft'ın yeni rotası.")}
           </motion.span>
         </motion.div>
       )}

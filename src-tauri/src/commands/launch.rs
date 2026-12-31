@@ -504,6 +504,13 @@ pub async fn run_prepared(app: &AppHandle, id: &str, mode: LaunchMode, p: &Prepa
         }
         let crashed = matches!(code, Some(c) if c != 0 && c != -1);
         if crashed && mode == LaunchMode::Play && !relaunching {
+            if let Ok(inst) = mgr.get(&exit_id) {
+                let (app, dir) = (exit_app.clone(), exit_game_dir.clone());
+                tauri::async_runtime::spawn(async move {
+                    let loader = crate::packsync::loader_name(inst.loader.kind).to_string();
+                    crate::crashreport::game(&app.state::<AppState>(), dir, inst.mc_version, loader).await;
+                });
+            }
             let name = mgr.get(&exit_id).map(|i| i.name).unwrap_or_default();
             crate::notify::send(&exit_app, &crate::i18n::t("Oyun çöktü"), &crate::i18n::tf("{0} beklenmedik şekilde kapandı. Ayrıntılar ve çözüm için West Client'ı aç.", &[&name]), false);
         }

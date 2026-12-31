@@ -21,6 +21,7 @@ const DEFAULT: Settings = {
   onboardingDone: false,
   companionEnabled: true,
   discordRpc: true,
+  crashReports: false,
   discordJoin: true,
   cloudBackupAuto: false,
   discordClientId: null,

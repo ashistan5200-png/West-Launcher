@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file-set>
+      <include path="West-*-Setup.exe" min-matches="2" max-matches="2" product-name="West Client" />
+      <for-each>
+        <authenticode-sign description="West Client" description-url="https://westclient.app" />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

@@ -17,6 +17,8 @@ import { useContent } from "@/stores/content";
 import { InstanceBanner } from "@/components/InstanceBanner";
 import { InstanceIcon } from "@/components/InstanceIcon";
 import { Logo } from "@/components/Logo";
+import { WrappedBanner } from "@/components/wrapped/Wrapped";
+import { useWrapped } from "@/stores/wrapped";
 import { ServerPrepModal } from "@/components/features/ServerPrepModal";
 import { FpsPackModal } from "@/components/features/FpsPackModal";
 import { api, events, isTauri } from "@/lib/ipc";
@@ -260,6 +262,8 @@ export function HomePage() {
         </div>
       </header>
 
+      <WrappedBanner />
+
       {/* ── Sahne: devam et ── */}
       <section className={clsx("hx-hero ux-card", heroRunning && "live")}>
         <InstanceBanner instance={hero} className="hx-hero-bg" wide />
@@ -486,7 +490,7 @@ function WeekCard({ week, onHide }: { week: HomeSummary["week"] | null; onHide: 
     return out;
   }, []);
   return (
-    <Card title={tx("Bu hafta")} onHide={onHide} className="hx-week">
+    <Card title={tx("Bu hafta")} onHide={onHide} className="hx-week" action={<button className="btn-link" onClick={useWrapped.getState().show}>{tx("Yılın özeti")} <ArrowRight size={13} /></button>}>
       <div className="hx-big">{week ? (week.total > 0 ? formatDuration(week.total) : tx("Henüz oynamadın")) : "…"}</div>
       <span className="hx-sub">{week?.topInstance ? tx("En çok: {0}", week.topInstance) : tx("Son 7 gün")}</span>
       <div className="hx-bars" aria-hidden>

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
 import {
-  Boxes, Compass, CornerDownLeft, Download, Eye, EyeOff, FileText, FolderOpen, Globe2, Home, Images, Import, Languages,
+  Boxes, CalendarDays, Compass, CornerDownLeft, Download, Eye, EyeOff, FileText, FolderOpen, Globe2, Home, Images, Import, Languages,
   Library, Link, Music, Newspaper, Plus, RefreshCw, Search, Server, Settings, Settings2, Shirt, Sparkles, UserRound, Users, Wand2,
 } from "lucide-react";
 import { api, isTauri } from "@/lib/ipc";
@@ -17,6 +17,7 @@ import { useAccounts } from "@/stores/accounts";
 import { useOnboarding } from "@/stores/onboarding";
 import { useContent } from "@/stores/content";
 import { useUpdate } from "@/stores/update";
+import { useWrapped } from "@/stores/wrapped";
 import { usePet } from "@/stores/pet";
 import { SETTINGS_INDEX, SETTINGS_TABS } from "@/pages/settingsIndex";
 import { anyModalOpen } from "./Modal";
@@ -81,7 +82,7 @@ function useHotkey() {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== "KeyK") return;
       const ob = useOnboarding.getState();
       const pal = usePalette.getState();
-      if (!pal.open && (!ob.splashDone || ob.setupOpen || ob.locked !== false || anyModalOpen())) return;
+      if (!pal.open && (!ob.splashDone || ob.setupOpen || ob.locked !== false || anyModalOpen() || useWrapped.getState().open)) return;
       e.preventDefault();
       e.stopPropagation();
       pal.toggle();
@@ -457,6 +458,7 @@ function useCommands(): Cmd[] {
     act("connect", tx("Sunucuya adresle bağlan"), <Link size={16} />, () => navigate("/servers?connect=1"), "ip adres join katıl server bağlan");
     act("import", tx("Başka launcher'dan aktar"), <Import size={16} />, () => useOnboarding.getState().openWizard(), "import içe aktar prism multimc modrinth curseforge tlauncher");
     act("update", tx("Güncellemeleri denetle"), <RefreshCw size={16} />, () => void checkUpdate(), "update sürüm yeni version");
+    act("wrapped", tx("Yılın özeti"), <CalendarDays size={16} />, () => useWrapped.getState().show(), "wrapped yıl özet istatistik recap jahresrückblick saat");
     act("tour", tx("Tanıtım turunu başlat"), <Sparkles size={16} />, () => {
       navigate("/");
       useOnboarding.getState().startTour();

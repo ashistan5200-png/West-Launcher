@@ -1,9 +1,9 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { phaseAt, useSkyMode, type SkyMode } from "@/lib/sky";
 
-type Phase = Exclude<SkyMode, "auto">;
+export type Phase = Exclude<SkyMode, "auto">;
 
-interface Look {
+export interface Look {
   /** Yukarıdan ufka gökyüzü durakları */
   stops: [string, string, string, string];
   sun: string;
@@ -17,14 +17,14 @@ interface Look {
   moon?: boolean;
 }
 
-const LOOKS: Record<Phase, Look> = {
+export const LOOKS: Record<Phase, Look> = {
   dusk: { stops: ["#0e0d33", "#47236e", "#d6506f", "#ff9a52"], sun: "#ffe0a3", lift: 24, x: 66, ridges: ["#3a1d5e", "#26134a", "#150d30"], stars: 26, glow: "255 140 80" },
   night: { stops: ["#04051a", "#0b0f3e", "#171d5c", "#28307f"], sun: "#e9edff", lift: 52, x: 22, ridges: ["#161b50", "#0f1440", "#090c2a"], stars: 90, glow: "120 130 255", moon: true },
   dawn: { stops: ["#13143c", "#51347f", "#e9778c", "#ffc27a"], sun: "#fff0c2", lift: 12, x: 30, ridges: ["#4b2f78", "#33205c", "#1b1238"], stars: 14, glow: "255 170 110" },
   day: { stops: ["#10357a", "#2a6bb8", "#66b0e6", "#bde2f4"], sun: "#fff6cf", lift: 58, x: 74, ridges: ["#2f679a", "#23517f", "#193c61"], stars: 0, glow: "255 240 190" },
 };
 
-const rand = (s: number) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+export const rand = (s: number) => () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
 
 /** Basamaklı (voxel) dağ silüeti: sabit tohumdan, her yenilemede aynı */
 function ridgePath(seed: number, cols: number, base: number, amp: number, step: number): string {
@@ -46,7 +46,7 @@ function ridgePath(seed: number, cols: number, base: number, amp: number, step: 
   return `${d} V${H}Z`;
 }
 
-const RIDGES = [
+export const RIDGES = [
   ridgePath(11, 80, 100, 50, 32),
   ridgePath(29, 80, 150, 40, 32),
   ridgePath(53, 80, 198, 28, 32),
@@ -58,7 +58,7 @@ function disc(r: number): { x: number; y: number }[] {
   for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.4) out.push({ x: x + r, y: y + r });
   return out;
 }
-const DISC = disc(8);
+export const DISC = disc(8);
 
 function Star({ i, seed }: { i: number; seed: number }) {
   const r = rand(seed * 977 + i * 131);

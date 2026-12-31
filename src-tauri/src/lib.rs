@@ -7,6 +7,7 @@ pub mod content;
 pub mod core;
 pub mod discord;
 pub mod crash;
+pub mod crashreport;
 pub mod error;
 pub mod features;
 pub mod stutter;
@@ -55,6 +56,7 @@ pub fn run() {
     paths::migrate_layout(&paths);
     // Launcher bir av sırasında kapandıysa Ashi'nin kapattığı modları geri aç
     crash::bisect::restore_all(&paths.instances());
+    crashreport::install_panic_hook(&paths.root);
     let state = AppState::new(paths);
     let effect = state.settings.read().theme.window_effect.clone();
 
@@ -79,6 +81,8 @@ pub fn run() {
             let window = app.get_webview_window("main").expect("main window");
             commands::window::apply_effect(&window, &effect);
             commands::updater::spawn_background(app.handle().clone());
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move { crashreport::flush(&handle.state::<AppState>()).await });
             livemods::set_app(app.handle());
             commands::invite::bind_deep_links(app.handle());
             commands::content::spawn_pack_update_check(app.handle().clone());

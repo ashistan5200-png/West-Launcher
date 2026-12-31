@@ -195,8 +195,8 @@ export function SetupWizard() {
             {step === "welcome" && (
               <div className="setup-body">
                 <Logo size={34} />
-                <h2>{tx("West Client'a hoş geldin")}</h2>
-                <p>{tx("Ben Ashi. Seni birkaç adımda hazır edeyim: hesabını bağlayalım, eski paketlerini taşıyalım, sonra oyuna.")}</p>
+                <h2>{tx("Minecraft'ın yeni rotası.")}</h2>
+                <p>{tx("West Client'a hoş geldin, ben Ashi. Hesabını bağlayalım, eski paketlerini taşıyalım; sonra yola çıkarız.")}</p>
               </div>
             )}
 

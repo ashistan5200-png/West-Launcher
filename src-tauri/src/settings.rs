@@ -126,6 +126,8 @@ pub struct Settings {
     /// Discord Rich Presence (Discord Developer Portal'daki uygulama kimliği gerekir)
     pub discord_rpc: bool,
     pub discord_client_id: Option<String>,
+    /// Hatanın türü ve yığın izi West Client'a gönderilsin mi (crashreport.rs); yalnızca kullanıcı açarsa
+    pub crash_reports: bool,
     /// Discord durumunda "Birlikte oyna" düğmesi (paketin mod listesi ve sunucu adresi davetle paylaşılır)
     pub discord_join: bool,
     /// Yeni sürüm bulununca arka planda indir (kurulum yine kullanıcı onayıyla)
@@ -170,6 +172,7 @@ impl Default for Settings {
             discord_rpc: true,
             discord_client_id: None,
             discord_join: true,
+            crash_reports: false,
             auto_update: true,
             music: true,
             music_in_game: true,

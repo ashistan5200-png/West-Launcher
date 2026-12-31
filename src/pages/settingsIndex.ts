@@ -32,6 +32,6 @@ export const SETTINGS_INDEX: [SettingsTab, string, string?][] = [
   ["baslatma", tx("Başlatma öncesi komut"), "pre-launch hook"], ["baslatma", tx("Oyun sonrası komut"), "post-exit hook"], ["baslatma", tx("Sarmalayıcı komut"), "wrapper gamemode prime-run mangohud"],
   ["performans", tx("Performans modu")], ["performans", tx("Optimizasyon modlarını kur"), "sodium lithium"], ["performans", tx("Grafikleri hafiflet")],
   ["indirme", tx("Aynı anda indirme")], ["indirme", tx("İndirme önbelleği"), "cache"], ["indirme", tx("Depolama"), "disk boyut storage yer çöp"],
-  ["gizlilik", tx("Launcher kilidi"), "şifre password"],
+  ["gizlilik", tx("Launcher kilidi"), "şifre password"], ["gizlilik", tx("Hata raporu gönder"), "çökme crash rapor"],
   ["guncelleme", tx("Otomatik indir"), "update"], ["gelismis", tx("Veri klasörü")], ["gelismis", tx("Discord uygulama kimliği")], ["gelismis", tx("Ayarları sıfırla"), "reset"],
 ];

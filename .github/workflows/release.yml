@@ -26,8 +26,42 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  publish:
+  # Windows imzası: SIGNPATH_ORGANIZATION_ID değişkeni tanımlanana kadar atlanır (belgeler/imza/basvuru.md)
+  sign:
     needs: ci
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: İmzalanacak dosyayı bul
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[]|select(.name=="dist-windows")][0].id // empty')
+          test -n "$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: west-client
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.find.outputs.id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 14400
+          output-artifact-directory: imzali
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imzali-windows
+          path: imzali/West-*
+          if-no-files-found: error
+
+  publish:
+    needs: [ci, sign]
+    if: ${{ !cancelled() && needs.ci.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +71,12 @@ jobs:
           pattern: dist-*
           path: dist-kurulum
           merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        if: needs.sign.result == 'success'
+        with:
+          name: imzali-windows
+          path: dist-kurulum
 
       - name: Sürümü yayınla
         shell: bash

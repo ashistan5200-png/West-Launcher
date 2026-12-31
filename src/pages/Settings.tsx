@@ -786,6 +786,7 @@ function SecretInput({ name, onSaved }: { name: "curseforge"; onSaved?: (has: bo
 
 /** Launcher kilidi: açılışta şifre sorulur. Şifre yalnızca Argon2 özeti olarak saklanır. */
 function SecurityTab() {
+  const { settings, update } = useSettings();
   const [has, setHas] = useState<boolean | null>(null);
   const [pw, setPw] = useState("");
   const [visible, setVisible] = useState(false);
@@ -820,6 +821,9 @@ function SecurityTab() {
         <button className="btn btn-primary btn-sm" disabled={pw.length < 4} onClick={() => void save(pw)}><KeyRound size={14} /> {has ? tx("Değiştir") : tx("Kilitle")}</button>
       </div>
       {msg && <p className={clsx("hint set-note", !msg.ok && "error")}>{msg.text}</p>}
+      <Row title={tx("Hata raporu gönder")} desc={tx("Oyun ya da launcher çökünce hatanın türü ve kod satırları bize gelir; sorunu daha çabuk buluruz. Adın, hesabın, dosya yolların, dünya ve sunucu adların gönderilmez.")}>
+        <Toggle label={tx("Hata raporu gönder")} on={settings.crashReports ?? false} onChange={(v) => void update({ crashReports: v })} />
+      </Row>
     </Group>
   );
 }

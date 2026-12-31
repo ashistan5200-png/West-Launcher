@@ -28,7 +28,7 @@ async fn main() {
     let log = Arc::new(std::sync::Mutex::new(std::fs::File::create(root.join("game.log")).unwrap()));
     let l2 = log.clone();
     let (tx, rx) = std::sync::mpsc::channel();
-    let _h = launch::spawn(&j.path, args, &game, "", Arc::new(move |line, _| { use std::io::Write; let _ = writeln!(l2.lock().unwrap(), "{line}"); }), Arc::new(move |code| { let _ = tx.send(code); })).await.unwrap();
+    let _h = launch::spawn(&j.path, args, &game, "", false, Arc::new(move |line, _| { use std::io::Write; let _ = writeln!(l2.lock().unwrap(), "{line}"); }), Arc::new(move |code| { let _ = tx.send(code); })).await.unwrap();
     println!("oyun başlatıldı (pid {})", _h.pid);
     let wait: u64 = std::env::var("GAME_WAIT").ok().and_then(|s| s.parse().ok()).unwrap_or(400);
     match rx.recv_timeout(std::time::Duration::from_secs(wait)) { Ok(c) => println!("oyun kapandı: {:?}", c), Err(_) => println!("oyun hâlâ çalışıyor") }

@@ -41,6 +41,8 @@ import { useInstances } from "@/stores/instances";
 import { Sky } from "@/components/Sky";
 import { AppCrash, Boundary, PageCrash, Quiet } from "@/components/ErrorBoundary";
 import { usePalette } from "@/stores/palette";
+import { WrappedHost } from "@/components/wrapped/Wrapped";
+import { useWrapped } from "@/stores/wrapped";
 import { CommandPalette, PaletteHotkey } from "@/components/CommandPalette";
 
 export default function App() {
@@ -154,6 +156,7 @@ export default function App() {
           <PaletteHotkey />
           <Quiet name="komut paleti" resetKey={route} notice onCatch={() => usePalette.getState().hide()}><CommandPalette /></Quiet>
           <Quiet name="sağ tık menüsü" resetKey={route}><ContextMenu /></Quiet>
+          <Quiet name="yıl özeti" resetKey={route} notice onCatch={() => useWrapped.getState().hide()}><WrappedHost /></Quiet>
           <LockScreen />
           <Quiet name="ipuçları"><TooltipLayer /></Quiet>
           <Quiet name="açılış"><Splash /></Quiet>

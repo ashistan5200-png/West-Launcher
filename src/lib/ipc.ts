@@ -10,7 +10,7 @@ import type { CrashAnalysis, FixReport, PackUpdate,
   AccountView, Cape, DeviceCode, MsLoginEvent, Skin, PortItem, PortResult, GameMode, GameModes, ModeApplyReport,
   ContentHit, ContentKind, ContentSource, InstallReport, InstalledContent, SearchQuery, SearchResult, SecretStatus, ServerProbe, ServerPrepResult, FpsItem, Precheck, PerfReport, SyncStatus, SetImportReport, InviteInfo, CloudList, ListedServer,
   GameExit, GameLog, Hardware, Instance, JavaInstall, JvmProfile, LoaderKind,
-  StutterReport, LoaderVersion, ManifestEntry, NewInstance, Progress, RunningInfo, Settings,
+  StutterReport, Wrapped, LoaderVersion, ManifestEntry, NewInstance, Progress, RunningInfo, Settings,
 } from "./types";
 
 /** Rust komutlarının tek, tipli giriş noktası. */
@@ -233,6 +233,8 @@ export const api = {
   shareScreenshot: (path: string) => invoke<string>("share_screenshot", { path }),
   copyPngBytes: (pngBase64: string) => invoke<void>("copy_png_bytes", { pngBase64 }),
   exportScreenshot: (path: string, dest: string) => invoke<void>("export_screenshot", { path, dest }),
+  /** Yılın özeti; yıl verilmezse gösterilecek yılı arka uç seçer (ocakta biten yıl) */
+  wrapped: (year: number | null, lang: string) => invoke<Wrapped>("wrapped", { year, lang }),
   exportPng: (dest: string, pngBase64: string) => invoke<void>("export_png", { dest, pngBase64 }),
   deleteScreenshot: (path: string) => invoke<void>("delete_screenshot", { path }),
   saveScreenshotEdit: (source: string, pngBase64: string) => invoke<Screenshot>("save_screenshot_edit", { source, pngBase64 }),

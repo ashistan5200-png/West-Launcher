@@ -15,7 +15,7 @@
 <main class="doc">
   <a class="brand" href="./"><img src="assets/icon-256.png" alt=""> West <b>Client</b></a>
   <h1>Gizlilik ve KVKK aydınlatma metni</h1>
-  <p class="muted">Son güncelleme: Aralık 2026 · Sürüm 0.7</p>
+  <p class="muted">Son güncelleme: Aralık 2026 · Sürüm 1.0</p>
 
   <p>West Client, bilgisayarında çalışan ücretsiz ve açık kaynak bir Minecraft launcher'ıdır. Çoğu özelliği hesap açmadan, internet dışında hiçbir veri göndermeden çalışır. Bu sayfa, hangi durumda hangi verinin işlendiğini sade bir dille anlatır.</p>
 
@@ -23,7 +23,8 @@
   <ul>
     <li>Instance'lar, dünyalar, modlar, ekran görüntüleri, ayarlar ve loglar bilgisayarında durur; West sunucularına gönderilmez.</li>
     <li>Microsoft hesabıyla girişte oturum anahtarları bilgisayarındaki bir dosyada tutulur ve arayüze gönderilmez. West Client Microsoft şifreni görmez ve kaydetmez.</li>
-    <li>Arayüz hataları yalnızca bilgisayarındaki <code>launcher.log</code> dosyasına yazılır.</li>
+    <li>Arayüz hataları bilgisayarındaki <code>launcher.log</code> dosyasına yazılır.</li>
+    <li>Yılın özeti yalnızca bilgisayarındaki kayıtlardan hesaplanır; paylaşım kartını sen paylaşmadıkça kimse görmez.</li>
   </ul>
 
   <h2>West hesabı açarsan</h2>
@@ -35,6 +36,10 @@
     <li><b>Birlikte oyna:</b> Discord daveti için oluşturulan geçici davet kodu ve sunucu adresi.</li>
   </ul>
 
+  <h2>Hata raporu açarsan</h2>
+  <p>Ayarlar → Gizlilik ve güvenlik → "Hata raporu gönder" varsayılan olarak kapalıdır. Açarsan oyun ya da launcher çöktüğünde yalnızca şunlar gönderilir: hatanın türü, ilgili kod satırları, West Client, Minecraft ve mod yükleyici sürümü, işletim sisteminin türü. Raporlar Supabase üzerindeki West veritabanında 90 gün tutulur ve silinir.</p>
+  <p>Hesabın ve IP adresin rapora yazılmaz. Dosya yolları, adresler ve bu bilgisayardaki oyuncu ve paket adları gönderilmeden önce metinden silinir. Dilediğin an kapatabilirsin.</p>
+
   <h2>Üçüncü taraflar</h2>
   <ul>
     <li><b>Microsoft / Mojang:</b> giriş, skin ve sürüm indirmeleri.</li>
@@ -43,6 +48,13 @@
     <li><b>Discord:</b> Ayarlardaki "Discord'da göster" açıksa ve Discord uygulaman çalışıyorsa durumun Discord'a yazılır; "Birlikte oyna" düğmesi açıksa paketin mod listesi ve sunucu adresi 7 günlük bir davetle paylaşılır. İstediğinde kapatabilirsin.</li>
     <li><b>GitHub:</b> güncelleme denetimi ve indirme dosyaları.</li>
     <li><b>Google Fonts:</b> bu sitedeki yazı tipi.</li>
+  </ul>
+
+  <h2 id="imza">Code signing policy</h2>
+  <p>Windows kurulum dosyasının imzası için SignPath Foundation'a başvuruyoruz; şu anki sürümler imzasızdır. Kurulum dosyaları yalnızca açık kaynak depodan, GitHub Actions üzerinde derlenir.</p>
+  <ul>
+    <li><b>Committer, reviewer, approver:</b> <a class="amber" href="https://github.com/ashistan5200-png">ashistan5200-png</a></li>
+    <li><b>Privacy policy:</b> bu sayfa.</li>
   </ul>
 
   <h2>Çerezler ve takip</h2>

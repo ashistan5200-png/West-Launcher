@@ -94,6 +94,8 @@ export interface Settings {
   onboardingDone: boolean;
   companionEnabled: boolean;
   discordRpc: boolean;
+  /** Hata raporu gönder (varsayılan kapalı) */
+  crashReports: boolean;
   /** Discord durumunda "Birlikte oyna" düğmesi */
   discordJoin: boolean;
   /** Oyun kapanınca paketi ve değişen dünyaları buluta yedekle */
@@ -644,3 +646,30 @@ export interface DataPack { file: string; name: string; enabled: boolean; dir: b
 export interface StutterFix { kind: "memory" | "jvm" | "render" | "fps-pack"; label: string }
 export interface StutterCause { kind: string; title: string; detail: string; evidence: string[]; confidence: "high" | "medium"; fix: StutterFix | null }
 export interface StutterReport { causes: StutterCause[]; summary: string; hasData: boolean }
+
+/** Yıl özeti (src-tauri/src/wrapped.rs) */
+export interface WrappedNamed { id: string; name: string; count: number }
+export interface Wrapped {
+  year: number;
+  /** Kaydı olan yıllar, yeniden eskiye */
+  years: number[];
+  /** Saniye */
+  total: number;
+  /** "2026-12-31" → saniye */
+  days: Record<string, number>;
+  hours: number[];
+  sessions: number;
+  longest: number;
+  packs: WrappedNamed[];
+  places: { name: string; secs: number; server: boolean }[];
+  stats: {
+    distanceCm: number; jumps: number; deaths: number; kills: number; mined: number; crafted: number; diamonds: number;
+    /** İstatistik tutulan dünyalarda geçen süre */
+    secs: number;
+    blocks: WrappedNamed[];
+    mobs: WrappedNamed[];
+    nemesis: WrappedNamed | null;
+  };
+  /** Dünya sayaçları yalnızca bu yılın değil, baştan beri toplam */
+  first: boolean;
+}
