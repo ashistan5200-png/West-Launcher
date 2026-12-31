@@ -14,10 +14,40 @@ const load = (src: string) => new Promise<HTMLImageElement | null>((ok) => {
   img.src = src;
 });
 
+/** Karakterin 3B portresi; çizilemezse null (kart düz çizimle sürer) */
+async function portrait(skin: { dataUrl: string; slim: boolean }): Promise<HTMLCanvasElement | null> {
+  try {
+    const { SkinViewer } = await import("skinview3d");
+    const v = new SkinViewer({ width: 620, height: 900, pixelRatio: 1, renderPaused: true, preserveDrawingBuffer: true, fov: 30, zoom: 0.86 });
+    try {
+      await v.loadSkin(skin.dataUrl, { model: skin.slim ? "slim" : "default" });
+      v.globalLight.intensity = 2.4;
+      v.cameraLight.intensity = 1.1;
+      v.playerWrapper.rotation.y = 0.5;
+      const s = v.playerObject.skin;
+      s.rightArm.rotation.set(-2.75, 0, -0.32);
+      s.leftArm.rotation.set(0.25, 0, 0.2);
+      s.rightLeg.rotation.x = -0.24;
+      s.leftLeg.rotation.x = 0.24;
+      s.head.rotation.set(-0.1, -0.25, 0);
+      v.render();
+      const out = document.createElement("canvas");
+      out.width = 620;
+      out.height = 900;
+      out.getContext("2d")!.drawImage(v.canvas, 0, 0);
+      return out;
+    } finally {
+      v.dispose();
+    }
+  } catch {
+    return null;
+  }
+}
+
 /** Paylaşım kartı (1080×1920, hikâye ölçüsü). Dünya ve sunucu adları bilerek yazılmaz. */
 export async function drawCard(cv: HTMLCanvasElement, w: Wrapped, player: string, skin: { dataUrl: string; slim: boolean }) {
   await Promise.all([document.fonts.load(`800 200px ${DISPLAY}`), document.fonts.load(`700 40px ${BODY}`)]).catch(() => {});
-  const img = await load(skin.dataUrl);
+  const [img, hero] = await Promise.all([load(skin.dataUrl), portrait(skin)]);
   const g = cv.getContext("2d");
   if (!g) return;
   const W = 1080, H = 1920, L = LOOKS.dusk, M = 84;
@@ -62,7 +92,7 @@ export async function drawCard(cv: HTMLCanvasElement, w: Wrapped, player: string
     return g.measureText(t).width;
   };
   const dim = "rgb(255 255 255 / .74)";
-  text(player, M, 150, `700 44px ${BODY}`, dim);
+  if (player) text(player, M, 150, `800 60px ${DISPLAY}`, "#fff", 620);
   text(String(w.year), W - M, 150, `800 60px ${DISPLAY}`, "#fff", 300, "right");
 
   const total = num(hoursOf(w.total), w.total >= 36000 ? 0 : 1);
@@ -76,7 +106,7 @@ export async function drawCard(cv: HTMLCanvasElement, w: Wrapped, player: string
     [tx("Ben bir"), PERSONA[persona(w)].name],
     [tx("Oynadığım gün"), num(c.played)],
     [tx("Yol"), s.distanceCm >= 5e4 ? `${num(s.distanceCm / 1e5)} km` : ""],
-    [tx("Kazılan blok"), s.mined > 0 ? num(s.mined) : ""],
+    [tx("En uzun seri"), tx("{0} gün", c.streak)],
     [tx("Ölüm"), s.secs > 0 ? num(s.deaths) : ""],
   ];
   cells.filter(([, v]) => v).forEach(([k, v], i) => {
@@ -85,7 +115,14 @@ export async function drawCard(cv: HTMLCanvasElement, w: Wrapped, player: string
     text(v, x, y + 62, `800 58px ${DISPLAY}`, "#fff", 430);
   });
 
-  if (img) {
+  if (hero) {
+    g.save();
+    g.shadowColor = "rgb(10 6 30 / .55)";
+    g.shadowBlur = 50;
+    g.shadowOffsetY = 24;
+    g.drawImage(hero, 20, 1085, 540, 784);
+    g.restore();
+  } else if (img) {
     const small = document.createElement("canvas");
     small.width = 16;
     small.height = 32;

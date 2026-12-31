@@ -12,7 +12,29 @@
 .wr-back.cave .wr-world { transform: translateY(-100%); }
 .wr-back.cave .wr-rock { transform: none; }
 /* Yazı her gökyüzünde okunsun: soldan gelen gölge */
-.wr-shade { background: linear-gradient(90deg, rgb(6 5 26 / 0.72), rgb(6 5 26 / 0.42) 45%, transparent 82%), linear-gradient(0deg, rgb(6 5 26 / 0.4), transparent 40%); }
+.wr-shade { background: linear-gradient(90deg, rgb(6 5 26 / 0.78), rgb(6 5 26 / 0.5) 34%, transparent 66%), linear-gradient(0deg, rgb(6 5 26 / 0.3), transparent 30%); }
+/* 3B'de çukura düşülene kadar yeryüzü yerinde kalır */
+.wr-back.solid.cave .wr-world, .wr-back.solid.cave .wr-rock { transition-delay: 1.3s; transition-duration: 0.9s; }
+.wr-back.solid .sk-ridge { bottom: 40%; }
+.wr-stage { position: absolute; inset: 0; opacity: 0; transition: opacity 0.7s ease; }
+.wr-stage.on { opacity: 1; }
+.wr-3d { display: block; width: 100%; height: 100%; }
+
+.wr-scene.leaving { pointer-events: none; animation: wr-leave 0.3s ease-in forwards; }
+@keyframes wr-leave { to { opacity: 0; transform: translateX(-70px); } }
+
+/* Harfler ve sayaç makaraları */
+.wr-word { display: inline-block; white-space: nowrap; }
+.wr-word > span { display: inline-block; transform-origin: 0 100%; }
+.wr-count { display: inline-flex; }
+.wr-reel { position: relative; display: inline-block; overflow: hidden; height: 1.02em; vertical-align: top; }
+.wr-reel b { visibility: hidden; font-weight: inherit; }
+.wr-reel i { position: absolute; left: 0; right: 0; top: 0; font-style: normal; }
+.wr-reel u { display: block; height: 1.02em; text-decoration: none; text-align: center; }
+/* 3B sahne sağda durur: yazı sol yarıda kalır */
+.wr-scene.solid:not(.s-share) .wr-in > * { max-width: min(37vw, 620px); }
+@media (min-width: 1500px) and (min-height: 900px) { .wr-scene.solid:not(.s-share) .wr-in > * { max-width: min(29vw, 620px); } }
+.wr-scene.solid .wr-title { font-size: clamp(44px, 6.4vh + 1.6vw, 104px); text-shadow: 0 4px 30px rgb(6 5 26 / 0.45); }
 
 .wr-top { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 14px 16px 14px clamp(28px, 6vw, 96px); }
 .wr-progress { flex: 1; display: flex; gap: 5px; pointer-events: none; margin-right: 12px; }
@@ -61,14 +83,16 @@ select.wr-years { flex: none; width: auto; height: 32px; padding: 0 10px; border
 .wr-hours .peak i { background: #ff8a4c; }
 .wr-hours em { height: 18px; font-style: normal; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 .wr-hours .peak em { font-weight: 800; }
-.wr-route { display: block; width: min(720px, 100%); margin-top: 34px; overflow: visible; }
 
-.wr-persona { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: center; gap: 24px; }
-.wr-skin { cursor: grab; }
-.wr-skin canvas { max-height: 72vh; object-fit: contain; }
 .wr-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(24px, 6vw, 90px); align-items: center; }
 .wr-scene.s-share { cursor: default; }
-.wr-card { height: min(78vh, 900px); width: auto; border-radius: 22px; box-shadow: 0 30px 90px rgb(4 3 20 / 0.6); margin-right: 60px; }
+.wr-card { height: min(78vh, 900px); width: auto; border-radius: 22px; box-shadow: 0 30px 90px rgb(4 3 20 / 0.6); display: block; }
+@media (min-width: 1500px) and (min-height: 900px) { .wr-card { height: 61vh; } }
+.wr-card-in { perspective: 1200px; margin-right: 60px; transform-style: preserve-3d; }
+.wr-tilt { position: relative; border-radius: 22px; overflow: hidden; transition: transform 0.25s ease-out; }
+/* Karttan geçen ışık */
+.wr-tilt::after { content: ""; position: absolute; inset: -20%; pointer-events: none; background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / 0.34) 50%, transparent 58%); transform: translateX(-75%); animation: wr-shine 5s 2.6s ease-in-out infinite; }
+@keyframes wr-shine { 0% { transform: translateX(-75%); } 34%, 100% { transform: translateX(75%); } }
 .wr-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
 .wr-msg { min-height: 24px; margin: 16px 0 0; }
 
@@ -77,4 +101,4 @@ select.wr-years { flex: none; width: auto; height: 32px; padding: 0 10px; border
 .wr-banner .grow { flex: 1; font-weight: 600; }
 .wr-banner .icon-btn { color: #fff; }
 
-:root[data-motion="reduced"] .wr * { transition: none !important; }
+:root[data-motion="reduced"] .wr * { transition: none !important; animation: none !important; }

@@ -29,6 +29,12 @@ struct Totals {
     servers: BTreeMap<String, Counts>,
     /// "paket/klasör" → dünya istatistikleri ("custom:deaths", "mined:minecraft:stone" …)
     stats: BTreeMap<String, Counts>,
+    /// "paket/klasör/uuid" → aynı dünyada oynayan başka birinin süresi (sn)
+    mates: Counts,
+    /// Oyuncu kimliği → adı. Oyun adları bir ay sonra unutur, özet unutmasın.
+    people: BTreeMap<String, String>,
+    /// Bu bilgisayardaki oyuncunun kimliği (en çok oynadığı dünyadan)
+    me: String,
 }
 
 /// Sayaçlar hiç geriye gitmez: dünya silinse de o yıl yapılanlar özetten düşmez
@@ -43,7 +49,12 @@ impl Totals {
     fn raise(&mut self, o: Totals) {
         raise(&mut self.packs, o.packs);
         raise(&mut self.worlds, o.worlds);
+        raise(&mut self.mates, o.mates);
         self.names.extend(o.names);
+        self.people.extend(o.people);
+        if !o.me.is_empty() {
+            self.me = o.me;
+        }
         for (k, v) in o.servers {
             raise(self.servers.entry(k).or_default(), v);
         }
@@ -76,21 +87,30 @@ pub struct WorldStats {
     pub jumps: u64,
     pub deaths: u64,
     pub kills: u64,
+    /// Yalnızca oyuncu tipini bulmak için; ekranda gösterilmez
     pub mined: u64,
     pub crafted: u64,
-    pub diamonds: u64,
     /// İstatistik tutulan dünyalarda geçen süre (sn)
     pub secs: u64,
-    pub blocks: Vec<Named>,
     pub mobs: Vec<Named>,
     /// Oyuncuyu en çok öldüren
     pub nemesis: Option<Named>,
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct Mate {
+    pub name: String,
+    pub secs: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Wrapped {
     pub year: i32,
+    /// Oyundaki adı; oyun kaydında yoksa boş
+    pub player: String,
+    /// Aynı dünyada oynadığı kişiler, en çoktan aza
+    pub mates: Vec<Mate>,
     /// Kaydı olan yıllar, yeniden eskiye
     pub years: Vec<i32>,
     pub total: u64,
@@ -131,11 +151,23 @@ fn mod_stats(paths: &Paths, id: &str) -> ModStats {
     read_json(&paths.instance_game_dir(id).join("config").join("west-stats.json")).unwrap_or_default()
 }
 
-/// Bir dünyanın istatistikleri. Dünyada başka oyuncular da olabilir: en uzun süre oynayan (dünyanın sahibi) alınır.
-fn world_stats(world: &Path) -> Option<Counts> {
+/// Oyunun tuttuğu ad listesi (usercache.json): kimlik → ad
+fn known_names(game: &Path) -> BTreeMap<String, String> {
+    #[derive(Deserialize)]
+    struct Row {
+        name: String,
+        uuid: String,
+    }
+    read_json::<Vec<Row>>(&game.join("usercache.json")).unwrap_or_default().into_iter().map(|r| (r.uuid.to_lowercase(), r.name)).collect()
+}
+
+/// Bir dünyada tutulan istatistikler: (oyuncu kimliği, sayaçlar), en uzun süre oynayandan başlayarak.
+/// İlk sıradaki dünyanın sahibi sayılır.
+fn world_stats(world: &Path) -> Vec<(String, Counts)> {
     // 26.x: players/stats, öncesi: stats
-    let rd = std::fs::read_dir(world.join("players").join("stats")).or_else(|_| std::fs::read_dir(world.join("stats"))).ok()?;
-    let mut best: Option<Counts> = None;
+    let rd = std::fs::read_dir(world.join("players").join("stats")).or_else(|_| std::fs::read_dir(world.join("stats")));
+    let Ok(rd) = rd else { return Vec::new() };
+    let mut all = Vec::new();
     for e in rd.flatten() {
         let Some(v) = read_json::<serde_json::Value>(&e.path()) else { continue };
         let Some(groups) = v.get("stats").and_then(|s| s.as_object()) else { continue };
@@ -162,16 +194,20 @@ fn world_stats(world: &Path) -> Option<Counts> {
                 }
             }
         }
-        let ticks = |c: &Counts| c.get("ticks").copied().unwrap_or(0);
-        if best.as_ref().map_or(true, |b| ticks(&c) > ticks(b)) {
-            best = Some(c);
-        }
+        let who = e.path().file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        all.push((who, c));
     }
-    best
+    all.sort_by_key(|(_, c)| std::cmp::Reverse(ticks(c)));
+    all
+}
+
+fn ticks(c: &Counts) -> u64 {
+    c.get("ticks").copied().unwrap_or(0)
 }
 
 fn totals(paths: &Paths, insts: &[Instance]) -> Totals {
     let mut t = Totals::default();
+    let mut longest = 0;
     for i in insts {
         t.packs.insert(i.id.clone(), i.total_play_secs);
         t.names.insert(i.id.clone(), i.name.clone());
@@ -182,11 +218,19 @@ fn totals(paths: &Paths, insts: &[Instance]) -> Totals {
         if !m.servers.is_empty() {
             t.servers.insert(i.id.clone(), m.servers);
         }
-        let Ok(rd) = std::fs::read_dir(paths.instance_game_dir(&i.id).join("saves")) else { continue };
+        let game = paths.instance_game_dir(&i.id);
+        t.people.extend(known_names(&game));
+        let Ok(rd) = std::fs::read_dir(game.join("saves")) else { continue };
         for e in rd.flatten() {
-            if let Some(s) = world_stats(&e.path()) {
-                t.stats.insert(format!("{}/{}", i.id, e.file_name().to_string_lossy()), s);
+            let world = format!("{}/{}", i.id, e.file_name().to_string_lossy());
+            let mut all = world_stats(&e.path()).into_iter();
+            let Some((owner, s)) = all.next() else { continue };
+            if ticks(&s) > longest && t.people.contains_key(&owner) {
+                longest = ticks(&s);
+                t.me = owner;
             }
+            t.stats.insert(world.clone(), s);
+            t.mates.extend(all.map(|(who, c)| (format!("{world}/{who}"), ticks(&c) / 20)));
         }
     }
     t
@@ -340,35 +384,44 @@ fn build_at(paths: &Paths, year: Option<i32>, lang: &str, today: NaiveDate) -> W
             *sum.entry(k).or_default() += v;
         }
     }
+    // Aynı kişinin çevrimdışı ve Microsoft kimliği farklıdır: adla birleştirilir, oyuncunun kendisi sayılmaz
+    let player = end.people.get(&end.me).cloned().unwrap_or_default();
+    let mut mates = Counts::new();
+    for (k, v) in gain(&end.mates, &start.mates) {
+        if let Some(n) = k.rsplit('/').next().and_then(|id| end.people.get(id)).filter(|n| **n != player) {
+            *mates.entry(n.clone()).or_default() += v;
+        }
+    }
+    let mut mates: Vec<Mate> = mates.into_iter().map(|(name, secs)| Mate { name, secs }).collect();
+    mates.sort_by(|a, b| b.secs.cmp(&a.secs).then(a.name.cmp(&b.name)));
+    mates.truncate(6);
+
     let dict = names_of(paths, lang);
-    let group = |g: &str, kind: &str| -> Vec<Named> {
+    let group = |g: &str| -> Vec<Named> {
         sum.iter()
             .filter_map(|(k, v)| {
                 let id = k.strip_prefix(g)?.strip_prefix(':')?;
-                Some(Named { id: id.into(), name: label(&dict, kind, id), count: *v })
+                Some(Named { id: id.into(), name: label(&dict, id), count: *v })
             })
             .collect()
     };
     let one = |k: &str| sum.get(k).copied().unwrap_or(0);
-    let blocks = group("mined", "block");
     let stats = WorldStats {
         distance_cm: one("distance"),
         jumps: one("jump"),
         deaths: one("deaths"),
         kills: one("mob_kills"),
         crafted: one("crafted"),
-        mined: blocks.iter().map(|b| b.count).sum(),
-        diamonds: one("mined:minecraft:diamond_ore") + one("mined:minecraft:deepslate_diamond_ore"),
+        mined: sum.iter().filter(|(k, _)| k.starts_with("mined:")).map(|(_, v)| v).sum(),
         secs: one("ticks") / 20,
-        blocks: top(blocks, 3),
-        mobs: top(group("killed", "entity"), 3),
-        nemesis: top(group("killed_by", "entity"), 1).pop(),
+        mobs: top(group("killed"), 3),
+        nemesis: top(group("killed_by"), 1).pop(),
     };
 
-    Wrapped { year, years: years.into_iter().rev().collect(), total, days, hours, sessions, longest, packs, places, stats, first: prev.is_none() }
+    Wrapped { year, player, mates, years: years.into_iter().rev().collect(), total, days, hours, sessions, longest, packs, places, stats, first: prev.is_none() }
 }
 
-// ───────── Blok ve canlı adları ─────────
+// ───────── Canlı adları ─────────
 
 /// Oyunun kendi çeviri dosyası (indirilmiş bir sürümden). İngilizcesi jar'ın içindedir; o zaman kimlikten üretilir.
 fn names_of(paths: &Paths, lang: &str) -> HashMap<String, String> {
@@ -392,8 +445,8 @@ fn names_of(paths: &Paths, lang: &str) -> HashMap<String, String> {
     HashMap::new()
 }
 
-fn label(dict: &HashMap<String, String>, kind: &str, id: &str) -> String {
-    if let Some(n) = dict.get(&format!("{kind}.{}", id.replace(':', "."))) {
+fn label(dict: &HashMap<String, String>, id: &str) -> String {
+    if let Some(n) = dict.get(&format!("entity.{}", id.replace(':', "."))) {
         return n.clone();
     }
     let s = id.rsplit(':').next().unwrap_or(id).replace('_', " ");
@@ -430,7 +483,7 @@ mod tests {
     fn world(p: &Paths, stone: u64, ticks: u64) {
         let d = p.instance_game_dir("a").join("saves/Ev/players/stats");
         std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(d.join("ben.json"), format!(r#"{{"stats":{{"minecraft:mined":{{"minecraft:stone":{stone}}},"minecraft:custom":{{"minecraft:play_time":{ticks},"minecraft:walk_one_cm":500,"minecraft:fall_one_cm":9}}}}}}"#)).unwrap();
+        std::fs::write(d.join("ben.json"), format!(r#"{{"stats":{{"minecraft:mined":{{"minecraft:stone":{stone}}},"minecraft:killed":{{"minecraft:cave_spider":7}},"minecraft:custom":{{"minecraft:play_time":{ticks},"minecraft:walk_one_cm":500,"minecraft:fall_one_cm":9}}}}}}"#)).unwrap();
         std::fs::write(d.join("misafir.json"), r#"{"stats":{"minecraft:mined":{"minecraft:dirt":999},"minecraft:custom":{"minecraft:play_time":1}}}"#).unwrap();
     }
 
@@ -453,7 +506,7 @@ mod tests {
         log(&p, &[(at(2026, 12, 30, 20), 3600)]);
         let a = build_at(&p, None, "en", day(2026, 12, 31));
         assert_eq!((a.year, a.total, a.stats.mined, a.first), (2026, 3600, 100, true));
-        assert_eq!((a.stats.blocks[0].name.as_str(), a.stats.distance_cm), ("Stone", 500));
+        assert_eq!((a.stats.mobs[0].name.as_str(), a.stats.distance_cm), ("Cave spider", 500));
 
         // Yeni yıl: 40 taş daha
         world(&p, 140, 3000);
@@ -489,6 +542,27 @@ mod tests {
         let w = build_at(&p, None, "en", day(2026, 12, 31));
         assert_eq!((w.total, w.days.len()), (4200, 2));
         assert_eq!((w.places[0].name.as_str(), w.places[1].server), ("Ev", true));
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    #[test]
+    fn people_get_their_real_names() {
+        let p = setup("names");
+        log(&p, &[(at(2026, 12, 30, 20), 3600)]);
+        let g = p.instance_game_dir("a");
+        let d = g.join("saves/Ev/stats");
+        std::fs::create_dir_all(&d).unwrap();
+        for (who, ticks) in [("AA-1", 90_000), ("bb-2", 40_000), ("cc-3", 20_000), ("dd-4", 10_000), ("ee-5", 5_000)] {
+            std::fs::write(d.join(format!("{who}.json")), format!(r#"{{"stats":{{"minecraft:custom":{{"minecraft:play_time":{ticks}}}}}}}"#)).unwrap();
+        }
+        // cc-3: oyuncunun kendi çevrimdışı kimliği; ee-5: adı bilinmiyor
+        std::fs::write(g.join("usercache.json"), r#"[{"name":"Deniz","uuid":"aa-1"},{"name":"Mert","uuid":"bb-2"},{"name":"Deniz","uuid":"cc-3"},{"name":"Ece","uuid":"dd-4"}]"#).unwrap();
+        let w = build_at(&p, None, "tr", day(2026, 12, 31));
+        assert_eq!(w.player, "Deniz");
+        assert_eq!(w.mates.iter().map(|m| (m.name.as_str(), m.secs)).collect::<Vec<_>>(), [("Mert", 2000), ("Ece", 500)]);
+        // Oyun adları unutsa da özet bilir
+        std::fs::remove_file(g.join("usercache.json")).unwrap();
+        assert_eq!(build_at(&p, None, "tr", day(2026, 12, 31)).mates.len(), 2);
         let _ = std::fs::remove_dir_all(&p.root);
     }
 

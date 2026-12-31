@@ -28,7 +28,7 @@ export function WrappedBanner() {
   return (
     <section className="wr-banner">
       <b>{year}</b>
-      <span className="grow">{tx("Yılın hazır. Kaç saat oynadın, nereleri kazdın, kim çıktın?")}</span>
+      <span className="grow">{tx("Yılın hazır. Kaç saat oynadın, kimlerle oynadın, nasıl bir oyuncusun?")}</span>
       <button className="btn btn-primary" onClick={show}>{tx("Özetini aç")} <ArrowRight size={15} /></button>
       <button className="icon-btn" onClick={() => markSeen(year)} aria-label={tx("Kapat")}><X size={15} /></button>
     </section>

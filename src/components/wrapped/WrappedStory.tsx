@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Copy, Download, Loader2, Pause, Play, X } from "lucide-react";
@@ -16,15 +17,19 @@ import { errorText, formatDuration } from "@/lib/format";
 import { getLang, locale, tx } from "@/lib/i18n";
 import { MIN_TOTAL, PERSONA, calendar, distanceAs, hourMood, hoursOf, num, peakHour, persona } from "./facts";
 import { drawCard, toBase64 } from "./card";
-
-const SkinPreview3D = lazy(() => import("@/components/SkinPreview3D"));
+import { World } from "./world";
 
 /**
- * Yılın özeti: bütün yıl tek bir gün gibi anlatılır. Şafakta başlar, güneş yol boyunca ilerler, madene inilir,
- * gece olur ve yeni şafakta paylaşım kartı çıkar. Verisi olmayan sahne hiç gösterilmez.
+ * Yılın özeti: bütün yıl tek bir gün gibi anlatılır. Oyuncunun karakteri 3B bir patikada bölümden bölüme koşar,
+ * güneş yol boyunca ilerler, zindana inilir, gece olur ve yeni şafakta paylaşım kartı çıkar. Verisi olmayan
+ * bölüm hiç gösterilmez. 3B açılamazsa aynı hikâye düz gökyüzü ve çizimlerle sürer.
  */
 
-const SECONDS = 9;
+const SECONDS = 10;
+/** Yazılar, karakter yoldayken beklesin (sn) */
+const Wait = createContext(0.25);
+
+type SkinRef = { dataUrl: string; slim: boolean };
 
 interface Scene {
   id: string;
@@ -32,56 +37,128 @@ interface Scene {
   /** Güneş ya da ayın yeri (yüzde) */
   sun: [number, number];
   cave?: boolean;
+  secs?: number;
   body: ReactNode;
 }
 
-/** Sahne açılınca sıfırdan sayar */
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+/** Sayaç: her hane kendi makarasında döner ve sırayla durur */
 function Count({ to, digits = 0 }: { to: number; digits?: number }) {
   const still = useSettings((s) => s.settings.theme.reduceMotion);
-  const [v, setV] = useState(still ? to : 0);
-  useEffect(() => {
-    if (still) return setV(to);
-    const start = performance.now() + 350;
-    let raf = 0;
-    const step = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / 1500));
-      setV(to * (1 - Math.pow(1 - t, 4)));
-      if (t < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [to, still]);
-  return <>{num(digits ? v : Math.round(v), digits)}</>;
+  const wait = useContext(Wait);
+  const text = num(digits ? to : Math.round(to), digits);
+  if (still) return <>{text}</>;
+  let k = 0;
+  return (
+    <span className="wr-count" role="text" aria-label={text}>
+      {[...text].map((ch, i) => {
+        if (!/\d/.test(ch)) return <span key={i} aria-hidden="true">{ch}</span>;
+        const n = k++;
+        return (
+          <span key={i} className="wr-reel" aria-hidden="true">
+            <b>{ch}</b>
+            <motion.i initial={{ y: "0%" }} animate={{ y: `${-((10 + Number(ch)) / 20) * 100}%` }} transition={{ delay: wait + 0.1, duration: 1.3 + n * 0.22, ease: [0.16, 1, 0.3, 1] }}>
+              {Array.from({ length: 20 }, (_, d) => <u key={d}>{d % 10}</u>)}
+            </motion.i>
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 
-const rise = (i: number) => ({ initial: { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 }, transition: { delay: 0.25 + i * 0.09, duration: 0.6, ease: [0.22, 1, 0.36, 1] as const } });
+/** Başlık harf harf yerine oturur; kelimeler bölünmez */
+function Letters({ text }: { text: string }) {
+  const still = useSettings((s) => s.settings.theme.reduceMotion);
+  const wait = useContext(Wait);
+  if (still) return <>{text}</>;
+  let k = 0;
+  const step = Math.min(0.035, 0.7 / text.length);
+  return (
+    <span role="text" aria-label={text}>
+      {text.split(" ").map((w, i) => (
+        <span key={i} aria-hidden="true">{i > 0 && " "}<span className="wr-word">
+          {[...w].map((ch, j) => <motion.span key={j} initial={{ y: "70%", rotate: 14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ delay: wait + 0.08 + k++ * step, type: "spring", stiffness: 420, damping: 24 }}>{ch}</motion.span>)}
+        </span></span>
+      ))}
+    </span>
+  );
+}
+
+function Rise({ i, children, className, as = "div" }: { i: number; children: ReactNode; className?: string; as?: "div" | "p" | "li" }) {
+  const wait = useContext(Wait);
+  const M = motion[as];
+  return <M className={className} initial={{ opacity: 0, x: -34 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: wait + i * 0.09, duration: 0.6, ease: EASE }}>{children}</M>;
+}
 
 function Head({ kicker, children, note }: { kicker: string; children: ReactNode; note?: ReactNode }) {
+  const wait = useContext(Wait);
   return (
     <header className="wr-head">
-      <motion.p className="wr-kicker" {...rise(0)}>{kicker}</motion.p>
-      <motion.h2 className="wr-title" {...rise(1)}>{children}</motion.h2>
-      {note && <motion.p className="wr-note" {...rise(2)}>{note}</motion.p>}
+      <Rise as="p" i={0} className="wr-kicker">{kicker}</Rise>
+      <motion.h2 className="wr-title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: wait, duration: 0.25 }}>{typeof children === "string" ? <Letters text={children} /> : children}</motion.h2>
+      {note && <Rise as="p" i={5} className="wr-note">{note}</Rise>}
     </header>
   );
 }
 
 function Bars({ items, unit }: { items: { id: string; name: string; count: number; icon?: ReactNode }[]; unit: (n: number) => string }) {
   const max = Math.max(...items.map((i) => i.count));
+  const wait = useContext(Wait);
   return (
     <ol className="wr-bars">
       {items.map((it, i) => (
-        <motion.li key={it.id} {...rise(3 + i)}>
+        <Rise as="li" key={it.id} i={6 + i * 1.4}>
           <span className="wr-bar-ico">{it.icon ?? i + 1}</span>
           <span className="wr-bar-text"><b className="truncate">{it.name}</b><em>{unit(it.count)}</em></span>
-          <i className="wr-bar"><motion.i initial={{ scaleX: 0 }} animate={{ scaleX: it.count / max }} transition={{ delay: 0.5 + i * 0.09, duration: 0.9, ease: [0.22, 1, 0.36, 1] }} /></i>
-        </motion.li>
+          <i className="wr-bar"><motion.i initial={{ scaleX: 0 }} animate={{ scaleX: it.count / max }} transition={{ delay: wait + 0.75 + i * 0.13, duration: 1, ease: EASE }} /></i>
+        </Rise>
       ))}
     </ol>
   );
 }
 
-function Backdrop({ scene }: { scene: Scene }) {
+/** 3B dünya: hikâye boyunca tek kez kurulur, sahne değişince yalnızca hedefi değişir */
+function Stage({ data, player, skin, scenes, at, onFail }: { data: Wrapped; player: string; skin: SkinRef; scenes: Scene[]; at: number; onFail: () => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const world = useRef<World | null>(null);
+  const still = useSettings((s) => s.settings.theme.reduceMotion);
+  const now = useRef(at);
+  now.current = at;
+  const list = useRef(scenes);
+  list.current = scenes;
+  useEffect(() => {
+    if (!host.current) return;
+    const icons = data.packs.slice(0, 3).map((p) => {
+      const icon = useInstances.getState().instances.find((i) => i.id === p.id)?.icon;
+      return icon ? convertFileSrc(icon) : null;
+    });
+    let w: World | null = null, live = true;
+    // Etiketler tuvale yazılır: yazı tipi hazır olmalı
+    void document.fonts.load('700 44px "Plus Jakarta Sans Variable"').catch(() => []).then(() => {
+      if (!live || !host.current) return;
+      try {
+        w = new World(host.current, { data, player, skin, icons, still, scenes: list.current }, onFail);
+        world.current = w;
+        const s = list.current[now.current];
+        if (s) w.show(now.current, s.sun);
+        host.current.classList.add("on");
+      } catch (e) {
+        console.warn("3B özet açılamadı", e);
+        onFail();
+      }
+    });
+    return () => { live = false; world.current = null; w?.dispose(); };
+  }, [data, player, skin, still, onFail]);
+  useEffect(() => {
+    const s = list.current[at];
+    if (s) world.current?.show(at, s.sun);
+  }, [at]);
+  return <div ref={host} className="wr-stage" aria-hidden="true" />;
+}
+
+function Backdrop({ scene, solid, children }: { scene: Scene; solid: boolean; children?: ReactNode }) {
   const stars = useMemo(() => {
     const r = rand(4242);
     return Array.from({ length: 90 }, (_, i) => <i key={i} className="sk-star" style={{ left: `${r() * 100}%`, top: `${r() * 62}%`, width: r() < 0.15 ? 3 : 2, height: r() < 0.15 ? 3 : 2 }} />);
@@ -96,13 +173,13 @@ function Backdrop({ scene }: { scene: Scene }) {
   }, []);
   const L = LOOKS[scene.phase];
   return (
-    <div className={clsx("wr-back", scene.cave && "cave")} aria-hidden="true">
+    <div className={clsx("wr-back", scene.cave && "cave", solid && "solid")} aria-hidden="true">
       <div className="wr-world" style={{ "--sky-r1": L.ridges[0], "--sky-r2": L.ridges[1], "--sky-r3": L.ridges[2] } as CSSProperties}>
         {(Object.keys(LOOKS) as Phase[]).map((p) => (
-          <div key={p} className="wr-sky" style={{ opacity: p === scene.phase ? 1 : 0, background: `linear-gradient(180deg, ${LOOKS[p].stops[0]}, ${LOOKS[p].stops[1]} 34%, ${LOOKS[p].stops[2]} 66%, ${LOOKS[p].stops[3]} 92%)` }} />
+          <div key={p} className="wr-sky" style={{ opacity: p === scene.phase ? 1 : 0, background: `linear-gradient(180deg, ${LOOKS[p].stops[0]}, ${LOOKS[p].stops[1]} ${solid ? 20 : 34}%, ${LOOKS[p].stops[2]} ${solid ? 40 : 66}%, ${LOOKS[p].stops[3]} ${solid ? 56 : 92}%)` }} />
         ))}
         <div className="wr-stars" style={{ opacity: L.stars / 90 }}>{stars}</div>
-        <svg className={clsx("wr-sun", L.moon && "moon")} viewBox="0 0 17 17" shapeRendering="crispEdges" style={{ left: `${scene.sun[0]}%`, bottom: `${scene.sun[1]}%`, fill: L.sun, filter: `drop-shadow(0 0 60px rgb(${L.glow} / .7))` }}>
+        <svg className={clsx("wr-sun", L.moon && "moon")} viewBox="0 0 17 17" shapeRendering="crispEdges" style={{ left: `${scene.sun[0]}%`, bottom: `${solid ? 46 + scene.sun[1] * 0.5 : scene.sun[1]}%`, fill: L.sun, filter: `drop-shadow(0 0 60px rgb(${L.glow} / .7))` }}>
           {DISC.map((c) => <rect key={`${c.x}-${c.y}`} x={c.x} y={c.y} width="1.02" height="1.02" />)}
         </svg>
         {RIDGES.map((d, i) => (
@@ -110,6 +187,7 @@ function Backdrop({ scene }: { scene: Scene }) {
         ))}
       </div>
       <svg className="wr-rock" viewBox="0 0 40 24" preserveAspectRatio="xMidYMid slice" shapeRendering="crispEdges">{rock}</svg>
+      {children}
       <div className="wr-shade" />
     </div>
   );
@@ -119,7 +197,7 @@ function Heatmap({ w }: { w: Wrapped }) {
   const c = useMemo(() => calendar(w), [w]);
   const months = Array.from({ length: 12 }, (_, m) => new Date(w.year, m, 1).toLocaleDateString(locale(), { month: "short" }));
   return (
-    <motion.div className="wr-heat" {...rise(3)}>
+    <Rise i={3} className="wr-heat">
       <div className="wr-heat-grid" role="img" aria-label={tx("{0} gün oynadın", c.played)}>
         {c.weeks.map((wk, i) => (
           <span key={i}>
@@ -128,12 +206,12 @@ function Heatmap({ w }: { w: Wrapped }) {
         ))}
       </div>
       <div className="wr-heat-months">{months.map((m) => <span key={m}>{m}</span>)}</div>
-    </motion.div>
+    </Rise>
   );
 }
 
 function Facts({ items }: { items: [string, string][] }) {
-  return <dl className="wr-facts">{items.map(([k, v], i) => <motion.div key={k} {...rise(5 + i)}><dt>{k}</dt><dd>{v}</dd></motion.div>)}</dl>;
+  return <dl className="wr-facts">{items.map(([k, v], i) => <Rise key={k} i={8 + i * 1.5}><dt>{k}</dt><dd>{v}</dd></Rise>)}</dl>;
 }
 
 function Skyline({ hours, peak }: { hours: number[]; peak: number }) {
@@ -150,11 +228,12 @@ function Skyline({ hours, peak }: { hours: number[]; peak: number }) {
   );
 }
 
-function Share({ w, skin }: { w: Wrapped; skin: { dataUrl: string; slim: boolean } }) {
+function Share({ w, skin, player }: { w: Wrapped; skin: SkinRef; player: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [busy, setBusy] = useState<null | "save" | "copy">(null);
   const [msg, setMsg] = useState("");
-  const player = useAccounts((s) => s.active()?.username) ?? useSettings.getState().offlineName;
+  const wait = useContext(Wait);
+  const tilt = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (ref.current) void drawCard(ref.current, w, player, skin);
   }, [w, player, skin]);
@@ -183,18 +262,30 @@ function Share({ w, skin }: { w: Wrapped; skin: { dataUrl: string; slim: boolean
     <div className="wr-share">
       <div>
         <Head kicker={tx("Yeni şafak")} note={tx("Kartta dünya ve sunucu adların yazmaz.")}>{tx("Yılını paylaş")}</Head>
-        <motion.div className="wr-actions" {...rise(3)}>
+        <Rise i={7} className="wr-actions">
           <button className="btn btn-primary btn-lg" disabled={!!busy} onClick={() => void act("save")}>{busy === "save" ? <Loader2 size={17} className="spin" /> : <Download size={17} />} {tx("Resmi kaydet")}</button>
           <button className="btn btn-ghost btn-lg" disabled={!!busy} onClick={() => void act("copy")}>{busy === "copy" ? <Loader2 size={17} className="spin" /> : <Copy size={17} />} {tx("Kopyala")}</button>
-        </motion.div>
+        </Rise>
         <p className="wr-msg" role="status">{msg}</p>
       </div>
-      <motion.canvas ref={ref} width={1080} height={1920} className="wr-card" role="img" aria-label={tx("{0} özet kartı", w.year)} initial={{ opacity: 0, y: 60, rotate: 5 }} animate={{ opacity: 1, y: 0, rotate: 2 }} transition={{ delay: 0.3, duration: 0.8, ease: [0.22, 1, 0.36, 1] }} />
+      <motion.div className="wr-card-in" initial={{ opacity: 0, y: 160, rotateY: -200, scale: 0.7 }} animate={{ opacity: 1, y: 0, rotateY: 0, scale: 1 }} transition={{ delay: wait + 0.2, duration: 1.5, ease: EASE }}>
+        <div
+          ref={tilt}
+          className="wr-tilt"
+          onPointerMove={(e) => {
+            const b = e.currentTarget.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - 0.5, y = (e.clientY - b.top) / b.height - 0.5;
+            tilt.current?.style.setProperty("transform", `rotateY(${x * 22}deg) rotateX(${-y * 16}deg)`);
+          }}
+          onPointerLeave={() => tilt.current?.style.removeProperty("transform")}
+        >
+          <canvas ref={ref} width={1080} height={1920} className="wr-card" role="img" aria-label={tx("{0} özet kartı", w.year)} />
+        </div>
+      </motion.div>
     </div>
   );
 }
 
-function useScenes(w: Wrapped | null, skin: { dataUrl: string; slim: boolean }): Scene[] {
+function useScenes(w: Wrapped | null, skin: SkinRef, player: string, solid: boolean): Scene[] {
   const instances = useInstances((s) => s.instances);
   return useMemo(() => {
     if (!w) return [];
@@ -203,7 +294,12 @@ function useScenes(w: Wrapped | null, skin: { dataUrl: string; slim: boolean }):
     const since = w.first ? tx("Sayılar dünyalarının başından beri toplam.") : undefined;
     out.push({
       id: "intro", phase: "dawn", sun: [18, 16],
-      body: <Head kicker={tx("West Client yıl özeti")} note={tx("Bütün bir yıl, tek bir gün gibi. Güneş doğuyor.")}><span className="wr-year">{w.year}</span></Head>,
+      secs: 8,
+      body: (
+        <Head kicker={tx("West Client yıl özeti")} note={tx("Bütün bir yıl, tek bir gün gibi. Güneş doğuyor.")}>
+          {solid ? (player ? tx("{0}, yılın hazır", player) : tx("Yılın hazır")) : <span className="wr-year">{w.year}</span>}
+        </Head>
+      ),
     });
     const nights = w.total / 86400;
     out.push({
@@ -213,12 +309,11 @@ function useScenes(w: Wrapped | null, skin: { dataUrl: string; slim: boolean }):
           <Head kicker={tx("Bu yıl Minecraft'ta")} note={nights >= 1 ? tx("Hiç uyumadan {0} gün demek.", num(nights, 1)) : tx("{0} kez oyuna girdin.", num(w.sessions))}>
             <Count to={hoursOf(w.total)} digits={w.total >= 36000 ? 0 : 1} /> <small>{tx("saat")}</small>
           </Head>
-          <Heatmap w={w} />
+          {!solid && <Heatmap w={w} />}
           <Facts items={[
             [tx("Oynadığın gün"), num(c.played)],
             [tx("En uzun seri"), tx("{0} gün", c.streak)],
             ...(c.best ? [[tx("En yoğun gün"), `${c.best.date.toLocaleDateString(locale(), { day: "numeric", month: "long" })} · ${formatDuration(c.best.secs)}`] as [string, string]] : []),
-            ...(w.longest > 0 ? [[tx("En uzun oturum"), formatDuration(w.longest)] as [string, string]] : []),
           ]} />
         </>
       ),
@@ -244,7 +339,8 @@ function useScenes(w: Wrapped | null, skin: { dataUrl: string; slim: boolean }):
         body: (
           <>
             <Head kicker={tx("Senin saatin")} note={hourMood(peak)}>{`${String(peak).padStart(2, "0")}:00`}</Head>
-            <Skyline hours={w.hours} peak={peak} />
+            {!solid && <Skyline hours={w.hours} peak={peak} />}
+            <Facts items={[[tx("Oturum"), num(w.sessions)], ...(w.longest > 0 ? [[tx("En uzun oturum"), formatDuration(w.longest)] as [string, string]] : [])]} />
           </>
         ),
       });
@@ -252,38 +348,21 @@ function useScenes(w: Wrapped | null, skin: { dataUrl: string; slim: boolean }):
     if (km >= 0.5) {
       const as = distanceAs(km);
       out.push({
-        id: "distance", phase: "dusk", sun: [88, 22],
+        id: "distance", phase: "dusk", sun: [88, 22], secs: 11,
         body: (
           <>
             <Head kicker={tx("Rotan")} note={as}><Count to={km} digits={km < 20 ? 1 : 0} /> <small>{tx("kilometre")}</small></Head>
-            <motion.svg className="wr-route" viewBox="0 0 600 90" aria-hidden="true" shapeRendering="crispEdges" {...rise(3)}>
-              {Array.from({ length: 30 }, (_, i) => {
-                const y = Math.round((45 + Math.sin(i * 0.55) * 26) / 6) * 6;
-                return <motion.rect key={i} x={i * 20} y={y} width="11" height="11" fill={i === 29 ? "#ff8a4c" : "#fff"} initial={{ opacity: 0 }} animate={{ opacity: i === 29 ? 1 : 0.35 + i / 60 }} transition={{ delay: 0.6 + i * 0.05, duration: 0.15 }} />;
-              })}
-            </motion.svg>
             <Facts items={[...(s.jumps ? [[tx("Zıplama"), num(s.jumps)] as [string, string]] : []), ...(since ? [[tx("Not"), since] as [string, string]] : [])]} />
-          </>
-        ),
-      });
-    }
-    if (s.mined > 0) {
-      out.push({
-        id: "mined", phase: "dusk", sun: [90, 8], cave: true,
-        body: (
-          <>
-            <Head kicker={tx("Yerin altında")} note={s.diamonds > 0 ? tx("Aralarında {0} elmas cevheri vardı.", num(s.diamonds)) : tx("Elmas yok. Belki seneye.")}><Count to={s.mined} /> <small>{tx("blok kazdın")}</small></Head>
-            {s.blocks.length > 0 && <Bars unit={(n) => num(n)} items={s.blocks.slice(0, 5)} />}
           </>
         ),
       });
     }
     if (s.kills > 0 || s.deaths > 0) {
       out.push({
-        id: "fight", phase: "night", sun: [88, 42],
+        id: "fight", phase: "dusk", sun: [90, 8], cave: true, secs: 11.5,
         body: (
           <>
-            <Head kicker={tx("Gece çöktü")} note={s.nemesis ? tx("Baş düşmanın: {0}. Seni {1} kez öldürdü.", s.nemesis.name, num(s.nemesis.count)) : s.deaths === 0 ? tx("Ve bir kez bile ölmedin.") : undefined}>
+            <Head kicker={tx("Yerin altında")} note={s.nemesis ? tx("Baş düşmanın: {0}. Seni {1} kez öldürdü.", s.nemesis.name, num(s.nemesis.count)) : s.deaths === 0 ? tx("Ve bir kez bile ölmedin.") : undefined}>
               <Count to={s.kills} /> <small>{tx("yaratık öldürdün")}</small>
             </Head>
             {s.mobs.length > 0 && <Bars unit={(n) => num(n)} items={s.mobs.slice(0, 4)} />}
@@ -303,21 +382,27 @@ function useScenes(w: Wrapped | null, skin: { dataUrl: string; slim: boolean }):
         ),
       });
     }
+    if (w.mates.length) {
+      out.push({
+        id: "mates", phase: "night", sun: [78, 70],
+        body: (
+          <>
+            <Head kicker={tx("Ateşin başında")} note={w.mates.length > 1 ? tx("Bu yıl {0} kişiyle aynı dünyayı paylaştın.", w.mates.length) : tx("Bu yıl aynı dünyayı paylaştınız.")}>{w.mates[0].name}</Head>
+            <Bars unit={formatDuration} items={w.mates.slice(0, 5).map((m) => ({ id: m.name, name: m.name, count: m.secs }))} />
+          </>
+        ),
+      });
+    }
     const who = PERSONA[persona(w)];
     out.push({
       id: "persona", phase: "night", sun: [74, 58],
       body: (
-        <div className="wr-persona">
-          <Head kicker={tx("Bu yılki sen")} note={who.line}>{who.name}</Head>
-          <motion.div className="wr-skin" {...rise(2)} onPointerDown={(e) => e.stopPropagation()}>
-            <Suspense fallback={null}><SkinPreview3D dataUrl={skin.dataUrl} slim={skin.slim} animation="pose" autoRotate={false} width={340} height={440} /></Suspense>
-          </motion.div>
-        </div>
+        <Head kicker={player ? tx("Bu yılki {0}", player) : tx("Bu yılki sen")} note={who.line}>{who.name}</Head>
       ),
     });
-    out.push({ id: "share", phase: "dawn", sun: [24, 14], body: <Share w={w} skin={skin} /> });
+    out.push({ id: "share", phase: "dawn", sun: [24, 14], body: <Share w={w} skin={skin} player={player} /> });
     return out;
-  }, [w, skin, instances]);
+  }, [w, skin, instances, player, solid]);
 }
 
 export default function WrappedStory() {
@@ -349,10 +434,37 @@ export default function WrappedStory() {
     return () => { live = false; };
   }, [year, markSeen]);
 
+  // Gerçek oyuncu adı: açık hesap, yoksa oyunun kendi kaydı, yoksa çevrimdışı ad. "Player" gibi yer tutucular yazılmaz.
+  const account = useAccounts((s) => s.active()?.username ?? s.accounts[0]?.username);
+  const offline = useSettings((s) => s.offlineName);
+  const player = [account, data?.player, offline].find((n) => n && !/^(player|oyuncu|spieler)$/i.test(n)) ?? "";
+  const [solid, setSolid] = useState(true);
+  const fail = useRef(() => setSolid(false)).current;
+
   const enough = !!data && data.total >= MIN_TOTAL;
-  const scenes = useScenes(enough ? data : null, skin);
+  const scenes = useScenes(enough ? data : null, skin, player, solid);
   const last = scenes.length - 1;
   const scene = scenes[Math.min(at, last)];
+  // Karakter yoldayken yazı bekler: zindana iniş ve çıkış daha uzun sürer
+  const came = useRef<Scene | undefined>(undefined);
+  const wait = useRef(0.4);
+  if (scene && came.current?.id !== scene.id) {
+    wait.current = still || !solid ? 0.25 : !came.current ? 0.7 : scene.cave ? 2 : came.current.cave ? 1.5 : 0.75;
+    came.current = scene;
+  }
+  // Eski bölümün yazısı kısa süre kalıp kayarak çıkar
+  const [shown, setShown] = useState<Scene | undefined>(undefined);
+  const [leaving, setLeaving] = useState<Scene | null>(null);
+  if (scene !== shown) {
+    setShown(scene);
+    if (shown?.id !== scene?.id) setLeaving(still || !scene || !shown ? null : shown);
+  }
+  useEffect(() => {
+    if (!leaving) return;
+    const id = window.setTimeout(() => setLeaving(null), 300);
+    return () => window.clearTimeout(id);
+  }, [leaving]);
+  const secs = (scene?.secs ?? SECONDS) + (solid ? wait.current : 0);
   const go = (d: number) => setAt((v) => Math.max(0, Math.min(last, v + d)));
   const running = enough && !paused && !held && at < last;
 
@@ -364,7 +476,7 @@ export default function WrappedStory() {
     if (!running) return;
     let raf = 0, prev = performance.now();
     const step = (now: number) => {
-      spent.current += Math.min(100, now - prev) / 1000 / SECONDS;
+      spent.current += Math.min(100, now - prev) / 1000 / secs;
       prev = now;
       if (fill.current) fill.current.style.transform = `scaleX(${Math.min(1, spent.current)})`;
       if (spent.current >= 1) return setAt((v) => v + 1);
@@ -372,7 +484,7 @@ export default function WrappedStory() {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [running, at]);
+  }, [running, at, secs]);
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -401,7 +513,7 @@ export default function WrappedStory() {
   const quiet: Scene = { id: "wait", phase: "dawn", sun: [18, 8], body: null };
   return (
     <motion.div ref={root} className="wr" role="dialog" aria-modal="true" aria-label={tx("Yılın özeti")} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-      <Backdrop scene={scene ?? quiet} />
+      <Backdrop scene={scene ?? quiet} solid={enough && solid}>{enough && solid && <Stage key={data.year} data={data} player={player} skin={skin} scenes={scenes} at={Math.min(at, last)} onFail={fail} />}</Backdrop>
       <div className="wr-top" data-tauri-drag-region>
         <div className="wr-progress" aria-hidden="true">
           {scenes.map((s, i) => <span key={s.id}>{i < at ? <i style={{ transform: "none" }} /> : i === at ? <i ref={fill} style={at === last ? { transform: "none" } : undefined} /> : null}</span>)}
@@ -414,10 +526,12 @@ export default function WrappedStory() {
         {enough && <button className="icon-btn" onClick={() => setPaused((p) => !p)} aria-label={paused ? tx("Sürdür") : tx("Duraklat")}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>}
         <button className="icon-btn" onClick={hide} aria-label={tx("Kapat")}><X size={18} /></button>
       </div>
-      {scene ? (
+      <Wait.Provider value={wait.current}>
+      {scene ? [leaving, scene].map((s) => s && (s === scene || s.id !== scene.id) && (
         <div
-          key={`${data!.year}-${scene.id}`}
-          className={clsx("wr-scene", `s-${scene.id}`)}
+          key={`${data!.year}-${s.id}`}
+          className={clsx("wr-scene", `s-${s.id}`, solid && "solid", s !== scene && "leaving")}
+          aria-hidden={s !== scene}
           aria-live="polite"
           onPointerDown={() => { press.current = performance.now(); setHeld(true); }}
           onPointerLeave={() => setHeld(false)}
@@ -429,15 +543,16 @@ export default function WrappedStory() {
             go(e.clientX - box.left < box.width * 0.3 ? -1 : 1);
           }}
         >
-          <div className="wr-in">{scene.body}</div>
+          <div className="wr-in">{s.body}</div>
         </div>
-      ) : (
-        <div className="wr-scene"><div className="wr-in">
+      )) : (
+        <div key="wait" className="wr-scene"><div className="wr-in">
           {error ? <Head kicker={tx("Yılın özeti")} note={error}>{tx("Özet hazırlanamadı")}</Head>
             : data ? <Head kicker={String(data.year)} note={tx("Biraz daha oyna; yılın özeti burada birikir.")}>{tx("Gün daha yeni ağarıyor")}</Head>
             : <p className="wr-kicker"><Loader2 size={16} className="spin" /> {tx("Yılın toparlanıyor…")}</p>}
         </div></div>
       )}
+      </Wait.Provider>
       {enough && (
         <div className="wr-nav">
           <button className="icon-btn" disabled={at === 0} onClick={() => go(-1)} aria-label={tx("Önceki")}><ChevronLeft size={20} /></button>

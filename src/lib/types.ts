@@ -653,6 +653,10 @@ export interface StutterReport { causes: StutterCause[]; summary: string; hasDat
 export interface WrappedNamed { id: string; name: string; count: number }
 export interface Wrapped {
   year: number;
+  /** Oyun kaydındaki adı; bilinmiyorsa boş */
+  player: string;
+  /** Aynı dünyada oynadığı kişiler */
+  mates: { name: string; secs: number }[];
   /** Kaydı olan yıllar, yeniden eskiye */
   years: number[];
   /** Saniye */
@@ -665,10 +669,9 @@ export interface Wrapped {
   packs: WrappedNamed[];
   places: { name: string; secs: number; server: boolean }[];
   stats: {
-    distanceCm: number; jumps: number; deaths: number; kills: number; mined: number; crafted: number; diamonds: number;
+    distanceCm: number; jumps: number; deaths: number; kills: number; mined: number; crafted: number;
     /** İstatistik tutulan dünyalarda geçen süre */
     secs: number;
-    blocks: WrappedNamed[];
     mobs: WrappedNamed[];
     nemesis: WrappedNamed | null;
   };
