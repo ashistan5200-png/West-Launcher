@@ -5,7 +5,7 @@
 ## Göndermeden önce (sende)
 
 - [ ] GitHub hesabında iki adımlı doğrulama açık olsun (SignPath şart koşuyor).
-- [ ] `src/assets/west_lobby.mp3` müziğinin kaynağını ve lisansını yaz. Kurulum dosyasında açık lisanslı olmayan parça bulunamaz; lisansı belli değilse müziği değiştirmemiz gerekir.
+- [x] Lobi müziği (`src/assets/west_lobby.mp3`) bu proje için Claude'a yaptırıldı; depoyla birlikte MIT lisansında.
 - [ ] Bu değişiklikler yayında olsun: sitedeki "Code signing policy" bölümü başvuruda aranıyor.
 - [ ] GitHub'da deponun açıklamasını ve site adresini doldur (Settings yanındaki dişli: "A free, open source Minecraft launcher", https://westclient.app); şu an ikisi de boş.
 - [ ] Başvuru: https://signpath.org/apply
@@ -18,7 +18,7 @@
 | Kurulumda gizlilik bilgisi, veri gönderimi kapatılabilir | Tamam (kurulum sayfası; "Birlikte oyna" ve hata raporu izinle açılır) |
 | Kaldırma programı, yayınlanmış sürüm, otomatik derleme | Tamam |
 | Sitede "Code signing policy" | Yayınlanınca tamam |
-| Müziğin lisansı | **Belirsiz** |
+| Müziğin lisansı | Tamam (proje için üretildi) |
 | İki adımlı doğrulama | **Sende** |
 | Bilinirlik ("a certain verifiable reputation") | **Zayıf:** depo yeni, 1 yıldız, sürüm başına en çok 26 indirme |
 
@@ -48,6 +48,12 @@ Bilinirlik yüzünden reddedilme ihtimali yüksek. Başvuru ücretsiz; reddedili
 **Description:**
 
 > West Client is a free, open source Minecraft launcher for Windows and Linux, built with Tauri (Rust) and React. It installs and runs isolated game profiles with Vanilla, Fabric, Quilt, Forge and NeoForge, finds mods on Modrinth and CurseForge, explains crashes, and backs up worlds. It includes an open source companion mod that adds an in-game menu and HUD. There are no ads and no usage analytics; crash reports and invite sharing are off unless the user turns them on.
+
+**Reputation:**
+
+> West Client is a young project with a small but growing user base. It has been public and actively developed since November 2026, with more than 80 releases and over 700 release downloads (including automatic updates). Releases and download counts: https://github.com/ashistan5200-png/West-Launcher/releases. Every release is built and tested on GitHub Actions: https://github.com/ashistan5200-png/West-Launcher/actions
+
+**Maintainer type:** Individual · **Build system:** GitHub Actions · **Company:** boş
 
 **What will be signed:** The Windows installer (`West-Client-Setup.exe`, NSIS, per-user install with an uninstaller). It is built only from this repository by GitHub Actions. The build runs automated tests and then installs, upgrades, starts and uninstalls the result before anything is published.
 
