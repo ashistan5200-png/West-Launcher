@@ -13,9 +13,11 @@
    - Kaldırılan özellikleri siteden de kaldır.
    - Siteyi tarayıcıda açıp değişen bölümleri kontrol et.
 6. **Artifact önizlemesini güncelle (atlanmaz):** https://claude.ai/artifact/HcBZVXf4d4pQbcsQ3TXUem — ekranları tarayıcıda (vite geliştirme sunucusu + sahte Tauri verisiyle Playwright) 1600×1000 yeniden çek, webp yapıp aynı URL'ye yayınla; başlık ve metindeki sürüm numarasını yükselt.
+7. **Graphify'ı güncelle (atlanmaz):** `graphify update .` (yaklaşık 10 saniye, ücretsiz; yalnızca kod). Belge ve görsel taraması çok token harcar, kullanıcı istemeden yapılmaz. `graphify-out/` depoya girmez; klasör yoksa aynı komut baştan kurar.
 
 ## Kurallar
 
+- Sohbet yanıtlarında `caveman` becerisi her oturumda açıktır (oturum başında yükle); kullanıcı "stop caveman" ya da "normal mode" diyene kadar sürer. Arayüz metinleri, sürüm notları, site ve belgeler normal dille yazılır.
 - Ana mesaj: "Minecraft'ın yeni rotası". Site, README ve ilk açılış aynı cümleyi kullanır.
 - Tek launcher vardır (`src/` + `src-tauri/`); eski Rust arayüzü kaldırıldı.
 - Arayüz metinleri Türkçe yazılır; yeni metinlerin İngilizce/Almanca çevirisi `src/i18n/*.json` (launcher), `src-tauri/i18n/*.json` (Rust) ve companion çevirilerine eklenir.
