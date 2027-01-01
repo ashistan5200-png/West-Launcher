@@ -1,5 +1,7 @@
 # SignPath Foundation başvurusu
 
+> **1 Ocak 2027: kabul edilmedi.** Gerekçe proje kalitesi değil, henüz yeterince tanınmaması (GitHub yıldızı, katkıcı, bağımsız yazı ve videolar). Proje tanınınca yeniden başvurulabilir; aşağıdaki hazırlık o zaman için duruyor.
+
 Ücretsiz kod imzası için. Kabul edilirse Windows'taki "bilgisayarınızı korudu" uyarısı zamanla kalkar; yayıncı adı "SignPath Foundation" görünür.
 
 ## Göndermeden önce (sende)
