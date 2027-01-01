@@ -184,6 +184,8 @@ pub fn run() {
             commands::features::apply_stutter_fix,
             commands::features::home_summary,
             commands::features::wrapped,
+            commands::features::wrapped_textures,
+            commands::features::wrapped_faces,
             commands::features::pack_sync_publish,
             commands::features::pack_sync_join,
             commands::features::pack_sync_status,

@@ -101,4 +101,4 @@ select.wr-years { flex: none; width: auto; height: 32px; padding: 0 10px; border
 .wr-banner .grow { flex: 1; font-weight: 600; }
 .wr-banner .icon-btn { color: #fff; }
 
-:root[data-motion="reduced"] .wr * { transition: none !important; animation: none !important; }
+:root[data-motion="reduced"] .wr:not(.live) * { transition: none !important; animation: none !important; }

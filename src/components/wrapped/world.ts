@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ColorManagement, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, LinearSRGBColorSpace,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, CanvasTexture, Color, ColorManagement, DirectionalLight, Fog, Group, HemisphereLight, InstancedMesh, LinearSRGBColorSpace,
   Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera, PointLight, Points, PointsMaterial, Scene, Sprite, SpriteMaterial, Texture, Vector3, WebGLRenderer,
 } from "three";
 import { PlayerObject } from "skinview3d";
@@ -8,7 +8,9 @@ import { LOOKS, rand, type Phase } from "@/components/Sky";
 import type { Wrapped } from "@/lib/types";
 import { locale } from "@/lib/i18n";
 import { calendar, num, peakHour, persona } from "./facts";
-import { backOut, blockGeometry, blockMat, bounceOut, build, clamp01, digits, hash, label, mix, noise, pixelTexture, plainSkin, smooth, type Block } from "./voxel";
+import { Creature } from "./creature";
+import type { BlockName, Pack, TileName } from "./pack";
+import { backOut, blockMesh, bounceOut, build, clamp01, crossGeometry, digits, hash, label, mix, noise, pixelTexture, plainSkin, pxBox, smooth, texBox, type Block } from "./voxel";
 
 /**
  * Yıl özetinin 3B dünyası. Bütün yıl tek bir patika: oyuncunun kendi karakteri bölümden bölüme koşar, kamera
@@ -16,7 +18,7 @@ import { backOut, blockGeometry, blockMat, bounceOut, build, clamp01, digits, ha
  * CSS katmanıdır (WebGL açılmazsa hikâye yalnızca onunla sürer).
  */
 
-type Mode = "idle" | "run" | "wave" | "fall" | "cheer" | "fight" | "hero" | "sit" | "look";
+type Mode = "charge" | "idle" | "run" | "wave" | "fall" | "cheer" | "fight" | "hero" | "sit" | "look";
 const PI = Math.PI, GAP = 44, DEEP = -36;
 
 interface Station {
@@ -44,13 +46,7 @@ const LIGHT: Record<Phase | "cave", { key: string; k: number; sky: string; groun
   day: { key: "#fff0cc", k: 0.95, sky: "#d8ebff", ground: "#8a8ab0", h: 0.78, lamp: 0 },
   dusk: { key: "#ff9d62", k: 1.1, sky: "#c9a0e4", ground: "#6a4486", h: 0.82, lamp: 0.85 },
   night: { key: "#93a6ff", k: 0.62, sky: "#7f8ce4", ground: "#34347a", h: 0.8, lamp: 1 },
-  cave: { key: "#8d7cff", k: 0.5, sky: "#9a88e8", ground: "#4a3a80", h: 0.85, lamp: 1 },
-};
-
-const TONES = { grass: ["#58a86a", "#4f9d66", "#64b56f"], path: ["#d8b48a", "#cda67c", "#e0bf98"], stone: ["#7d7898", "#716c8c", "#8a85a4"] };
-const MOBS: Record<string, string> = {
-  zombie: "#5a9a63", husk: "#a58f5e", drowned: "#4d9a98", skeleton: "#cfd0dc", stray: "#a9c0cf", creeper: "#5fbf56", spider: "#43324a", cave_spider: "#245061", enderman: "#241b36",
-  slime: "#7fd070", magma_cube: "#7a2c22", blaze: "#f0a83a", witch: "#6a4a86", pillager: "#7f8796", zombified_piglin: "#d99a92", piglin: "#e0a06e", ghast: "#e8e6f0", wither_skeleton: "#34323e", phantom: "#4a63a8", guardian: "#5a9c92",
+  cave: { key: "#8d7cff", k: 0.5, sky: "#c4c2ea", ground: "#5c5674", h: 0.9, lamp: 1 },
 };
 
 const glowTexture = () => {
@@ -74,6 +70,8 @@ class Walker {
   private readonly body = new PlayerObject();
   private readonly lift = new Group();
   private readonly held = new Group();
+  /** Can: 0'dan büyükse kızarır */
+  private red = 0;
   private stride = 0;
   private swing = 9;
   /** Etiketler üst üste binmesin diye ek yükseklik */
@@ -86,6 +84,7 @@ class Walker {
     this.root.add(this.lift);
     this.body.skin.rightArm.add(this.held);
     this.held.position.set(-1, -9.5, 1);
+    this.root.rotation.order = "YXZ";
     this.root.traverse((o) => { if (o instanceof Mesh) o.castShadow = true; });
     this.tag = name ? label(name, { height: 0.42, bg: "rgba(12,10,38,.72)" }) : null;
     if (this.tag) {
@@ -107,6 +106,12 @@ class Walker {
 
   hit() { this.swing = 0; }
 
+  hurt(v: number) {
+    if (v === this.red) return;
+    this.red = v;
+    this.body.traverse((o) => { for (const m of o instanceof Mesh ? [o.material].flat() : []) (m as MeshLambertMaterial).emissive?.setRGB(v * 0.75, 0, 0); });
+  }
+
   pose(mode: Mode, clock: number, dt: number, speed = 1) {
     const s = this.body.skin, w = clock;
     this.stride += dt * 11 * speed;
@@ -116,6 +121,7 @@ class Walker {
     let p: number[];
     switch (mode) {
       case "run": p = [-0.05, 0, a * 1.15, -0.08, -a * 1.15, 0.08, -a * 1.05, a * 1.05, a * 0.12, Math.abs(Math.cos(this.stride)) * 1.6, 0.14]; break;
+      case "charge": p = [-0.05, 0, -1.5 + Math.sin(w * 7) * 0.3, -0.1, -a * 0.9, 0.08, -a * 0.95, a * 0.95, a * 0.1, Math.abs(Math.cos(this.stride)) * 1.2, 0.1]; break;
       case "fall": p = [0.35, 0, -2.7 + Math.sin(w * 13) * 0.25, -0.5, -2.7 - Math.sin(w * 13) * 0.25, 0.5, Math.sin(w * 9) * 0.45, -Math.sin(w * 9) * 0.45, 0, 0, 0]; break;
       case "wave": p = [-0.08, 0.1, -2.85, -0.35 + Math.sin(w * 8) * 0.28, 0.05, 0.1, 0, 0, 0, 0, 0]; break;
       case "cheer": { const j = Math.max(0, Math.sin(w * 6.5)); p = [-0.25, 0, -2.9, -0.35 + Math.sin(w * 13) * 0.12, -2.9, 0.35 - Math.sin(w * 13) * 0.12, j * 0.25, -j * 0.25, 0, j * 7, 0]; break; }
@@ -144,57 +150,85 @@ class Walker {
   }
 }
 
+/** Ölçeklenen küplerde doku gerilmez, tekrarlanır */
+function stretch<T extends Material>(m: T): T {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
+      #ifdef USE_INSTANCING
+        vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        vMapUv *= abs(normal.y) > 0.5 ? sc.xz : vec2(abs(normal.x) > 0.5 ? sc.z : sc.x, sc.y);
+      #endif`);
+  };
+  return m;
+}
+
 const box = (w: number, h: number, d: number, m: Material, x = 0, y = 0, z = 0) => {
   const b = new Mesh(new BoxGeometry(w, h, d), m);
   b.position.set(x, y, z);
   b.castShadow = true;
   return b;
 };
-const flat = (c: string) => new MeshLambertMaterial({ color: c });
 const lit = (c: string) => new MeshBasicMaterial({ color: c });
 
-/** Elde tutulan voxel eşya; satırlar yukarıdan aşağı, her harf bir renk */
-function item(rows: string[], tones: Record<string, string>) {
-  const blocks: Block[] = [];
-  rows.forEach((r, y) => [...r].forEach((ch, x) => tones[ch] && blocks.push({ x, y: rows.length - y, z: 0, c: tones[ch], j: 0.05 })));
-  const m = build(blocks, 1.25), g = new Group();
-  m.position.set(-2.6, 0, -0.6);
-  m.rotation.z = -PI / 4;
-  const tilt = new Group();
-  tilt.add(m);
+/** Elde tutulan eşya: oyunun 16x16 simgesi, oyundaki gibi bir piksel kalınlığında */
+function item(pack: Pack, name: TileName, size = 0.85) {
+  const g = new Group(), img = pack.image(name);
+  if (!img) return g;
+  const n = img.width, px = img.getContext("2d")!.getImageData(0, 0, n, n).data, on = (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n && px[(y * n + x) * 4 + 3] > 100;
+  const pos: number[] = [], col: number[] = [], nor: number[] = [], c = new Color();
+  const faces: [number[], number[][]][] = [
+    [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
+    [[1, 0, 0], [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]]], [[-1, 0, 0], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]]],
+    [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]]], [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]],
+  ];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!on(x, y)) continue;
+    const i = (y * n + x) * 4;
+    c.setRGB(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255);
+    for (const [d, q] of faces) {
+      if (!d[2] && on(x + d[0], y - d[1])) continue;
+      for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(x + q[k][0], n - 1 - y + q[k][1], q[k][2]); nor.push(...d); col.push(c.r, c.g, c.b); }
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3));
+  geo.setAttribute("color", new BufferAttribute(new Float32Array(col), 3));
+  const m = new Mesh(geo, new MeshLambertMaterial({ vertexColors: true })), tilt = new Group();
+  m.castShadow = true;
+  // Sap avuca gelsin, uç ileri baksın
+  m.scale.setScalar((size * 16) / n);
+  m.position.set(-2.6 * size, -2.6 * size, -0.5);
+  const spin = new Group();
+  spin.add(m);
+  spin.rotation.z = -PI / 4;
+  tilt.add(spin);
   tilt.rotation.y = -PI / 2;
   g.add(tilt);
   return g;
 }
-const TOOLS = {
-  sword: () => item(["        ab", "       aba", "      aba ", "     aba  ", " c  aba   ", " ccaba    ", "  cca     ", " wccc     ", "ww  c     ", "w         "], { a: "#7af0e4", b: "#d8fffb", c: "#ff8a4c", w: "#6b4226" }),
-  pick: () => item(["   aaaa   ", "    abba  ", "      wba ", "     wwba ", "    ww  a ", "   ww   a ", "  ww    a ", " ww       ", "ww        "], { a: "#58d8cc", b: "#a8fff4", w: "#7b4d2c" }),
-  lantern: () => { const g = new Group(); g.add(box(4, 5, 4, lit("#ffcf7a"), 0, -4, 2), box(5, 1, 5, flat("#3a3350"), 0, -1.2, 2), box(5, 1, 5, flat("#3a3350"), 0, -6.8, 2)); return g; },
-  cube: () => { const g = new Group(), b = build([0, 1, 2].flatMap((x) => [0, 1, 2].flatMap((y) => [0, 1, 2].map((z) => ({ x, y, z, c: y === 2 ? "#e0b070" : (x + z) % 2 ? "#a8713f" : "#8c5a30" })))), 2.2); b.position.set(-3.3, -4, 1); g.add(b); return g; },
-};
 
-function mob(id: string) {
-  const kind = id.replace(/^.*:/, ""), c = flat(MOBS[kind] ?? ["#8a6fae", "#b06a5a", "#6f9a7a"][Math.floor(hash(kind.length, kind.charCodeAt(0)) * 3)]), dark = flat("#17122b"), g = new Group();
-  const eye = lit(kind === "creeper" || kind === "skeleton" ? "#141026" : kind === "enderman" ? "#e58bff" : "#ff5a4c");
-  if (/spider/.test(kind)) {
-    g.add(box(0.7, 0.45, 0.9, c, 0, 0.55, -0.55), box(0.5, 0.42, 0.5, c, 0, 0.5, 0.2));
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const l = box(0.75, 0.1, 0.1, dark, s * 0.6, 0.35, 0.25 - i * 0.25); l.rotation.z = s * -0.5; g.add(l); }
-    g.add(box(0.1, 0.1, 0.02, eye, -0.12, 0.56, 0.46), box(0.1, 0.1, 0.02, eye, 0.12, 0.56, 0.46));
-  } else if (/slime|magma/.test(kind)) {
-    g.add(box(1.1, 1.1, 1.1, c, 0, 0.55, 0), box(0.2, 0.2, 0.02, eye, -0.25, 0.7, 0.56), box(0.2, 0.2, 0.02, eye, 0.25, 0.7, 0.56));
-  } else {
-    const tall = kind === "enderman" ? 1.45 : 1, creep = kind === "creeper", leg = (creep ? 0.36 : 0.72) * tall;
-    for (const s of [-1, 1]) {
-      g.add(box(0.24, leg, 0.24, creep ? c : dark, s * 0.13, leg / 2, creep ? 0.2 : 0));
-      if (creep) g.add(box(0.24, leg, 0.24, c, s * 0.13, leg / 2, -0.2));
-      else g.add(kind === "enderman" ? box(0.14, 1.3, 0.14, c, s * 0.36, leg + 0.1, 0) : box(0.2, 0.2, 0.74, c, s * 0.36, leg + 0.58, 0.34));
-    }
-    g.add(box(0.5, 0.74, 0.26, creep || kind !== "zombie" ? c : flat("#3f8f9a"), 0, leg + 0.37, 0), box(0.5, 0.5, 0.5, c, 0, leg + 0.99, 0));
-    for (const s of [-1, 1]) g.add(box(0.12, creep ? 0.12 : 0.07, 0.02, eye, s * 0.12, leg + 1.02, 0.26));
-    if (creep) g.add(box(0.12, 0.2, 0.02, eye, 0, leg + 0.86, 0.26));
-  }
+/** Eldeki fener ve çalışma masası: küçük bloklar */
+function inHand(o: Object3D, size: number, y: number) {
+  const g = new Group();
+  o.scale.setScalar(size);
+  o.position.set(0, y, 1.5);
+  g.add(o);
   return g;
 }
+
+function lantern(pack: Pack) {
+  const g = new Group(), a = pxBox(pack, "lantern", [6, 7, 6], [0, 2, 6, 7], [0, 9, 6, 6]), b = pxBox(pack, "lantern", [4, 2, 4], [1, 0, 4, 2], [1, 10, 4, 4]);
+  a.position.y = 3.5 / 16;
+  b.position.y = 8 / 16;
+  for (const m of [a, b]) m.material = (m.material as MeshLambertMaterial).clone();
+  for (const m of [a, b]) (m.material as MeshLambertMaterial).emissive.set("#a8763a");
+  g.add(a, b);
+  return g;
+}
+
+/** Zindanda ya da arenada karşısına çıkan: yaratık ya da oyuncu */
+interface Foe { root: Group; step: (clock: number, dt: number, go: number) => void; hurt: (v: number) => void; tall: number; tag?: Sprite | null }
 
 export interface WorldConfig {
   data: Wrapped;
@@ -204,6 +238,9 @@ export interface WorldConfig {
   /** En çok oynanan paketlerin simgeleri (yoksa null) */
   icons: (string | null)[];
   still: boolean;
+  /** Performans modu: düşük çözünürlük ve gölgesiz başlar */
+  light: boolean;
+  pack: Pack;
 }
 
 export class World {
@@ -225,6 +262,11 @@ export class World {
   private readonly live: { p: Vector3; v: Vector3; life: number; max: number; s: number; g: number; floor: number }[] = [];
   private next = 0;
   private readonly tmp = new Object3D();
+  private readonly pack: Pack;
+  /** Adıyla anılan herkes: kendi skini gelince giyer */
+  private readonly people = new Map<string, Walker[]>();
+  private readonly herd: { c: Creature; x: number; z: number; r: number; seed: number }[] = [];
+  private readonly fire: { m: Mesh; frames: number }[] = [];
 
   private at = -1;
   private since = 0;
@@ -244,6 +286,8 @@ export class World {
   private dead = false;
 
   constructor(private readonly host: HTMLElement, private readonly cfg: WorldConfig, private readonly onFail: () => void) {
+    this.pack = cfg.pack;
+    if (cfg.light) this.quality = 1;
     // skinview3d renk yönetimini kapatır; hangisi önce açılırsa açılsın renkler aynı kalsın
     ColorManagement.enabled = false;
     this.gl = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
@@ -255,7 +299,7 @@ export class World {
     this.gl.domElement.addEventListener("webglcontextlost", this.fail);
     host.appendChild(this.gl.domElement);
 
-    this.key.castShadow = true;
+    this.key.castShadow = !cfg.light;
     this.key.shadow.mapSize.set(2048, 2048);
     this.key.shadow.bias = -0.0006;
     this.key.shadow.normalBias = 0.03;
@@ -277,6 +321,7 @@ export class World {
     this.terrain(x - GAP);
     this.props(x - GAP);
     this.stations.forEach((s) => this.furnish(s));
+    this.animals();
 
     this.bits = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial(), 420);
     this.bits.frustumCulled = false;
@@ -336,73 +381,67 @@ export class World {
         if (top < -50) continue;
         const low = Math.max(-7, Math.min(top - 1, h(x - 1, z), h(x + 1, z), h(x, z + 1)));
         const r = hash(x, 3, z), path = Math.abs(z + Math.round(Math.sin(x * 0.17) * 0.6)) <= 1;
-        const pick = (v: string[]) => v[Math.floor(r * v.length)];
-        for (let y = top - 1; y >= low; y--) {
-          blocks.push({ x, y, z, c: y === top - 1 ? (path ? pick(TONES.path) : top > 5 + r * 1.4 ? "#eef0ff" : top > 4 + r ? pick(TONES.stone) : pick(TONES.grass)) : y > top - 4 ? "#8f6350" : pick(TONES.stone) });
-        }
+        const cap: BlockName = path ? "path" : top > 5 + r * 1.4 ? "snow" : top > 4 + r ? "stone" : "grass";
+        for (let y = top - 1; y >= low; y--) blocks.push({ x, y, z, b: y === top - 1 ? cap : cap !== "stone" && y > top - 4 ? "dirt" : "stone" });
       }
-      const m = new Mesh(blockGeometry(blocks, solid), blockMat);
-      m.receiveShadow = true;
-      m.castShadow = true;
-      this.scene.add(m);
+      this.scene.add(blockMesh(this.pack, blocks, solid));
     }
   }
 
   private props(end: number) {
-    const tree = (seed: number, leaves: string[]) => {
-      const r = rand(seed), blocks: Block[] = [], tall = 6 + Math.floor(r() * 4);
-      for (let y = 0; y < tall; y++) blocks.push({ x: 0, y, z: 0, c: "#6d4632" }, { x: 1, y, z: 0, c: "#7a5038" }, { x: 0, y, z: 1, c: "#7a5038" }, { x: 1, y, z: 1, c: "#6d4632" });
-      const R = 4 + Math.floor(r() * 2);
-      for (let x = -R; x <= R + 1; x++) for (let y = -R; y <= R; y++) for (let z = -R; z <= R + 1; z++) {
-        const d = Math.hypot(x - 0.5, y * 1.15, z - 0.5) + hash(x + seed, y, z) * 1.3;
-        if (d < R + 0.4 && d > R - 2.4) blocks.push({ x, y: y + tall + R - 2, z, c: leaves[Math.floor(hash(x, y + seed, z) * leaves.length)] });
+    // Oyundaki ağaçlar: meşe, huş, kiraz
+    const tree = (seed: number, kind: "oak" | "birch" | "cherry") => {
+      const r = rand(seed), blocks: Block[] = [], leaf = `${kind}_leaves` as BlockName, tall = kind === "oak" ? 4 + Math.floor(r() * 3) : kind === "birch" ? 5 + Math.floor(r() * 2) : 6;
+      const add = (x: number, y: number, z: number) => { if (x || z || y >= tall) blocks.push({ x, y, z, b: leaf }); };
+      for (let y = 0; y < tall; y++) blocks.push({ x: 0, y, z: 0, b: kind });
+      if (kind === "cherry") {
+        for (const [x, y] of [[1, 3], [2, 4], [-1, 4], [-2, 5]]) blocks.push({ x, y, z: 0, b: kind });
+        for (let x = -4; x <= 4; x++) for (let z = -3; z <= 3; z++) for (let y = 4; y <= 8; y++) if (Math.hypot(x / 1.25, (y - 5.6) * 1.35, z) + hash(x + seed, y, z) * 0.8 < 3.4 && !(blocks.some((b) => b.x === x && b.y === y && b.z === z))) add(x, y, z);
+      } else {
+        for (let y = tall - 3; y <= tall; y++) {
+          const R = y < tall - 1 ? 2 : 1;
+          for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) if (Math.abs(x) < R || Math.abs(z) < R || (y < tall && hash(x + seed, y, z) > 0.45)) add(x, y, z);
+        }
       }
-      return blockGeometry(blocks, ((set) => (x, y, z) => set.has(`${x},${y},${z}`))(new Set(blocks.map((b) => `${b.x},${b.y},${b.z}`))), 0.42);
+      return build(this.pack, blocks);
     };
-    const kinds = [
-      tree(3, ["#3f9a6a", "#4aa873", "#37895f"]), tree(8, ["#4aa873", "#5bb87a", "#3f9a6a"]), tree(15, ["#ff9a5c", "#f0824a", "#ffb070"]), tree(21, ["#e58aa6", "#d8738f", "#f0a4b8"]),
-    ];
+    const kinds = [tree(3, "oak"), tree(8, "oak"), tree(21, "oak"), tree(5, "birch"), tree(12, "birch"), tree(15, "cherry"), tree(31, "cherry")];
     const r = rand(90210);
     const free = (x: number, z: number) => this.stations.every((s) => Math.abs(x - s.x - s.run / 2) > (z > -14 ? 14 + s.run / 2 : 0));
     for (let x = -44; x < end + 44; x += 3.4) {
       const z = -6 - r() * 24, xx = Math.round(x + r() * 2);
       if (!free(xx, z) || (z > -7 && r() < 0.5)) continue;
-      const k = r() < 0.72 ? Math.floor(r() * 2) : 2 + Math.floor(r() * 2), m = new Mesh(kinds[k], blockMat);
-      const zz = Math.round(z), s = 0.55 + r() * 0.5;
-      m.position.set(xx, this.height(xx, zz) - 0.1, zz);
-      m.scale.setScalar(s);
-      m.rotation.y = Math.floor(r() * 4) * (PI / 2);
-      m.castShadow = m.receiveShadow = true;
+      const k = Math.floor(r() * kinds.length), m = kinds[k].clone(), zz = Math.round(z);
+      m.position.set(xx, this.height(xx, zz), zz);
       this.scene.add(m);
     }
-    // çiçek ve otlar: tek çizimde
-    const tufts = new InstancedMesh(new BoxGeometry(0.12, 0.3, 0.12), new MeshLambertMaterial({ emissive: "#2c4a3a" }), 900);
-    const tones = ["#6cc47a", "#5bb06c", "#7ad08a", "#ffc552", "#e9778c", "#8f7cff"].map((c) => new Color(c));
-    for (let i = 0; i < 900; i++) {
-      const x = -44 + r() * (end + 88), z = r() < 0.6 ? -2.2 - r() * 9 : 2.2 + r() * 6, k = r(), f = k > 0.62;
-      const y = this.hole(Math.floor(x), Math.floor(z)) ? -9 : this.height(Math.floor(x), Math.floor(z));
-      this.tmp.position.set(x, y + (f ? 0.16 : 0.08), z);
-      this.tmp.rotation.set(0, r() * 3, 0);
-      this.tmp.scale.set(f ? 1.5 : 1, f ? 1.1 : 0.5 + r() * 0.8, f ? 1.5 : 1);
-      this.tmp.updateMatrix();
-      tufts.setMatrixAt(i, this.tmp.matrix);
-      tufts.setColorAt(i, tones[f ? 3 + Math.floor(r() * 3) : Math.floor(r() * 3)]);
+    // çimen ve çiçekler: her tür tek çizimde
+    const plants: [TileName, number][] = [["tuft", 620], ["dandelion", 60], ["poppy", 60], ["cornflower", 50], ["tulip", 50]], cross = crossGeometry();
+    for (const [tile, n] of plants) {
+      // Dokusuz çiçek düz bir levha olurdu
+      if (!this.pack.has(tile)) continue;
+      const m = new InstancedMesh(cross, this.pack.mat(tile, false), n);
+      for (let i = 0; i < n; i++) {
+        const x = Math.floor(-44 + r() * (end + 88)), z = Math.floor(r() < 0.6 ? -3 - r() * 9 : 3 + r() * 5), gone = this.hole(x, z) || Math.abs(z + Math.round(Math.sin(x * 0.17) * 0.6)) <= 1;
+        this.tmp.position.set(x + 0.5 + (r() - 0.5) * 0.3, gone ? -9 : this.height(x, z), z + 0.5 + (r() - 0.5) * 0.3);
+        this.tmp.rotation.set(0, 0, 0);
+        this.tmp.scale.setScalar(tile === "tuft" ? 0.8 + r() * 0.2 : 0.9);
+        this.tmp.updateMatrix();
+        m.setMatrixAt(i, this.tmp.matrix);
+      }
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      this.scene.add(m);
     }
-    tufts.frustumCulled = false;
-    this.scene.add(tufts);
     // yol fenerleri: akşam yanar
-    const post = new BoxGeometry(0.22, 2.2, 0.22), head = new BoxGeometry(0.5, 0.5, 0.5), cap = new BoxGeometry(0.66, 0.14, 0.66), wood = flat("#5a3a2e");
     for (let x = -31; x < end + 40; x += 11) {
       if (this.stations.some((s) => s.x === x || (Math.abs(x - s.x) < 9 && !s.run))) continue;
-      const g = new Group(), a = new Mesh(post, wood), b = new Mesh(head, this.bulb), c = new Mesh(cap, wood), h = new Sprite(this.halo);
-      a.position.y = 1.1;
-      b.position.y = 2.4;
-      c.position.y = 2.72;
-      h.position.y = 2.4;
-      h.scale.setScalar(4.4);
-      a.castShadow = c.castShadow = true;
-      g.add(a, b, c, h);
-      g.position.set(x, 0, -2.7);
+      const g = new Group(), h = new Sprite(this.halo), l = lantern(this.pack);
+      l.position.y = 2.25;
+      h.position.y = 2.5;
+      h.scale.setScalar(4);
+      g.add(texBox(this.pack, "planks", 0.25, 2.25, 0.25, 0, 1.125, 0), l, h);
+      g.position.set(x + 0.5, 0, -2.5);
       this.scene.add(g);
     }
     const fluff = new MeshLambertMaterial({ color: "#fff", transparent: true, opacity: 0.86, emissive: "#fff", emissiveIntensity: 0.18, fog: false });
@@ -423,6 +462,87 @@ export class World {
     m.frustumCulled = false;
     m.userData.home = p.slice();
     return m;
+  }
+
+  /** Yol kenarında otlayan hayvanlar */
+  private animals() {
+    const kinds = ["cow", "sheep", "pig", "chicken", "sheep", "cow"], r = rand(77);
+    this.stations.forEach((s, i) => {
+      if (s.id === "fight" || s.id === "intro") return;
+      for (const side of [-1, 1]) {
+        const c = new Creature(this.pack, kinds[(i * 2 + (side > 0 ? 1 : 0)) % kinds.length]), x = s.x + s.run / 2 + side * (GAP / 2 - 5 + s.run / 2 - r() * 3);
+        this.scene.add(c.root);
+        this.herd.push({ c, x, z: -4.5 - r() * 2.5, r: 1.6 + r(), seed: r() * 20 });
+      }
+    });
+  }
+
+  private graze() {
+    for (const { c, x, z, r, seed } of this.herd) {
+      if (!(c.root.visible = Math.abs(x - this.base.x) < 40 && this.base.y > -8)) continue;
+      // Yarım turda bir durup otlar
+      const t = this.clock * 0.22 + seed, n = Math.floor(t), k = t - n, a = (n + smooth(k / 0.6)) * 2.1, go = k < 0.6 ? Math.sin((k / 0.6) * PI) : 0;
+      const px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r * 0.6;
+      c.root.position.set(px, this.height(Math.floor(px), Math.floor(pz)), pz);
+      c.root.rotation.y = a + PI / 2;
+      c.walk(this.clock + seed, go * 0.8);
+    }
+  }
+
+  private person(name: string) {
+    const w = new Walker(name), steve = this.pack.image("steve");
+    w.wear(steve && steve.height === steve.width ? steve : plainSkin(name || "x"), false);
+    if (name) this.people.set(name, [...(this.people.get(name) ?? []), w]);
+    return w;
+  }
+
+  /** Skini sonradan gelen oyuncu kendi görünüşünü alır */
+  face(name: string, dataUrl: string, slim: boolean) {
+    const list = this.people.get(name);
+    if (list) void loadImage(dataUrl).then((img) => {
+      if (this.dead) return;
+      const cv = document.createElement("canvas");
+      loadSkinToCanvas(cv, img);
+      list.forEach((w) => w.wear(cv, slim));
+      this.once();
+    }).catch(() => {});
+  }
+
+  private torch(root: Group, x: number, y: number, z: number) {
+    const m = pxBox(this.pack, "torch", [2, 10, 2], [7, 6, 2, 10], [7, 6, 2, 2]), h = new Sprite(this.halo);
+    m.material = new MeshBasicMaterial({ map: this.pack.texture("torch") });
+    m.position.set(x, y + 0.31, z);
+    h.position.set(x, y + 0.6, z + 0.2);
+    h.scale.setScalar(5);
+    root.add(m, h);
+  }
+
+  /** Dövüş: rakipler sırayla koşar, ilk darbede savrulur, ikincisinde devrilir */
+  private arena(s: Station, root: Group, foes: Foe[], tones: string[]) {
+    const beat = 2.3, H1 = 1.25, H2 = 2.1, END = 2.85, done = foes.map(() => [-1, -1]);
+    foes.forEach((f) => root.add(f.root));
+    return (t: number, _out: number, dt: number) => {
+      if (t < 0.4) done.forEach((d) => d.fill(-1));
+      foes.forEach((f, i) => {
+        const cycle = Math.max(2, foes.length) * beat, u = this.cfg.still ? (i ? -1 : 1.1) : t - 0.35 - i * beat, n = Math.floor(u / cycle), k = u - n * cycle;
+        f.root.visible = u > 0 && k < END;
+        if (!f.root.visible) return;
+        const X = s.me[0] + 1.75, z = s.me[2] - 0.1, back = clamp01((k - H1) / (H2 - H1)), fall = clamp01((k - H2) / 0.4), gone = clamp01((k - H2 - 0.5) / 0.22);
+        const x = k < H1 ? mix(X + 10, X, smooth(k / H1)) : k < H2 ? X + Math.sin(back * PI) * 1.9 : X + smooth(fall) * 1.1;
+        f.root.position.set(x, k > H1 && k < H2 ? Math.sin(Math.min(1, back * 2) * PI) * 0.45 : 0, z + Math.sin(i * 2.1) * 2.4 * (1 - clamp01(k / H1)));
+        f.root.rotation.set(0, -PI / 2, -fall * (PI / 2));
+        f.root.scale.setScalar(1 - gone);
+        if (f.tag) f.tag.visible = k < H2;
+        f.hurt(k >= H1 && k < H1 + 0.35 || k >= H2 ? 1 : 0);
+        f.step(this.clock + i * 3, dt, k < H2 ? 1 : 0);
+        for (const [j, at] of [H1, H2].entries()) if (k > at - 0.1 && k < at + 0.5 && done[i][j] !== n) {
+          done[i][j] = n;
+          this.me.hit();
+          this.burst(s.x + X - 0.2, s.y + Math.min(1.6, f.tall * 0.6), z + 0.3, j ? 20 : 10, tones, { up: 3.6, wide: 2.8, floor: s.y + 0.05, size: 0.12 });
+        }
+        if (gone > 0 && gone < 0.5) this.burst(s.x + X + 1.6, s.y + 0.5, z, 2, ["#fff", "#e6e6ee"], { up: 1.8, wide: 1.4, g: -1, life: 0.7, size: 0.24, floor: s.y });
+      });
+    };
   }
 
   /** Blok kırıntısı, toz, konfeti */
@@ -454,7 +574,7 @@ export class World {
     if (s.id === "intro") {
       // Yılın rakamları gökten blok blok iner
       const cells = digits(w.year), size = 0.56;
-      const m = new InstancedMesh(new BoxGeometry(size, size, size * 1.6), new MeshLambertMaterial(), cells.length);
+      const m = new InstancedMesh(new BoxGeometry(size, size, size), new MeshLambertMaterial({ map: this.pack.texture("wool") }), cells.length);
       m.castShadow = m.receiveShadow = true;
       m.frustumCulled = false;
       const warm = ["#ff8a4c", "#ff9d62", "#ff7a3a", "#ffb070"], pale = ["#fff3df", "#ffe6c8", "#fffaf0"];
@@ -482,10 +602,10 @@ export class World {
     } else if (s.id === "total") {
       // Bütün yıl bir halka: her blok bir gün, yüksekliği o gün oynanan süre
       const c = calendar(w), days = c.weeks.flatMap((wk, i) => wk.map((d, j) => ({ d, i, j }))).filter((x) => x.d);
-      const n = c.weeks.length, m = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial(), days.length);
+      const n = c.weeks.length, m = new InstancedMesh(new BoxGeometry(1, 1, 1), stretch(new MeshLambertMaterial({ map: this.pack.texture("wool") })), days.length);
       m.castShadow = m.receiveShadow = true;
       m.frustumCulled = false;
-      const lo = new Color("#6d5bd0"), mid = new Color("#ff8a4c"), hi = new Color("#ffe6a8"), none = new Color("#d9ecf5");
+      const lo = new Color("#6d5bd0"), mid = new Color("#ff8a4c"), hi = new Color("#ffe6a8"), none = new Color("#e9f4fa");
       const v = days.map(({ d }) => (d!.secs > 0 ? Math.sqrt(d!.secs / c.max) : 0));
       days.forEach((_, i) => m.setColorAt(i, v[i] ? (v[i] < 0.6 ? lo.clone().lerp(mid, v[i] / 0.6) : mid.clone().lerp(hi, (v[i] - 0.6) / 0.4)) : none));
       const ring = new Group();
@@ -520,12 +640,15 @@ export class World {
       s.mode = (t) => (t > 2.6 && t < 5 ? "cheer" : "idle");
     } else if (s.id === "packs") {
       // Kürsü: ilk üç paket
-      const spots = [[0, 2.6, "#ff8a4c"], [-3, 1.7, "#cfd3ea"], [3, 1.1, "#c98a5c"]] as const, cols: { g: Group; h: number; i: number }[] = [];
+      const spots = [[0, 3, "#ff8a4c", "gold"], [-3, 2, "#cfd3ea", "iron"], [3, 1, "#c98a5c", "copper"]] as const, cols: { g: Group; h: number; i: number }[] = [];
       w.packs.slice(0, 3).forEach((p, i) => {
-        const [x, h, c] = spots[i], g = new Group();
-        g.add(box(2.6, h - 0.2, 2.6, flat("#5a4c92"), 0, (h - 0.2) / 2, 0), box(2.8, 0.24, 2.8, flat(c), 0, h - 0.12, 0));
+        const [x, h, c, top] = spots[i], g = new Group(), blocks: Block[] = [];
+        for (let a = 0; a < 3; a++) for (let d = 0; d < 3; d++) for (let y = 0; y < h; y++) blocks.push({ x: a, y, z: d, b: y === h - 1 ? top : "quartz" });
+        const stand = build(this.pack, blocks);
+        stand.position.set(-1.5, 0, -1.5);
+        g.add(stand);
         const no = label(String(i + 1), { height: 1 });
-        no.position.set(0, h / 2, 1.42);
+        no.position.set(0, h / 2, 1.6);
         no.scale.multiplyScalar(0.9);
         g.add(no);
         const cv = document.createElement("canvas");
@@ -542,17 +665,17 @@ export class World {
         const icon = this.cfg.icons[i];
         if (icon) void loadImage(icon).then((img) => { c2.drawImage(img, 0, 0, 64, 64); tex.needsUpdate = true; this.once(); }).catch(() => {});
         cube.castShadow = true;
-        cube.position.y = h + (i ? 1.15 : 3.6);
+        cube.position.y = h + (i ? 1.15 : 3.4);
         cube.name = "cube";
         g.add(cube);
         g.position.set(x, 0, -2.2);
         root.add(g);
         cols.push({ g, h, i });
       });
-      s.me = [0, 2.6, -2.2];
+      s.me = [0, 3, -2.2];
       s.shift = 0.24;
       s.cam = [-0.8, 3.8, 15.5];
-      s.look = [0, 2.9, 0];
+      s.look = [0, 3.1, 0];
       const cue = cues([1.5, 2.3, 3.1].map((at, i) => [at, () => this.burst(s.x + [-2, 2, 0][i], 5.6, -1.6, 44, ["#ff8a4c", "#ffc552", "#5ee2d6", "#8f7cff", "#fff"], { up: 5, wide: 4, g: 6, life: 2, size: 0.15, floor: 0.05 })]));
       s.update = (t, out) => {
         cue(t);
@@ -569,12 +692,12 @@ export class World {
       s.mode = (t) => (t < 4.4 ? "cheer" : t < 6.6 ? "wave" : "idle");
     } else if (s.id === "hours") {
       // Şehir: 24 kule, her biri bir saat
-      const max = Math.max(...w.hours, 1), peak = peakHour(w) ?? 0, towers: Group[] = [], tall = w.hours.map((v) => Math.max(0.35, (v / max) * 5.4));
-      const pane = lit("#ffcf7a"), off = flat("#3b2f66");
+      const max = Math.max(...w.hours, 1), peak = peakHour(w) ?? 0, towers: Group[] = [], tall = w.hours.map((v) => Math.max(1, Math.round((v / max) * 11)) / 2);
       tall.forEach((h, i) => {
         const a = mix(-1.2, 1.2, i / 23), g = new Group(), hot = i === peak;
-        g.add(box(0.5, h, 0.5, flat(hot ? "#ff8a4c" : hash(i, 9) > 0.5 ? "#3a2a6c" : "#443279"), 0, h / 2, 0));
-        for (let y = 0.45; y < h - 0.3; y += 0.55) for (const x of [-0.12, 0.12]) g.add(new Mesh(new BoxGeometry(0.12, 0.22, 0.02), hot || hash(i, Math.round(y * 9), x > 0 ? 1 : 0) > 0.42 ? pane : off)), g.children[g.children.length - 1].position.set(x, y, 0.255);
+        const body = build(this.pack, Array.from({ length: h * 2 }, (_, y): Block => ({ x: 0, y, z: 0, b: hot ? (y % 2 ? "shroom" : "copper") : y && hash(i, y, 3) > 0.55 ? "lamp" : "tiles" })), 0.5);
+        body.position.set(-0.25, 0, -0.25);
+        g.add(body);
         g.position.set(Math.sin(a) * 5.4, 0, 1 - Math.cos(a) * 5);
         g.rotation.y = -a;
         if (i % 6 === 0 || hot) {
@@ -600,8 +723,8 @@ export class World {
       // Koşu: levhalar yolun ne kadarının geride kaldığını yazar
       const km = w.stats.distanceCm / 1e5;
       for (let i = 1; i <= 4; i++) {
-        const g = new Group(), l = label(`${num((km * i) / 4, km < 20 ? 1 : 0)} km`, { height: 0.72, color: i === 4 ? "#1b0f33" : "#fff" });
-        g.add(box(0.2, 1.7, 0.2, flat("#5a3a2e"), 0, 0.85, 0), box(Math.max(2.1, l.scale.x + 0.4), 0.95, 0.18, flat(i === 4 ? "#ff8a4c" : "#6b4a8c"), 0, 2, 0));
+        const g = new Group(), l = label(`${num((km * i) / 4, km < 20 ? 1 : 0)} km`, { height: 0.72, color: "#1c1208" });
+        g.add(texBox(this.pack, "oak_log", 0.2, 1.7, 0.2, 0, 0.85, 0), texBox(this.pack, i === 4 ? "gold" : "planks", Math.max(2.1, l.scale.x + 0.4), 1, 0.18, 0, 2, 0));
         l.position.set(0, 2, 0.45);
         g.add(l);
         g.position.set(i * 8 - 2, 0, -3.1);
@@ -621,62 +744,75 @@ export class World {
     } else if (s.id === "fight") {
       this.cavern(s, root);
       // En çok öldürdükleri sırayla karanlıktan çıkar
-      const ids = (w.stats.mobs.length ? w.stats.mobs : [{ id: "minecraft:zombie" }]).map((m) => m.id), pool = [0, 1, 2, 3].map((i) => { const g = mob(ids[i % ids.length]); g.rotation.y = -PI / 2; root.add(g); return { g, kind: MOBS[ids[i % ids.length].replace(/^.*:/, "")] ?? "#8a6fae" }; });
-      const beat = 1.15, hits = pool.map(() => -1);
-      s.me = [-2.6, 0, 0.6];
-      s.face = 1.15;
+      const ids = (w.stats.mobs.length ? w.stats.mobs : [{ id: "minecraft:zombie" }]).map((m) => m.id);
+      const foes = ids.slice(0, 4).map((id): Foe => { const c = new Creature(this.pack, id, 3.6, (n) => item(this.pack, n)); return { root: c.root, tall: c.tall, step: (clock, _dt, go) => c.walk(clock, go), hurt: (v) => c.hurt(v) }; });
+      s.me = [-2.2, 0, 0.6];
+      s.face = PI / 2 - 0.25;
       s.shift = 0.22;
-      s.cam = [0.6, 3, 12.5];
-      s.look = [0, 2.2, 0];
-      s.update = (t) => {
-        pool.forEach(({ g, kind }, i) => {
-          const cycle = pool.length * beat, u = t - 0.6 - i * beat, n = Math.floor(u / cycle), k = u - n * cycle, strike = 1.9;
-          g.visible = u > 0 && k < strike + 0.3;
-          if (!g.visible) return;
-          const close = smooth(k / strike), dead = k - strike;
-          g.position.set(mix(9.5, -1.15, close) + Math.max(0, dead) * 7, Math.abs(Math.sin(k * 9)) * 0.12 + Math.max(0, dead) * 2, 0.6 + Math.sin(i * 2.1) * (1 - close) * 3);
-          g.rotation.x = 0;
-          g.rotation.z = Math.max(0, dead) * -3;
-          g.scale.setScalar(dead > 0 ? Math.max(0.001, 1 - dead * 3.3) : 1);
-          if (dead > -0.12 && hits[i] !== n) {
-            hits[i] = n;
-            this.me.hit();
-            this.burst(s.x - 1, s.y + 1.2, 0.8, 22, [kind, "#fff", "#ff8a4c"], { up: 4.4, wide: 3.4, floor: s.y + 0.05 });
-          }
-        });
-        if (t < 0.5) hits.fill(-1);
-      };
+      s.cam = [0.4, 2.8, 11.6];
+      s.look = [0, 2.1, 0];
+      s.update = this.arena(s, root, foes, ["#b3202c", "#d8434c", "#fff"]);
+      s.mode = () => "fight";
+    } else if (s.id === "duel") {
+      // Arena: öldürdüğü oyuncular, kendi adları ve skinleriyle
+      const wall: Block[] = [];
+      for (let k = -13; k <= 13; k++) {
+        const a = (k / 13) * 1.5, x = Math.round(Math.sin(a) * 9), z = Math.round(1 - Math.cos(a) * 8);
+        for (let y = 0; y < (k % 4 ? 2 : 3); y++) if (!wall.some((b) => b.x === x && b.y === y && b.z === z)) wall.push({ x, y, z, b: hash(x, y, z) > 0.3 ? "stone_bricks" : "cobble" });
+      }
+      for (const [x, z] of [[-7, -3], [-6, -3], [7, -2]]) wall.push({ x, y: 0, z, b: "hay" });
+      root.add(build(this.pack, wall));
+      for (const b of wall.filter((b) => b.y === 2)) this.torch(root, b.x + 0.5, 3, b.z + 0.5);
+      const names = w.duel.rivals.length ? w.duel.rivals.slice(0, 5).map((r) => r.name) : ["", "", ""];
+      const foes = names.map((n): Foe => { const p = this.person(n); p.hold(item(this.pack, "i_iron")); return { root: p.root, tall: 2, tag: p.tag, step: (clock, dt, go) => p.pose(go ? "charge" : "idle", clock, dt), hurt: (v) => p.hurt(v) }; });
+      s.me = [-2.2, 0, 0.6];
+      s.face = PI / 2 - 0.25;
+      s.shift = 0.22;
+      s.cam = [0.4, 3, 12.5];
+      s.look = [0, 2.3, 0];
+      s.update = this.arena(s, root, foes, ["#b3202c", "#d8434c", "#fff"]);
       s.mode = () => "fight";
     } else if (s.id === "places") {
       const top = w.places[0], home = this.house(1);
-      home.position.set(-2.6, 0, -8.5);
+      home.position.set(-3, 0, -9);
       root.add(home);
-      if (top?.server) for (const [x, z, k] of [[7.4, -10.5, 0.72], [-10.2, -11, 0.8]] as const) { const h = this.house(Math.round(x)); h.scale.setScalar(k); h.position.set(x, 0, z); root.add(h); }
+      if (top?.server) for (const [x, z] of [[6, -13], [-13, -12]] as const) { const h = this.house(Math.round(x)); h.position.set(x, 0, z); root.add(h); }
       const sign = top ? label(top.name, { height: 0.7, bg: "rgba(12,10,38,.8)" }) : null;
-      if (sign) { sign.position.set(0.8, 7.5, -4); root.add(sign); }
-      s.me = [3.4, 0, 0.6];
+      if (sign) { sign.position.set(0.5, 9.3, -4); root.add(sign); }
+      s.me = [3.9, 0, 0.6];
       s.face = -0.5;
       s.shift = 0.23;
-      s.cam = [1, 3.4, 16.5];
-      s.look = [1, 3.4, -2];
+      s.cam = [1, 3.8, 18];
+      s.look = [1, 4.1, -2];
       let smoke = 0;
       s.update = (t, out, dt) => {
-        if (sign) sign.position.y = 7.5 + (1 - backOut((t - 0.5) / 0.6)) * 3, sign.material.opacity = smooth((t - 0.5) / 0.4) * (1 - out);
-        if ((smoke += dt) > 0.22) { smoke = 0; this.burst(s.x + 2.7, 8.2, -7.6, 1, ["#c9c6e0", "#a9a6c8"], { up: 1.5, wide: 0.4, g: -0.5, life: 2.4, size: 0.42, floor: 0 }); }
+        if (sign) sign.position.y = 9.3 + (1 - backOut((t - 0.5) / 0.6)) * 3, sign.material.opacity = smooth((t - 0.5) / 0.4) * (1 - out);
+        if ((smoke += dt) > 0.22) { smoke = 0; this.burst(s.x + 2.5, 9.2, -7.5, 1, ["#c9c6e0", "#a9a6c8"], { up: 1.5, wide: 0.4, g: -0.5, life: 2.4, size: 0.42, floor: 0 }); }
         this.lamps[0].position.set(s.x + 1.2, 2.2, -2.6);
       };
       s.mode = (t) => (t < 3 ? "wave" : "idle");
     } else if (s.id === "mates") {
       // Kamp ateşi: aynı dünyada oynadığı kişiler, kendi adlarıyla
-      root.add(box(1.5, 0.26, 0.3, flat("#5a3a2e"), 0, 0.13, -1.6), box(0.3, 0.26, 1.5, flat("#6b4633"), 0, 0.24, -1.6));
-      const fire = [0, 1, 2, 3, 4].map((i) => { const f = new Mesh(new BoxGeometry(0.34, 0.8, 0.34), lit(["#ff8a4c", "#ffc552", "#ff6a3a", "#ffe6a8", "#ff9d62"][i])); f.position.set((hash(i, 1) - 0.5) * 0.7, 0.6, -1.6 + (hash(i, 2) - 0.5) * 0.7); root.add(f); return f; });
+      for (const [x, y, z, turn] of [[-0.5, 2, 0, 0], [0.5, 2, 0, 0], [0, 5, -0.5, 1], [0, 5, 0.5, 1]]) {
+        const l = pxBox(this.pack, "fire_log", [4, 4, 16], [0, 0, 16, 4], [0, 0, 16, 4], [0, 4, 4, 4]);
+        l.position.set(x * 0.72, y / 16 + 0.02, -1.6 + z * 0.72);
+        l.rotation.y = turn * (PI / 2);
+        root.add(l);
+      }
+      const flame = this.pack.texture("fire").clone(), img = flame.image as HTMLCanvasElement, frames = Math.max(1, Math.round(img.height / img.width));
+      flame.repeat.set(1, 1 / frames);
+      flame.needsUpdate = true;
+      const f = new Mesh(crossGeometry(), new MeshBasicMaterial({ map: flame, alphaTest: 0.4, side: DoubleSide, fog: false }));
+      f.position.set(0, 0.3, -1.6);
+      f.scale.set(1.5, 1.5, 1.5);
+      root.add(f);
+      this.fire.push({ m: f, frames });
       const h = new Sprite(this.halo);
       h.position.set(0, 1, -1.5);
       h.scale.setScalar(9);
       root.add(h);
       const n = w.mates.length, pals = w.mates.map((p, i) => {
-        const f = new Walker(p.name), a = n === 1 ? 0.75 : mix(-1.45, 0.8, i / (n - 1)), R = 3.5;
-        f.wear(plainSkin(p.name), false);
+        const f = this.person(p.name), a = n === 1 ? 0.75 : mix(-1.45, 0.8, i / (n - 1)), R = 3.5;
         f.root.position.set(Math.sin(a) * R, 0, -1.9 - Math.cos(a) * R * 0.72);
         f.root.rotation.y = Math.atan2(-f.root.position.x, -1.6 - f.root.position.z) * 0.8;
         if (f.tag) { f.lifted = (i % 2) * 0.5; f.tag.scale.multiplyScalar(1.1); }
@@ -690,7 +826,7 @@ export class World {
       s.look = [0, 2.2, -1.6];
       let ember = 0;
       s.update = (t, _o, dt) => {
-        fire.forEach((f, i) => { const k = 0.75 + Math.sin(this.clock * (9 + i) + i * 2) * 0.28; f.scale.set(1, k, 1); f.position.y = 0.3 + k * 0.4; f.rotation.y = this.clock * 0.6 + i; });
+        for (const { m, frames } of this.fire) ((m.material as MeshBasicMaterial).map as Texture).offset.y = 1 - ((Math.floor(this.clock * 16) % frames) + 1) / frames;
         pals.forEach((p, i) => {
           const k = backOut((t - 0.3 - i * 0.22) / 0.55);
           p.root.scale.setScalar(Math.max(0.001, k));
@@ -702,7 +838,11 @@ export class World {
       };
       s.mode = (t) => (t < 2.4 ? "wave" : "sit");
     } else if (s.id === "persona") {
-      root.add(box(3.4, 0.5, 3.4, flat("#3a2f6c"), 0, 0.25, 0), box(2.6, 0.5, 2.6, flat("#ff8a4c"), 0, 0.75, 0));
+      const base: Block[] = [];
+      for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) base.push({ x, y: 0, z, b: "gold" });
+      const stand = build(this.pack, base);
+      stand.position.set(-1.5, 0, -1.5);
+      root.add(stand);
       const orbit = Array.from({ length: 26 }, (_, i) => { const b = box(0.17, 0.17, 0.17, lit(["#ff8a4c", "#ffc552", "#8f7cff", "#5ee2d6"][i % 4])); b.castShadow = false; root.add(b); return b; });
       const h = new Sprite(this.halo);
       h.scale.setScalar(12);
@@ -740,22 +880,25 @@ export class World {
     s.update(-1, 0, 0);
   }
 
+  /** Oyundaki gibi tam boy bir ev: kaldırım taşı temel, kütük köşeler, tahta duvar, ladin çatı */
   private house(seed: number) {
-    const b: Block[] = [], W = 11, D = 8, H = 6, g = new Group(), glass: [number, number][] = [];
+    const b: Block[] = [], W = 7, D = 6, H = 4, g = new Group(), glass: [number, number][] = [];
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) for (let y = 0; y < H; y++) {
       if (x > 0 && x < W - 1 && z > 0 && z < D - 1) continue;
       const corner = (x === 0 || x === W - 1) && (z === 0 || z === D - 1), front = z === D - 1;
-      if (front && x >= 4 && x <= 6 && y < 4) { if (x < 6 && x > 4 - 1) b.push({ x, y, z: z - 1, c: "#6b4226" }); continue; }
-      if (front && (x === 2 || x === 8) && (y === 2 || y === 3)) { glass.push([x, y]); continue; }
-      b.push({ x, y, z, c: y === 0 ? "#6f6a8a" : corner ? "#5a3a2e" : hash(x, y, z + seed) > 0.5 ? "#c99a6a" : "#bf8f60" });
+      if (front && x === 3 && y < 2) { b.push({ x, y, z, b: y ? "door_top" : "door_low" }); continue; }
+      if (front && (x === 1 || x === 5) && (y === 1 || y === 2)) { glass.push([x, y]); b.push({ x, y, z, b: "glass" }); continue; }
+      b.push({ x, y, z, b: corner ? "oak" : y === 0 ? "cobble" : "planks" });
     }
-    for (let i = 0; i < 5; i++) for (let x = -1; x <= W; x++) for (const z of [i - 1, D - i]) b.push({ x, y: H + i, z, c: hash(x, i, seed) > 0.5 ? "#7a3f5c" : "#6b3552" });
-    for (let i = 0; i < 4; i++) for (let z = i; z < D - i; z++) for (const x of [0, W - 1]) b.push({ x, y: H + i, z, c: "#c99a6a" });
-    for (let y = H; y < H + 7; y++) b.push({ x: W - 3, y, z: 1, c: "#6f6a8a" });
-    const m = build(b, 0.62);
-    g.add(m);
-    for (const [x, y] of glass) { const p = new Mesh(new BoxGeometry(0.62, 0.62, 0.2), this.bulb); p.position.set((x + 0.5) * 0.62, (y + 0.5) * 0.62, (D - 0.4) * 0.62); g.add(p); }
-    for (const x of [2.5, 8.5]) { const h = new Sprite(this.halo); h.position.set(x * 0.62, 1.8, D * 0.62 + 0.4); h.scale.setScalar(4); g.add(h); }
+    for (let i = 0; i < 4; i++) for (let x = -1; x <= W; x++) for (const z of [i - 1, D - i]) b.push({ x, y: H + i - 1 + +(i > 0 || z < 0 || z >= D), z, b: "spruce" });
+    for (let i = 1; i < 3; i++) for (let z = i; z < D - i; z++) for (const x of [0, W - 1]) b.push({ x, y: H + i - 1, z, b: "planks" });
+    for (let y = H; y < H + 5; y++) b.push({ x: W - 2, y, z: 1, b: seed % 2 ? "bricks" : "cobble" });
+    // Çatı duvarla çakışan blokları örtmesin
+    const one = new Map(b.map((x) => [`${x.x},${x.y},${x.z}`, x]));
+    g.add(build(this.pack, [...one.values()]));
+    for (const [x, y] of glass) { const p = new Mesh(new BoxGeometry(1, 1, 0.1), this.bulb); p.position.set(x + 0.5, y + 0.5, D - 0.7); g.add(p); }
+    for (const x of [1.5, 5.5]) { const h = new Sprite(this.halo); h.position.set(x, 2, D + 0.4); h.scale.setScalar(4); g.add(h); }
+    for (const x of [2.5, 4.5]) this.torch(g, x, 2, D + 0.12);
     return g;
   }
 
@@ -765,30 +908,22 @@ export class World {
     const floor = (x: number, z: number) => (z < -5 ? Math.floor(clamp01((-z - 5) / 6) * noise(x * 0.16, z * 0.2) * 5) : 0);
     const back = (x: number, y: number) => -12 + Math.floor(noise(x * 0.18, y * 0.22 + 7) * 3);
     const shaft = (x: number, z: number) => Math.abs(x) <= 1 && Math.abs(z) <= 1;
-    const rock = (x: number, y: number, z: number) => y < floor(x, z) || z <= back(x, y) || Math.abs(x) >= X || (y >= roof(x, z) && !shaft(x, z) && z < 3) || (y > 14 && !shaft(x, z) && z <= -2);
-    const tones = ["#3d3566", "#453c72", "#352e5a", "#4c437c"], ore = ["#ff8a4c", "#5ee2d6", "#ffc552", "#8f7cff"], blocks: Block[] = [];
-    const add = (x: number, y: number, z: number) => blocks.push({ x, y, z, c: hash(x, y, z) > 0.985 ? ore[Math.floor(hash(z, x, y) * 4)] : tones[Math.floor(hash(x, y, z) * 4)] });
+    const rock = (x: number, y: number, z: number) => y < floor(x, z) || z <= back(x, y) || Math.abs(x) >= X || (y >= roof(x, z) && y < roof(x, z) + 3 && !shaft(x, z) && z < 3) || (y > 14 && !shaft(x, z) && z <= -2);
+    const ore: BlockName[] = ["ore_diamond", "ore_gold", "ore_iron", "ore_redstone", "ore_lapis"], blocks: Block[] = [];
+    const add = (x: number, y: number, z: number) => blocks.push({ x, y, z, b: hash(x, y, z) > 0.965 ? ore[Math.floor(hash(z, x, y) * 5)] : noise(x * 0.21 + 30, y * 0.25 + z * 0.3) > 0.58 ? "cobbled" : "deep" });
     for (let x = -X; x <= X; x++) {
       for (let z = -13; z < 9; z++) {
         for (let y = floor(x, z) - 1; y >= -2; y--) add(x, y, z);
         if (z < 3) for (let y = roof(x, z); y < roof(x, z) + 3; y++) if (!shaft(x, z)) add(x, y, z);
       }
       for (let y = 0; y < 15; y++) for (let z = back(x, y); z > back(x, y) - 2; z--) add(x, y, z);
-      if (Math.abs(x) < 15) for (let y = 11; y < -DEEP - 2; y++) add(x, y, -2);
+      for (let y = 11; y < -DEEP - 2; y++) add(x, y, -2);
     }
-    const m = new Mesh(blockGeometry(blocks, rock), blockMat);
-    m.receiveShadow = true;
+    const m = blockMesh(this.pack, blocks, rock);
+    m.castShadow = false;
     root.add(m);
     // meşaleler
-    const stick = flat("#6b4633");
-    for (const [x, y, z] of [[-7.5, 2.6, -8.6], [5.5, 3.2, -8.6], [12, 2.4, -8.4], [-2.5, 15, -0.8], [2.5, 20, -0.8], [-2.5, 25, -0.8], [2.5, 30, -0.8]]) {
-      const f = new Mesh(new BoxGeometry(0.26, 0.26, 0.26), lit("#ffd07a")), p = new Mesh(new BoxGeometry(0.16, 0.7, 0.16), stick), h = new Sprite(this.halo);
-      f.position.set(x, y + 0.45, z);
-      p.position.set(x, y, z);
-      h.position.set(x, y + 0.45, z + 0.3);
-      h.scale.setScalar(5.5);
-      root.add(f, p, h);
-    }
+    for (const [x, y, z] of [[-7.5, 2.2, -8.6], [5.5, 2.8, -8.6], [12, 2, -8.4], [-2.5, 15, -0.8], [2.5, 20, -0.8], [-2.5, 25, -0.8], [2.5, 30, -0.8]]) this.torch(root, x, y, z);
     this.lamps[1].userData.cave = [s.x + 4, s.y + 3.4, 1.5];
   }
 
@@ -822,8 +957,9 @@ export class World {
 
   private equip(s: Station) {
     const who = persona(this.cfg.data);
-    if (s.id === "fight") this.me.hold(TOOLS.sword());
-    else if (s.id === "persona") this.me.hold(({ miner: TOOLS.pick, fighter: TOOLS.sword, explorer: TOOLS.lantern, crafter: TOOLS.cube, social: TOOLS.lantern, owl: TOOLS.lantern })[who]());
+    const P = this.pack, light = () => inHand(lantern(P), 13, -12);
+    if (s.id === "fight" || s.id === "duel") this.me.hold(item(P, "i_sword"));
+    else if (s.id === "persona") this.me.hold(({ miner: () => item(P, "i_pick"), fighter: () => item(P, "i_sword"), explorer: light, social: light, owl: light, crafter: () => { const m = new Mesh(new BoxGeometry(1, 1, 1), (["table_side", "table_side", "table_top", "planks", "table_front", "table_front"] as TileName[]).map((t) => P.mat(t, false))); return inHand(m, 7, -4); } })[who]());
     else this.me.hold(null);
   }
 
@@ -891,9 +1027,9 @@ export class World {
     this.fog.far = mix(this.fog.far, s.cave ? 40 : 86, f);
     this.halo.opacity = mix(this.halo.opacity, L.lamp * 0.6, f);
     this.bulb.color.lerp(new Color(L.lamp > 0.3 ? "#ffd58a" : "#d9c8b0"), f);
-    const lamp = { fight: [26, 26], mates: [13, 5], places: [6, 0], persona: [9, 9], hours: [10, 0] }[s.id] ?? [0, 0];
+    const lamp = { fight: [26, 26], duel: [14, 14], mates: [13, 5], places: [6, 0], persona: [9, 9], hours: [10, 0] }[s.id] ?? [0, 0];
     this.lamps.forEach((l, i) => { l.intensity = mix(l.intensity, this.trip && this.trip.t < 0.6 ? 0 : lamp[i] * (1 + (s.id === "mates" ? Math.sin(this.clock * 11 + i) * 0.12 : 0)), f); });
-    if (s.id === "fight") {
+    if (s.id === "fight" || s.id === "duel") {
       this.lamps[0].position.set(s.x - 6.5, s.y + 3.4, 2);
       this.lamps[1].position.set(s.x + 5, s.y + 3.6, 1.5);
     }
@@ -915,6 +1051,8 @@ export class World {
     s.update(ready ? this.since : -1, 0, dt);
     if (T) this.stations[T.at].update(50, clamp01(T.t * 3), dt);
     this.me.pose(go.mode, this.clock, still ? 9 : dt, go.speed);
+
+    this.graze();
 
     const f = still ? 1 : 1 - Math.exp(-dt * 3.4), slowIn = still ? 0 : Math.min(1, this.since / 9);
     this.light(s, still ? 1 : 1 - Math.exp(-dt * 2.6));

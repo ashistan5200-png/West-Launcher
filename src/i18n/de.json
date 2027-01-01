@@ -2491,5 +2491,11 @@
  "Ateşin başında": "Am Lagerfeuer",
  "Bu yıl {0} kişiyle aynı dünyayı paylaştın.": "Dieses Jahr hast du dir mit {0} Leuten eine Welt geteilt.",
  "Bu yıl aynı dünyayı paylaştınız.": "Ihr habt euch dieses Jahr eine Welt geteilt.",
- "Bu yılki {0}": "{0} in diesem Jahr"
+ "Bu yılki {0}": "{0} in diesem Jahr",
+ "Arenada": "In der Arena",
+ "En zorlu rakibin: {0}. Seni {1} kez yendi.": "Dein härtester Gegner: {0}. Hat dich {1}-mal besiegt.",
+ "Rakiplerinin adları oyun kayıtlarında kalmamış.": "Die Namen deiner Gegner stehen nicht mehr in den Spielprotokollen.",
+ "oyuncu yendin": "Spieler besiegt",
+ "Yenilgi": "Niederlagen",
+ "Animasyonları oynat": "Animationen abspielen"
 }

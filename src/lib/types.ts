@@ -675,6 +675,8 @@ export interface Wrapped {
     mobs: WrappedNamed[];
     nemesis: WrappedNamed | null;
   };
+  /** Oyunculara karşı dövüşler; adlar oyun kayıtlarındaki ölüm mesajlarından */
+  duel: { kills: number; deaths: number; rivals: { name: string; count: number }[]; slayer: { name: string; count: number } | null };
   /** Dünya sayaçları yalnızca bu yılın değil, baştan beri toplam */
   first: boolean;
 }

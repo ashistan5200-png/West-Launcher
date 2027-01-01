@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, MeshLambertMaterial, NearestFilter, Sprite, SpriteMaterial } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Mesh, NearestFilter, Sprite, SpriteMaterial } from "three";
+import { faceTile, isCut, type BlockName, type Pack, type TileName } from "./pack";
 
 /** Yıl özeti sahnesinin yapı taşları: blok örgüsü, yazı levhası, basit skin, rakamlar. */
 
@@ -26,7 +27,7 @@ export function noise(x: number, y: number) {
   return mix(mix(hash(X, Y), hash(X + 1, Y), u), mix(hash(X, Y + 1), hash(X + 1, Y + 1), u), v);
 }
 
-export interface Block { x: number; y: number; z: number; c: string; /** Renk oynaması */ j?: number }
+export interface Block { x: number; y: number; z: number; b: BlockName }
 
 const FACES: [number[], number[][]][] = [
   [[1, 0, 0], [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]]],
@@ -37,19 +38,22 @@ const FACES: [number[], number[][]][] = [
   [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
 ];
 
-/** Blokları tek örgüde birleştirir; komşusu dolu yüzler çizilmez, köşeler komşulara göre kararır */
-export function blockGeometry(blocks: Block[], solid: (x: number, y: number, z: number) => boolean, size = 1): BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
-  const c = new Color();
+type Solid = (x: number, y: number, z: number) => boolean;
+const UVS = [[0, 0], [1, 0], [1, 1], [0, 1]];
+
+/** Blokları tek örgüde birleştirir, her doku ayrı bir grup. Komşusu dolu yüzler çizilmez, köşeler komşulara göre kararır. */
+export function blockGeometry(blocks: Block[], solid: Solid, size = 1): { geo: BufferGeometry; tiles: TileName[] } {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], by = new Map<TileName, number[]>();
   for (const b of blocks) {
-    c.set(b.c);
-    const k = 1 + (hash(b.x, b.y, b.z) - 0.5) * (b.j ?? 0.14);
     for (const [n, quad] of FACES) {
       if (solid(b.x + n[0], b.y + n[1], b.z + n[2])) continue;
-      const at = pos.length / 3, ao: number[] = [];
-      for (const q of quad) {
+      const tile = faceTile(b.b, n[1]), at = pos.length / 3, ao: number[] = [];
+      let idx = by.get(tile);
+      if (!idx) by.set(tile, idx = []);
+      quad.forEach((q, qi) => {
         pos.push((b.x + q[0]) * size, (b.y + q[1]) * size, (b.z + q[2]) * size);
         nor.push(n[0], n[1], n[2]);
+        uv.push(UVS[qi][0], UVS[qi][1]);
         // köşeye değen üç komşu
         const d = q.map((v, i) => (n[i] ? n[i] : v ? 1 : -1));
         const ax = [0, 1, 2].filter((i) => !n[i]);
@@ -57,32 +61,68 @@ export function blockGeometry(blocks: Block[], solid: (x: number, y: number, z: 
         one[ax[0]] = d[ax[0]];
         two[ax[1]] = d[ax[1]];
         const s1 = solid(b.x + one[0], b.y + one[1], b.z + one[2]), s2 = solid(b.x + two[0], b.y + two[1], b.z + two[2]), s3 = solid(b.x + d[0], b.y + d[1], b.z + d[2]);
-        const a = s1 && s2 ? 3 : +s1 + +s2 + +s3;
+        const a = s1 && s2 ? 3 : +s1 + +s2 + +s3, f = [1, 0.82, 0.68, 0.54][a];
         ao.push(a);
-        const f = k * [1, 0.84, 0.7, 0.56][a];
-        col.push(c.r * f, c.g * f, c.b * f);
-      }
+        col.push(f, f, f);
+      });
       if (ao[0] + ao[2] > ao[1] + ao[3]) idx.push(at + 1, at + 2, at + 3, at + 1, at + 3, at);
       else idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
     }
   }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3));
-  g.setAttribute("color", new BufferAttribute(new Float32Array(col), 3));
-  g.setIndex(idx);
-  g.computeBoundingSphere();
-  return g;
+  const geo = new BufferGeometry(), all: number[] = [], tiles: TileName[] = [];
+  for (const [t, idx] of by) {
+    geo.addGroup(all.length, idx.length, tiles.length);
+    tiles.push(t);
+    for (const i of idx) all.push(i);
+  }
+  geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3));
+  geo.setAttribute("color", new BufferAttribute(new Float32Array(col), 3));
+  geo.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+  geo.setIndex(all);
+  geo.computeBoundingSphere();
+  return { geo, tiles };
 }
 
-export const blockMat = new MeshLambertMaterial({ vertexColors: true });
-
-/** Bağımsız bir yapı (ağaç, ev…): yalnızca kendi blokları birbirini örter */
-export function build(blocks: Block[], size = 1): Mesh {
-  const set = new Set(blocks.map((b) => `${b.x},${b.y},${b.z}`));
-  const m = new Mesh(blockGeometry(blocks, (x, y, z) => set.has(`${x},${y},${z}`), size), blockMat);
+export function blockMesh(pack: Pack, blocks: Block[], solid: Solid, size = 1): Mesh {
+  const { geo, tiles } = blockGeometry(blocks, solid, size), m = new Mesh(geo, tiles.map((t) => pack.mat(t)));
   m.castShadow = m.receiveShadow = true;
   return m;
+}
+
+/** Bağımsız bir yapı (ağaç, ev…): yalnızca kendi dolu blokları birbirini örter */
+export function build(pack: Pack, blocks: Block[], size = 1): Mesh {
+  const set = new Set(blocks.filter((b) => !isCut(b.b)).map((b) => `${b.x},${b.y},${b.z}`));
+  return blockMesh(pack, blocks, (x, y, z) => set.has(`${x},${y},${z}`), size);
+}
+
+/** Dokusu gerilmeyen kutu: bir blok = bir doku */
+export function texBox(pack: Pack, t: TileName, w: number, h: number, d: number, x = 0, y = 0, z = 0): Mesh {
+  const g = new BoxGeometry(w, h, d), uv = g.getAttribute("uv") as BufferAttribute;
+  for (let i = 0; i < 24; i++) { const f = Math.floor(i / 4); uv.setXY(i, uv.getX(i) * (f < 2 ? d : w), uv.getY(i) * (f === 2 || f === 3 ? d : h)); }
+  const m = new Mesh(g, pack.mat(t, false));
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+/** Oyundaki küçük modeller (fener, meşale, kütük): yan, üst ve alt yüzlerin dokudaki yeri [u, v, en, boy], piksel */
+export function pxBox(pack: Pack, t: TileName, [w, h, d]: number[], side: number[], top: number[], end = side): Mesh {
+  const g = new BoxGeometry(w / 16, h / 16, d / 16), uv = g.getAttribute("uv") as BufferAttribute;
+  for (let i = 0; i < 24; i++) { const f = Math.floor(i / 4), r = f === 2 || f === 3 ? top : f < 2 ? side : end; uv.setXY(i, (r[0] + uv.getX(i) * r[2]) / 16, 1 - (r[1] + (1 - uv.getY(i)) * r[3]) / 16); }
+  const m = new Mesh(g, pack.mat(t, false));
+  m.castShadow = true;
+  return m;
+}
+
+/** Çimen ve çiçek: çapraz iki yüz. Işığı yerden alır, yönüne göre kararmaz. */
+export function crossGeometry(): BufferGeometry {
+  const g = new BufferGeometry(), k = 0.45;
+  g.setAttribute("position", new BufferAttribute(new Float32Array([-k, 0, -k, k, 0, k, k, 1, k, -k, 1, -k, -k, 0, k, k, 0, -k, k, 1, -k, -k, 1, k]), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array(Array.from({ length: 8 }, () => [0, 1, 0]).flat()), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array([...UVS, ...UVS].flat()), 2));
+  g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  return g;
 }
 
 const FONT: Record<string, string[]> = {

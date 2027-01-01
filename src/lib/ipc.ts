@@ -235,6 +235,9 @@ export const api = {
   exportScreenshot: (path: string, dest: string) => invoke<void>("export_screenshot", { path, dest }),
   /** Yılın özeti; yıl verilmezse gösterilecek yılı arka uç seçer (ocakta biten yıl) */
   wrapped: (year: number | null, lang: string) => invoke<Wrapped>("wrapped", { year, lang }),
+  /** Kurulu oyundan dokular; her satır bir dokunun olası adları */
+  wrappedTextures: (wanted: string[][]) => invoke<(string | null)[]>("wrapped_textures", { wanted }),
+  wrappedFaces: (names: string[]) => invoke<{ name: string; dataUrl: string; slim: boolean }[]>("wrapped_faces", { names }),
   exportPng: (dest: string, pngBase64: string) => invoke<void>("export_png", { dest, pngBase64 }),
   deleteScreenshot: (path: string) => invoke<void>("delete_screenshot", { path }),
   saveScreenshotEdit: (source: string, pngBase64: string) => invoke<Screenshot>("save_screenshot_edit", { source, pngBase64 }),

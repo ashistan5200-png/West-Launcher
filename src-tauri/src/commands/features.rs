@@ -91,6 +91,19 @@ pub async fn wrapped(state: State<'_, AppState>, year: Option<i32>, lang: String
     tokio::task::spawn_blocking(move || crate::wrapped::build(&paths, year, &lang)).await.map_err(|e| AppError::msg(e.to_string()))
 }
 
+/// Özetin 3B dünyası için oyuncunun kurulu oyunundaki dokular
+#[tauri::command]
+pub async fn wrapped_textures(state: State<'_, AppState>, wanted: Vec<Vec<String>>) -> Result<Vec<Option<String>>> {
+    let paths = state.paths.clone();
+    tokio::task::spawn_blocking(move || crate::wrapped::textures(&paths, &wanted)).await.map_err(|e| AppError::msg(e.to_string()))
+}
+
+/// Özette adı geçen oyuncuların kendi skinleri
+#[tauri::command]
+pub async fn wrapped_faces(state: State<'_, AppState>, names: Vec<String>) -> Result<Vec<crate::wrapped::Face>> {
+    Ok(crate::wrapped::faces(&state.paths, &state.http, names).await)
+}
+
 // ───────── Arkadaşla paket senkronu ─────────
 
 #[tauri::command]

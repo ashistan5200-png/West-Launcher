@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Copy, Download, Loader2, Pause, Play, X } from "lucide-react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
@@ -17,6 +17,7 @@ import { errorText, formatDuration } from "@/lib/format";
 import { getLang, locale, tx } from "@/lib/i18n";
 import { MIN_TOTAL, PERSONA, calendar, distanceAs, hourMood, hoursOf, num, peakHour, persona } from "./facts";
 import { drawCard, toBase64 } from "./card";
+import { Pack } from "./pack";
 import { World } from "./world";
 
 /**
@@ -28,6 +29,8 @@ import { World } from "./world";
 const SECONDS = 10;
 /** Yazılar, karakter yoldayken beklesin (sn) */
 const Wait = createContext(0.25);
+/** Animasyonlar kapalı: her bölüm bitmiş hâliyle durur */
+const Still = createContext(false);
 
 type SkinRef = { dataUrl: string; slim: boolean };
 
@@ -45,7 +48,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** Sayaç: her hane kendi makarasında döner ve sırayla durur */
 function Count({ to, digits = 0 }: { to: number; digits?: number }) {
-  const still = useSettings((s) => s.settings.theme.reduceMotion);
+  const still = useContext(Still);
   const wait = useContext(Wait);
   const text = num(digits ? to : Math.round(to), digits);
   if (still) return <>{text}</>;
@@ -70,7 +73,7 @@ function Count({ to, digits = 0 }: { to: number; digits?: number }) {
 
 /** Başlık harf harf yerine oturur; kelimeler bölünmez */
 function Letters({ text }: { text: string }) {
-  const still = useSettings((s) => s.settings.theme.reduceMotion);
+  const still = useContext(Still);
   const wait = useContext(Wait);
   if (still) return <>{text}</>;
   let k = 0;
@@ -123,7 +126,8 @@ function Bars({ items, unit }: { items: { id: string; name: string; count: numbe
 function Stage({ data, player, skin, scenes, at, onFail }: { data: Wrapped; player: string; skin: SkinRef; scenes: Scene[]; at: number; onFail: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
-  const still = useSettings((s) => s.settings.theme.reduceMotion);
+  const still = useContext(Still);
+  const light = useSettings((s) => s.settings.accessibility.performanceMode);
   const now = useRef(at);
   now.current = at;
   const list = useRef(scenes);
@@ -136,21 +140,26 @@ function Stage({ data, player, skin, scenes, at, onFail }: { data: Wrapped; play
     });
     let w: World | null = null, live = true;
     // Etiketler tuvale yazılır: yazı tipi hazır olmalı
-    void document.fonts.load('700 44px "Plus Jakarta Sans Variable"').catch(() => []).then(() => {
+    const mobs = [...data.stats.mobs.map((m) => m.id.replace(/^.*:/, "")), "zombie", "cow", "sheep", "pig", "chicken"];
+    const fonts = document.fonts.load('700 44px "Plus Jakarta Sans Variable"').catch(() => []);
+    void Promise.all([Pack.load(mobs), fonts]).then(([pack]) => {
       if (!live || !host.current) return;
       try {
-        w = new World(host.current, { data, player, skin, icons, still, scenes: list.current }, onFail);
+        w = new World(host.current, { data, player, skin, icons, still, light, pack, scenes: list.current }, onFail);
         world.current = w;
         const s = list.current[now.current];
         if (s) w.show(now.current, s.sun);
         host.current.classList.add("on");
+        // Arkadaş ve rakiplerin kendi skinleri ağdan gelir; gelene kadar varsayılan skin durur
+        const names = [...data.mates.map((m) => m.name), ...data.duel.rivals.map((x) => x.name)];
+        if (names.length) void api.wrappedFaces([...new Set(names)]).then((f) => f.forEach((x) => live && w?.face(x.name, x.dataUrl, x.slim))).catch(() => {});
       } catch (e) {
         console.warn("3B özet açılamadı", e);
         onFail();
       }
     });
     return () => { live = false; world.current = null; w?.dispose(); };
-  }, [data, player, skin, still, onFail]);
+  }, [data, player, skin, still, light, onFail]);
   useEffect(() => {
     const s = list.current[at];
     if (s) world.current?.show(at, s.sun);
@@ -371,6 +380,21 @@ function useScenes(w: Wrapped | null, skin: SkinRef, player: string, solid: bool
         ),
       });
     }
+    const d = w.duel;
+    if (d.kills > 0 || d.deaths > 0) {
+      out.push({
+        id: "duel", phase: "dusk", sun: [88, 10], secs: 11.5,
+        body: (
+          <>
+            <Head kicker={tx("Arenada")} note={d.slayer ? tx("En zorlu rakibin: {0}. Seni {1} kez yendi.", d.slayer.name, num(d.slayer.count)) : d.rivals.length ? undefined : tx("Rakiplerinin adları oyun kayıtlarında kalmamış.")}>
+              <Count to={d.kills} /> <small>{tx("oyuncu yendin")}</small>
+            </Head>
+            {d.rivals.length > 0 && <Bars unit={(n) => num(n)} items={d.rivals.map((x) => ({ id: x.name, name: x.name, count: x.count }))} />}
+            {d.deaths > 0 && <Facts items={[[tx("Yenilgi"), num(d.deaths)]]} />}
+          </>
+        ),
+      });
+    }
     if (w.places.length) {
       out.push({
         id: "places", phase: "night", sun: [82, 64],
@@ -408,7 +432,11 @@ function useScenes(w: Wrapped | null, skin: SkinRef, player: string, solid: bool
 export default function WrappedStory() {
   const hide = useWrapped((s) => s.hide);
   const markSeen = useWrapped((s) => s.markSeen);
-  const still = useSettings((s) => s.settings.theme.reduceMotion);
+  // Performans modu animasyonları hız için kısar; özet yine oynar, yalnızca daha hafif çizilir.
+  // Animasyonları ayrıca kapatan biri burada tek dokunuşla açabilir.
+  const reduced = useSettings((s) => s.settings.theme.reduceMotion && !s.settings.accessibility.performanceMode);
+  const [play, setPlay] = useState(false);
+  const still = reduced && !play;
   const own = useAccounts((s) => s.skins.find((k) => k.id === s.active()?.skinId));
   const ashi = useAshi((s) => s.skin);
   const skin = useMemo(() => (own ? { dataUrl: own.dataUrl, slim: own.slim } : ashi), [own, ashi]);
@@ -512,7 +540,9 @@ export default function WrappedStory() {
 
   const quiet: Scene = { id: "wait", phase: "dawn", sun: [18, 8], body: null };
   return (
-    <motion.div ref={root} className="wr" role="dialog" aria-modal="true" aria-label={tx("Yılın özeti")} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
+    <MotionConfig reducedMotion={still ? "always" : "never"}>
+    <Still.Provider value={still}>
+    <motion.div ref={root} className={clsx("wr", !still && "live")} role="dialog" aria-modal="true" aria-label={tx("Yılın özeti")} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
       <Backdrop scene={scene ?? quiet} solid={enough && solid}>{enough && solid && <Stage key={data.year} data={data} player={player} skin={skin} scenes={scenes} at={Math.min(at, last)} onFail={fail} />}</Backdrop>
       <div className="wr-top" data-tauri-drag-region>
         <div className="wr-progress" aria-hidden="true">
@@ -523,7 +553,8 @@ export default function WrappedStory() {
             {data.years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         )}
-        {enough && <button className="icon-btn" onClick={() => setPaused((p) => !p)} aria-label={paused ? tx("Sürdür") : tx("Duraklat")}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>}
+        {enough && still && <button className="btn btn-primary btn-sm" onClick={() => { setPlay(true); setPaused(false); }}><Play size={14} /> {tx("Animasyonları oynat")}</button>}
+        {enough && !still && <button className="icon-btn" onClick={() => setPaused((p) => !p)} aria-label={paused ? tx("Sürdür") : tx("Duraklat")}>{paused ? <Play size={17} /> : <Pause size={17} />}</button>}
         <button className="icon-btn" onClick={hide} aria-label={tx("Kapat")}><X size={18} /></button>
       </div>
       <Wait.Provider value={wait.current}>
@@ -560,5 +591,7 @@ export default function WrappedStory() {
         </div>
       )}
     </motion.div>
+    </Still.Provider>
+    </MotionConfig>
   );
 }

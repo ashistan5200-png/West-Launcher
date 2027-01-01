@@ -35,6 +35,22 @@ struct Totals {
     people: BTreeMap<String, String>,
     /// Bu bilgisayardaki oyuncunun kimliği (en çok oynadığı dünyadan)
     me: String,
+    /// Oyun kayıtlarından (logs/) çıkan oyuncu düelloları; yalnızca bu yıla ait
+    duels: Duels,
+}
+
+/// Kimin kimi yendiği. Oyun istatistikleri yalnızca "oyuncu" der, adlar ölüm mesajlarında yazar.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Duels {
+    /// Okunup sayılmış kayıt dosyaları ("paket/2026-05-03-1.log.gz")
+    read: BTreeSet<String>,
+    /// Bu bilgisayardaki oyuncunun kullandığı adlar
+    me: BTreeSet<String>,
+    /// Oyuna girdiği görülen adlar (yaratık adlarından ayırmak için)
+    seen: BTreeSet<String>,
+    /// "yenilen>yenen" → kez
+    won: Counts,
 }
 
 /// Sayaçlar hiç geriye gitmez: dünya silinse de o yıl yapılanlar özetten düşmez
@@ -93,8 +109,25 @@ pub struct WorldStats {
     /// İstatistik tutulan dünyalarda geçen süre (sn)
     pub secs: u64,
     pub mobs: Vec<Named>,
-    /// Oyuncuyu en çok öldüren
+    /// Oyuncuyu en çok öldüren yaratık
     pub nemesis: Option<Named>,
+}
+
+/// Oyunculara karşı dövüşler
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Duel {
+    pub kills: u64,
+    pub deaths: u64,
+    /// En çok yendikleri, gerçek adlarıyla
+    pub rivals: Vec<Rival>,
+    /// Onu en çok yenen
+    pub slayer: Option<Rival>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Rival {
+    pub name: String,
+    pub count: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -123,6 +156,7 @@ pub struct Wrapped {
     pub packs: Vec<Named>,
     pub places: Vec<Place>,
     pub stats: WorldStats,
+    pub duel: Duel,
     /// Önceki yılın kaydı yok: dünya sayaçları ve mekân süreleri baştan beri toplamdır
     pub first: bool,
 }
@@ -269,7 +303,7 @@ fn played_in(days: &BTreeMap<String, Counts>, year: i32) -> u64 {
     days.values().flat_map(|d| d.iter()).filter(|(k, _)| k.starts_with(&p)).map(|(_, s)| s).sum()
 }
 
-fn update(paths: &Paths, insts: &[Instance], days: &BTreeMap<String, Counts>, today: NaiveDate) -> Book {
+fn update(paths: &Paths, insts: &[Instance], days: &BTreeMap<String, Counts>, words: &Words, today: NaiveDate) -> Book {
     let p = book_path(paths);
     let mut book: Book = match std::fs::read(&p) {
         Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| {
@@ -286,6 +320,9 @@ fn update(paths: &Paths, insts: &[Instance], days: &BTreeMap<String, Counts>, to
         book.insert(year - 1, now.clone());
     }
     book.entry(year).or_default().raise(now);
+    for i in insts {
+        read_logs(&paths.instance_game_dir(&i.id).join("logs"), &i.id, words, &mut book);
+    }
     let tmp = p.with_extension("json.tmp");
     if let Err(e) = serde_json::to_vec(&book).map_err(std::io::Error::from).and_then(|b| std::fs::write(&tmp, b)).and_then(|_| std::fs::rename(&tmp, &p)) {
         tracing::warn!("wrapped.json yazılamadı: {e}");
@@ -297,7 +334,7 @@ fn update(paths: &Paths, insts: &[Instance], days: &BTreeMap<String, Counts>, to
 pub fn snapshot(paths: &Paths) {
     let insts = instances(paths);
     let days = day_table(paths, &insts, &crate::home::playlog(paths));
-    update(paths, &insts, &days, Local::now().date_naive());
+    update(paths, &insts, &days, &death_words(paths), Local::now().date_naive());
 }
 
 fn top(mut v: Vec<Named>, n: usize) -> Vec<Named> {
@@ -315,7 +352,8 @@ fn build_at(paths: &Paths, year: Option<i32>, lang: &str, today: NaiveDate) -> W
     let insts = instances(paths);
     let log = crate::home::playlog(paths);
     let table = day_table(paths, &insts, &log);
-    let book = update(paths, &insts, &table, today);
+    let words = death_words(paths);
+    let book = update(paths, &insts, &table, &words, today);
 
     let mut years: BTreeSet<i32> = table.values().flat_map(|d| d.keys()).filter_map(|k| k.get(..4)?.parse().ok()).collect();
     years.insert(today.year());
@@ -406,6 +444,15 @@ fn build_at(paths: &Paths, year: Option<i32>, lang: &str, today: NaiveDate) -> W
             .collect()
     };
     let one = |k: &str| sum.get(k).copied().unwrap_or(0);
+    let mobs = |g: &str| -> Vec<Named> { group(g).into_iter().filter(|n| n.id != "minecraft:player").collect() };
+    let mut fights = end.duels.clone();
+    for i in &insts {
+        fights.latest(&paths.instance_game_dir(&i.id).join("logs"), year, &words);
+    }
+    if !player.is_empty() {
+        fights.me.insert(player.clone());
+    }
+    let duel = fights.sum(one("killed:minecraft:player"), one("killed_by:minecraft:player"));
     let stats = WorldStats {
         distance_cm: one("distance"),
         jumps: one("jump"),
@@ -414,29 +461,230 @@ fn build_at(paths: &Paths, year: Option<i32>, lang: &str, today: NaiveDate) -> W
         crafted: one("crafted"),
         mined: sum.iter().filter(|(k, _)| k.starts_with("mined:")).map(|(_, v)| v).sum(),
         secs: one("ticks") / 20,
-        mobs: top(group("killed"), 3),
-        nemesis: top(group("killed_by"), 1).pop(),
+        mobs: top(mobs("killed"), 4),
+        nemesis: top(mobs("killed_by"), 1).pop(),
     };
 
-    Wrapped { year, player, mates, years: years.into_iter().rev().collect(), total, days, hours, sessions, longest, packs, places, stats, first: prev.is_none() }
+    Wrapped { year, player, mates, years: years.into_iter().rev().collect(), total, days, hours, sessions, longest, packs, places, stats, duel, first: prev.is_none() }
+}
+
+// ───────── Oyuncu düelloları ─────────
+
+/// Ölüm mesajlarının kalıpları (loser: yenilen, winner: yenen)
+struct Words {
+    set: regex::RegexSet,
+    all: Vec<regex::Regex>,
+    joined: Vec<regex::Regex>,
+}
+
+/// Tek oyunculu dünyada mesajlar oyunun seçili dilinde yazılır: kalıplar oyunun kendi çevirilerinden çıkar
+fn death_words(paths: &Paths) -> Words {
+    const WHO: &str = "[A-Za-z0-9_]{2,16}";
+    let mut dicts: Vec<HashMap<String, String>> = ["tr_tr", "de_de"].iter().map(|l| lang_file(paths, l)).collect();
+    dicts.extend(from_jars(paths, &["lang/en_us.json".into()]).and_then(|b| serde_json::from_slice(&b).ok()));
+    let rule = |t: &str| regex::escape(t).replace(r"%1\$s", &format!("(?P<loser>{WHO})")).replace(r"%2\$s", &format!("(?P<winner>{WHO})")).replace(r"%3\$s", ".+").replace("%s", &format!("({WHO})"));
+    let (mut deaths, mut joined) = (BTreeSet::new(), BTreeSet::new());
+    for d in &dicts {
+        for (k, t) in d {
+            if k.starts_with("death.") && t.matches("%1$s").count() == 1 && t.matches("%2$s").count() == 1 {
+                deaths.insert(format!("^{}$", rule(t)));
+            } else if k == "multiplayer.player.joined" {
+                joined.insert(format!("^{}$", rule(t)));
+            }
+        }
+    }
+    let make = |v: BTreeSet<String>| -> Vec<regex::Regex> { v.iter().filter_map(|p| regex::Regex::new(p).ok()).collect() };
+    let all = make(deaths);
+    Words { set: regex::RegexSet::new(all.iter().map(|r| r.as_str())).unwrap_or_else(|_| regex::RegexSet::empty()), all, joined: make(joined) }
+}
+
+impl Duels {
+    fn line(&mut self, line: &str, w: &Words) {
+        let Some(at) = line.find("Server thread") else { return };
+        let Some((_, msg)) = line[at..].split_once("]: ") else { return };
+        let msg = msg.trim_end();
+        if let Some((n, _)) = msg.split_once("[local:") {
+            if player_name(n) {
+                self.me.insert(n.into());
+            }
+        } else if let Some(c) = w.joined.iter().find_map(|r| r.captures(msg)) {
+            self.seen.insert(c[1].into());
+        } else if let Some(c) = w.set.matches(msg).iter().next().and_then(|i| w.all[i].captures(msg)) {
+            *self.won.entry(format!("{}>{}", &c["loser"], &c["winner"])).or_default() += 1;
+        }
+    }
+
+    fn text(&mut self, r: impl std::io::Read, w: &Words) {
+        use std::io::BufRead;
+        // Bozuk ya da dev bir kayıt özeti bekletmesin
+        let mut r = std::io::BufReader::new(r.take(64 << 20));
+        let mut b = Vec::new();
+        while matches!(r.read_until(b'\n', &mut b), Ok(n) if n > 0) {
+            self.line(&String::from_utf8_lossy(&b), w);
+            b.clear();
+        }
+    }
+
+    /// Süren ya da son oturumun kaydı: oyun onu sonraki açılışta arşivler, o yüzden saklanmaz
+    fn latest(&mut self, dir: &Path, year: i32, w: &Words) {
+        let p = dir.join("latest.log");
+        let at = std::fs::metadata(&p).and_then(|m| m.modified()).map(|t| DateTime::<Local>::from(t).year());
+        if let (Ok(y), Ok(f)) = (at, std::fs::File::open(&p)) {
+            if y == year {
+                self.text(f, w);
+            }
+        }
+    }
+
+    fn sum(&self, kills: u64, deaths: u64) -> Duel {
+        let (mut won, mut lost) = (Counts::new(), Counts::new());
+        for (k, n) in &self.won {
+            let Some((loser, winner)) = k.split_once('>') else { continue };
+            match (self.me.contains(loser), self.me.contains(winner)) {
+                (false, true) => *won.entry(loser.into()).or_default() += n,
+                // Yenen bir yaratık da olabilir: yalnızca oyuna girdiği görülenler sayılır
+                (true, false) if self.seen.contains(winner) => *lost.entry(winner.into()).or_default() += n,
+                _ => {}
+            }
+        }
+        let list = |c: Counts| {
+            let mut v: Vec<Rival> = c.into_iter().map(|(name, count)| Rival { name, count }).collect();
+            v.sort_by(|a, b| b.count.cmp(&a.count).then(a.name.cmp(&b.name)));
+            v.truncate(5);
+            v
+        };
+        let total = |c: &Counts| c.values().sum::<u64>();
+        Duel { kills: kills.max(total(&won)), deaths: deaths.max(total(&lost)), rivals: list(won), slayer: list(lost).into_iter().next() }
+    }
+}
+
+fn player_name(n: &str) -> bool {
+    (1..=16).contains(&n.len()) && n.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+/// Arşivlenmiş kayıtlar ("2026-05-03-1.log.gz") bir kez okunur ve kendi yılına yazılır
+fn read_logs(dir: &Path, id: &str, w: &Words, book: &mut Book) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut files: Vec<(String, PathBuf)> = rd.flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).filter(|(n, _)| n.ends_with(".log.gz")).collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut left = 400;
+    for (name, path) in files {
+        let Some(year) = name.get(..5).and_then(|y| y.strip_suffix('-')).and_then(|y| y.parse::<i32>().ok()) else { continue };
+        let key = format!("{id}/{name}");
+        // Yalnızca özeti tutulan yıllar; çok kayıt varsa kalanı sonraki açılışta okunur
+        let Some(t) = book.get_mut(&year).filter(|t| left > 0 && !t.duels.read.contains(&key)) else { continue };
+        if let Ok(f) = std::fs::File::open(&path) {
+            t.duels.text(flate2::read::MultiGzDecoder::new(f), w);
+            t.duels.read.insert(key);
+            left -= 1;
+        }
+    }
+}
+
+// ───────── Oyunun kendi dosyaları ─────────
+
+/// İndirilmiş oyun sürümleri, yeniden eskiye
+fn jars(paths: &Paths) -> Vec<zip::ZipArchive<std::fs::File>> {
+    let mut v: Vec<(i64, zip::ZipArchive<std::fs::File>)> = std::fs::read_dir(paths.versions())
+        .map(|rd| {
+            rd.flatten()
+                .filter_map(|e| {
+                    let mut z = zip::ZipArchive::new(std::fs::File::open(paths.version_jar(&e.file_name().to_string_lossy())).ok()?).ok()?;
+                    let n = z.by_name("version.json").ok().and_then(|f| serde_json::from_reader::<_, serde_json::Value>(f).ok()).and_then(|v| v["world_version"].as_i64()).unwrap_or(0);
+                    Some((n, z))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort_by_key(|(n, _)| std::cmp::Reverse(*n));
+    v.into_iter().map(|(_, z)| z).collect()
+}
+
+fn from_zip(z: &mut zip::ZipArchive<std::fs::File>, file: &str) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut b = Vec::new();
+    z.by_name(&format!("assets/minecraft/{file}")).ok()?.take(8 << 20).read_to_end(&mut b).ok()?;
+    Some(b)
+}
+
+/// Adaylardan ilk bulunan dosya ("lang/en_us.json")
+fn from_jars(paths: &Paths, files: &[String]) -> Option<Vec<u8>> {
+    jars(paths).iter_mut().find_map(|z| files.iter().find_map(|f| from_zip(z, f)))
+}
+
+/// Özetteki 3B dünya blok ve yaratık dokularını oyuncunun kurulu Minecraft'ından alır; launcher'la dağıtılmaz.
+/// Her satır bir dokunun sürümden sürüme değişen adlarıdır ("block/short_grass", "block/grass").
+pub fn textures(paths: &Paths, wanted: &[Vec<String>]) -> Vec<Option<String>> {
+    use base64::Engine;
+    let safe = |p: &str| !p.is_empty() && p.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'/'));
+    let mut zips = jars(paths);
+    wanted
+        .iter()
+        .take(400)
+        .map(|names| {
+            let names: Vec<String> = names.iter().filter(|n| safe(n)).map(|n| format!("textures/{n}.png")).collect();
+            zips.iter_mut()
+                .find_map(|z| names.iter().find_map(|f| from_zip(z, f)))
+                .map(|b| format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Face {
+    pub name: String,
+    pub data_url: String,
+    pub slim: bool,
+}
+
+/// Özette adı geçen oyuncuların kendi skinleri (Mojang). Üç gün saklanır; bulunamayan listede olmaz.
+pub async fn faces(paths: &Paths, http: &crate::core::http::Http, names: Vec<String>) -> Vec<Face> {
+    use base64::Engine;
+    let dir = paths.cache().join("yuzler");
+    let _ = std::fs::create_dir_all(&dir);
+    let one = |name: String| {
+        let files = [(dir.join(format!("{name}.png")), false), (dir.join(format!("{name}.slim.png")), true)];
+        async move {
+            let old = files.iter().find(|(p, _)| p.exists());
+            let fresh = old.is_some_and(|(p, _)| std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() < 3 * 86400));
+            let face = |png: &[u8], slim| Face { name: name.clone(), data_url: format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png)), slim };
+            if !fresh {
+                let got = tokio::time::timeout(std::time::Duration::from_secs(12), crate::skins::fetch_player_skin(http, &name)).await;
+                if let Ok(Ok((png, slim))) = got {
+                    for (p, s) in &files {
+                        if *s == slim { let _ = std::fs::write(p, &png); } else { let _ = std::fs::remove_file(p); }
+                    }
+                    return Some(face(&png, slim));
+                }
+            }
+            old.and_then(|(p, slim)| Some(face(&std::fs::read(p).ok()?, *slim)))
+        }
+    };
+    let names: BTreeSet<String> = names.into_iter().filter(|n| player_name(n)).take(12).collect();
+    futures::future::join_all(names.into_iter().map(one)).await.into_iter().flatten().collect()
 }
 
 // ───────── Canlı adları ─────────
 
 /// Oyunun kendi çeviri dosyası (indirilmiş bir sürümden). İngilizcesi jar'ın içindedir; o zaman kimlikten üretilir.
 fn names_of(paths: &Paths, lang: &str) -> HashMap<String, String> {
-    let file = match lang {
-        "tr" => "minecraft/lang/tr_tr.json",
-        "de" => "minecraft/lang/de_de.json",
-        _ => return HashMap::new(),
-    };
+    match lang {
+        "tr" => lang_file(paths, "tr_tr"),
+        "de" => lang_file(paths, "de_de"),
+        _ => HashMap::new(),
+    }
+}
+
+fn lang_file(paths: &Paths, code: &str) -> HashMap<String, String> {
+    let file = format!("minecraft/lang/{code}.json");
     let mut idx: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(paths.assets().join("indexes"))
         .map(|rd| rd.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect())
         .unwrap_or_default();
     idx.sort_by(|a, b| b.0.cmp(&a.0));
     for (_, p) in idx {
         let Some(v) = read_json::<serde_json::Value>(&p) else { continue };
-        let Some(hash) = v["objects"][file]["hash"].as_str() else { continue };
+        let Some(hash) = v["objects"][&file]["hash"].as_str() else { continue };
         let Some(dir) = hash.get(..2) else { continue };
         if let Some(m) = read_json(&paths.assets().join("objects").join(dir).join(hash)) {
             return m;
@@ -563,6 +811,61 @@ mod tests {
         // Oyun adları unutsa da özet bilir
         std::fs::remove_file(g.join("usercache.json")).unwrap();
         assert_eq!(build_at(&p, None, "tr", day(2026, 12, 31)).mates.len(), 2);
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    /// Kurulu bir oyun gibi: İngilizce metinler ve bir doku
+    fn game_jar(p: &Paths) {
+        use std::io::Write;
+        let f = p.version_jar("26.3");
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        let mut z = zip::ZipWriter::new(std::fs::File::create(f).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        for (n, b) in [
+            ("version.json", r#"{"world_version":5}"#),
+            ("assets/minecraft/lang/en_us.json", r#"{"multiplayer.player.joined":"%s joined the game","death.attack.player":"%1$s was slain by %2$s","death.attack.player.item":"%1$s was slain by %2$s using %3$s","death.attack.mob":"%1$s was slain by %2$s","death.attack.lava":"%1$s tried to swim in lava"}"#),
+            ("assets/minecraft/textures/block/grass.png", "ot"),
+        ] {
+            z.start_file(n, o).unwrap();
+            z.write_all(b.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+    }
+
+    #[test]
+    fn rivals_come_from_death_messages() {
+        use std::io::Write;
+        let p = setup("duel");
+        game_jar(&p);
+        log(&p, &[(at(2026, 12, 30, 20), 3600)]);
+        let g = p.instance_game_dir("a");
+        let d = g.join("saves/Ev/stats");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("aa.json"), r#"{"stats":{"minecraft:killed":{"minecraft:player":9,"minecraft:cow":2},"minecraft:killed_by":{"minecraft:player":4},"minecraft:custom":{"minecraft:play_time":99}}}"#).unwrap();
+        std::fs::create_dir_all(g.join("logs")).unwrap();
+        let t = "[20:01:02] [Server thread/INFO]: ";
+        let old = format!("{t}Ashi[local:E:1] logged in with entity id 1\n{t}Mert joined the game\n{t}Mert was slain by Ashi using [Kılıç]\n{t}Mert was slain by Ashi\n{t}Ece was slain by Ashi\n{t}Ashi was slain by Mert\n{t}Ashi was slain by Zombie\n[20:01:02] [Render thread/INFO]: [CHAT] Ece was slain by Ashi\n");
+        let mut z = flate2::write::GzEncoder::new(std::fs::File::create(g.join("logs/2026-05-03-1.log.gz")).unwrap(), Default::default());
+        z.write_all(old.as_bytes()).unwrap();
+        z.finish().unwrap();
+        for _ in 0..2 {
+            // İkinci açılış aynı kaydı yeniden saymaz
+            let w = build_at(&p, Some(2026), "en", day(2026, 12, 31));
+            assert_eq!((w.duel.kills, w.duel.deaths), (9, 4));
+            assert_eq!(w.duel.rivals.iter().map(|r| (r.name.as_str(), r.count)).collect::<Vec<_>>(), [("Mert", 2), ("Ece", 1)]);
+            assert_eq!(w.duel.slayer.map(|r| (r.name, r.count)), Some(("Mert".into(), 1)));
+            assert_eq!(w.stats.mobs.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["minecraft:cow"]);
+            assert!(w.stats.nemesis.is_none());
+        }
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    #[test]
+    fn textures_come_from_the_installed_game() {
+        let p = setup("textures");
+        game_jar(&p);
+        let t = textures(&p, &[vec!["block/short_grass".into(), "block/grass".into()], vec!["../../version".into()], vec!["block/yok".into()]]);
+        assert_eq!(t, [Some("data:image/png;base64,b3Q=".to_string()), None, None]);
         let _ = std::fs::remove_dir_all(&p.root);
     }
 

@@ -2486,5 +2486,11 @@
  "Ateşin başında": "Around the fire",
  "Bu yıl {0} kişiyle aynı dünyayı paylaştın.": "You shared a world with {0} people this year.",
  "Bu yıl aynı dünyayı paylaştınız.": "You shared a world this year.",
- "Bu yılki {0}": "This year's {0}"
+ "Bu yılki {0}": "This year's {0}",
+ "Arenada": "In the arena",
+ "En zorlu rakibin: {0}. Seni {1} kez yendi.": "Your toughest rival: {0}. They beat you {1} times.",
+ "Rakiplerinin adları oyun kayıtlarında kalmamış.": "Your rivals' names are no longer in the game logs.",
+ "oyuncu yendin": "players beaten",
+ "Yenilgi": "Defeats",
+ "Animasyonları oynat": "Play animations"
 }

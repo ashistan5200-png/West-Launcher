@@ -82,7 +82,7 @@ body {
   overflow: hidden;
 }
 :root[data-effect="none"] body { background: rgb(var(--bg)); }
-:root[data-motion="reduced"] * { transition: none !important; animation: none !important; }
+:root[data-motion="reduced"] *:not(.wr.live, .wr.live *) { transition: none !important; animation: none !important; }
 /* Erişilebilirlik → launcher efektleri kapalı: bulanıklık ve animasyonlar yok (zayıf bilgisayarlar) */
 :root[data-effects="off"] * { transition: none !important; animation: none !important; }
 
