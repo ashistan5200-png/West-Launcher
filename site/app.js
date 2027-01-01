@@ -168,7 +168,7 @@
     skins: "Büyük 3D önizleme, arşiv ve hesap değiştirme aynı sayfada.",
     library: "Bütün paketlerin kapaklarıyla; kodla arkadaşının paketini ekle, şablondan yenisini aç.",
     palette: "Ctrl+K ile her yerden ara: instance'ı oynat, dünyaya ya da sunucuya gir, sayfaya geç, ayarı bul.",
-    wrapped: "Karakterin 3B bir dünyada yılının içinden koşar: kaç saat oynadın, kimlerle oynadın, nasıl bir oyuncusun? Aralık ve ocakta ana sayfada.",
+    wrapped: "Karakterin gerçek Minecraft bloklarından bir dünyada yılının içinden koşar: kaç saat oynadın, kimlerle oynadın, nasıl bir oyuncusun? Aralık ve ocakta ana sayfada.",
   };
   $$(".tour-tabs button").forEach((b) => b.addEventListener("click", () => {
     $$(".tour-tabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); });
